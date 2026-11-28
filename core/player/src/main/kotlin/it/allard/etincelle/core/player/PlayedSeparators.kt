@@ -36,9 +36,10 @@ class PlayedSeparators : AnalyticsListener {
 
     // The separators found and the stretches of video read, in order, joined where they meet (ms since
     // 1970), and where the segment read last starts: what is further back than the search keeps is let
-    // go, what is ahead of it stays, for a rewind played on.
+    // go, what is ahead of it stays, for a rewind played on. The stretches as the last look saw them.
     private val found = ArrayList<Long>()
     private val read = ArrayList<LongRange>()
+    private var seen: List<LongRange> = emptyList()
     private var lastMs = Long.MIN_VALUE
 
     private val window = Timeline.Window()
@@ -47,12 +48,24 @@ class PlayedSeparators : AnalyticsListener {
     /** The player's data source, made of [upstream]: what the player reads goes through here too. */
     fun dataSource(upstream: DataSource.Factory): DataSource.Factory = DataSource.Factory { TeeDataSource(upstream.createDataSource(), Head()) }
 
+    /** What the player's own segments tell at a look at the playhead at [atMs] (ms since 1970). */
+    fun around(atMs: Long): Heard {
+        val held = holds(read, atMs)
+        val heard = Heard(if (held) found.toList() else null, held && holds(seen, atMs))
+        seen = read.toList()
+        return heard
+    }
+
     /**
-     * The separators found so far, or null when what the player read does not hold the playhead at
-     * [atMs] (ms since 1970) and far enough past it to tell what is about to play: after a seek out of
-     * it, until the player reads on from there, or when its segments cannot be read here.
+     * The separators found so far, [ends], or null when what the player read does not hold the
+     * playhead and far enough past it to tell what is about to play: after a seek out of it, until the
+     * player reads on from there, or when its segments cannot be read here. And whether what it had
+     * read by the look before held it already, [before]: a seek within that is no landing, while what
+     * it read since may be what the seek had it read.
      */
-    fun around(atMs: Long): List<Long>? = if (read.any { it.first <= atMs && it.last >= atMs + AHEAD_MS }) found.toList() else null
+    class Heard(val ends: List<Long>?, val before: Boolean)
+
+    private fun holds(stretches: List<LongRange>, atMs: Long) = stretches.any { it.first <= atMs && it.last >= atMs + AHEAD_MS }
 
     override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
         val head = synchronized(heads) { heads.remove(keyOf(loadEventInfo.dataSpec)) } ?: return
@@ -91,6 +104,7 @@ class PlayedSeparators : AnalyticsListener {
     override fun onMediaItemTransition(eventTime: AnalyticsListener.EventTime, mediaItem: MediaItem?, reason: Int) {
         found.clear()
         read.clear()
+        seen = emptyList()
         lastMs = Long.MIN_VALUE
     }
 

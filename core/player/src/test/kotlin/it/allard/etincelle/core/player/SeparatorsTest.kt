@@ -10,6 +10,7 @@ import java.nio.ByteBuffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -278,7 +279,7 @@ class SeparatorsTest {
     @Test
     fun `the player's own segments tell where separators are, where what it read holds the playhead`() {
         val played = PlayedSeparators()
-        assertNull(played.around(0L))
+        assertNull(played.around(0L).ends)
         // Eight segments of 96 frames of 40 ms played at 720 lines, a rendition not read for breaks, the
         // first with a black as 720 lines has them.
         val frames = IntArray(96) { if (it % 4 == 0) 2500 else 300 }
@@ -288,23 +289,43 @@ class SeparatorsTest {
         val start = 1_000_000L
         played.heard(segment(frames), 720, start, 3840)
         for (n in 1 until 8) played.heard(segment(plain), 720, start + n * 3840L, 3840)
-        assertEquals(listOf(start + 42 * 40), played.around(start + 1_000))
+        assertEquals(listOf(start + 42 * 40), played.around(start + 1_000).ends)
         // Nothing of a playhead out of what it read, nor without 20 s of it ahead.
-        assertNull(played.around(start - 1_000))
-        assertNull(played.around(start + 15_000))
+        assertNull(played.around(start - 1_000).ends)
+        assertNull(played.around(start + 15_000).ends)
         // Nor do a rendition with no limits of its own and a header cut short read anything.
         played.heard(segment(plain), 360, start + 8 * 3840L, 3840)
         played.heard(segment(plain).copyOf(100), 720, start + 9 * 3840L, 3840)
-        assertNull(played.around(start + 15_000))
+        assertNull(played.around(start + 15_000).ends)
         // Read on from where a seek landed, and each stretch it read holds its own, as a rewind into
         // the first finds it.
         val later = start + 600_000
         for (n in 0 until 8) played.heard(segment(plain), 720, later + n * 3840L, 3840)
-        assertEquals(listOf(start + 42 * 40), played.around(later + 1_000))
-        assertEquals(listOf(start + 42 * 40), played.around(start + 1_000))
+        assertEquals(listOf(start + 42 * 40), played.around(later + 1_000).ends)
+        assertEquals(listOf(start + 42 * 40), played.around(start + 1_000).ends)
         // Another stream played: none of these.
         played.onMediaItemTransition(AnalyticsListener.EventTime(0, Timeline.EMPTY, 0, null, 0, Timeline.EMPTY, 0, null, 0, 0), null, 0)
-        assertNull(played.around(later + 1_000))
+        assertNull(played.around(later + 1_000).ends)
+    }
+
+    @Test
+    fun `a seek is told against what the player had read by the look before, not what it read since`() {
+        val played = PlayedSeparators()
+        val plain = IntArray(96) { 300 }
+        val start = 1_000_000L
+        for (n in 0 until 30) played.heard(segment(plain), 720, start + n * 3840L, 3840)
+        // Played on, and a rewind of 30 s: what it had read by the look before holds the playhead.
+        assertFalse(played.around(start + 60_000).before)
+        assertTrue(played.around(start + 64_000).before)
+        assertTrue(played.around(start + 34_000).before)
+        // Twenty minutes back, the player reading on from there before the next look: what it read
+        // holds the playhead, but not what it had read by the look before, so the seek is a landing.
+        val back = start - 1_200_000
+        for (n in 0 until 8) played.heard(segment(plain), 720, back + n * 3840L, 3840)
+        val seek = played.around(back + 1_000)
+        assertNotNull(seek.ends)
+        assertFalse(seek.before)
+        assertTrue(played.around(back + 5_000).before)
     }
 
     @Test

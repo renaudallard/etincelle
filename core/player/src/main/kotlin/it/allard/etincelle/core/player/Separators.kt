@@ -293,17 +293,18 @@ internal class SeparatorBreaks {
      * at [liveMs] and its newest media ending at [newestMs] by now (ms since 1970, null when unknown),
      * as far as they are known, in the same time. Reads the segments it still needs, behind the
      * playhead where it comes and about the separators the player found in what it downloaded,
-     * [played], or all about the playhead while that stays null (see [planned]): for an IO thread.
+     * [played], or all about the playhead while what it read does not hold it (see [planned]): for an
+     * IO thread.
      */
-    suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, newestMs: Long?, played: List<Long>?): List<SeparatedBreak> = lock.withLock {
+    suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, newestMs: Long?, played: PlayedSeparators.Heard?): List<SeparatedBreak> = lock.withLock {
         val untilMs = minOf(liveMs - NOT_YET_MS, atMs + FAR_MS, if (newestMs != null) newestMs - FRESH_MS else Long.MAX_VALUE)
         val reach = (atMs - FAR_MS)..untilMs
         val now = SystemClock.elapsedRealtime()
-        val came = came(lastAtMs, atMs, now - lastLookMs, covered = played != null)
+        val came = came(lastAtMs, atMs, now - lastLookMs, covered = played?.before == true)
         if (came) cameMs = now
         lastAtMs = atMs
         lastLookMs = now
-        places = planned(places, played, atMs, came, settling = now - cameMs < SETTLE_MS)
+        places = planned(places, played?.ends, atMs, came, settling = now - cameMs < SETTLE_MS)
         // Then further while a run of separators goes on past an edge, within reach; one that cannot
         // be read is asked for again at the next looks, not now.
         val tried = HashSet<Pair<Int, Long>>()
@@ -432,8 +433,9 @@ internal class SeparatorBreaks {
         /**
          * Whether the playhead at [atMs] came there, for [planned]: at the first look ([lastAtMs]
          * null), or by a seek, not where it was a look ago nor as far on as it could have played in
-         * [elapsedMs] since, out of what the player read ([covered] false). Within that, it plays what
-         * the player told of as it read it: a rewind of a few seconds is no landing.
+         * [elapsedMs] since, out of what the player had read by the look before ([covered] false).
+         * Within that, it plays what the player told of as it read it: a rewind of a few seconds is no
+         * landing.
          */
         internal fun came(lastAtMs: Long?, atMs: Long, elapsedMs: Long, covered: Boolean): Boolean =
             lastAtMs == null || (!covered && (atMs < lastAtMs - JUMP_MS || atMs > lastAtMs + elapsedMs + JUMP_MS))
