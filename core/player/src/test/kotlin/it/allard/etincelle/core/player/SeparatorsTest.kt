@@ -293,9 +293,12 @@ class SeparatorsTest {
         // Nothing of a playhead out of what it read, nor without 20 s of it ahead.
         assertNull(played.around(start - 1_000).ends)
         assertNull(played.around(start + 15_000).ends)
-        // Nor do a rendition with no limits of its own and a header cut short read anything.
+        // Nor does a rendition with no limits of its own, nor a header cut short, fill the gap to a
+        // segment read further on.
+        played.heard(segment(plain), 720, start + 9 * 3840L, 3840)
         played.heard(segment(plain), 360, start + 8 * 3840L, 3840)
-        played.heard(segment(plain).copyOf(100), 720, start + 9 * 3840L, 3840)
+        assertNull(played.around(start + 15_000).ends)
+        played.heard(segment(plain).copyOf(100), 720, start + 8 * 3840L, 3840)
         assertNull(played.around(start + 15_000).ends)
         // Read on from where a seek landed, and each stretch it read holds its own, as a rewind into
         // the first finds it.
