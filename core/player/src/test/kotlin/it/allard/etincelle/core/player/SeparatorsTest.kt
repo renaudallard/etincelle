@@ -329,6 +329,20 @@ class SeparatorsTest {
     }
 
     @Test
+    fun `what the player read further back than what is kept holds no playhead`() {
+        val played = PlayedSeparators()
+        val plain = IntArray(96) { 300 }
+        val start = 1_000_000L
+        // Thirty minutes played on: what it read is let go 16 minutes behind the segment read last,
+        // with its separators.
+        val segments = 1_800_000 / 3840
+        for (n in 0 until segments) played.heard(segment(plain), 720, start + n * 3840L, 3840)
+        val last = start + (segments - 1) * 3840L
+        assertNull(played.around(last - 1_500_000).ends)
+        assertNotNull(played.around(last - 900_000).ends)
+    }
+
+    @Test
     fun `the playhead comes somewhere at the first look and by a seek out of what the player read`() {
         val s = 1_000L
         val at = 10_000 * s

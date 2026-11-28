@@ -122,11 +122,12 @@ class PlayedSeparators : AnalyticsListener {
             val last = joined.lastOrNull()
             if (last != null && stretch.first <= last.last + JOIN_MS) joined[joined.size - 1] = last.first..maxOf(last.last, stretch.last) else joined += stretch
         }
-        read.clear()
-        read += joined
         lastMs = startMs
-        found.removeAll { it < lastMs - SeparatorBreaks.KEPT_MS }
-        read.removeAll { it.last < lastMs - SeparatorBreaks.KEPT_MS }
+        val keep = lastMs - SeparatorBreaks.KEPT_MS
+        found.removeAll { it < keep }
+        // The stretches are cut there too: none is to hold a playhead whose separators are let go.
+        read.clear()
+        for (stretch in joined) if (stretch.last >= keep) read += maxOf(stretch.first, keep)..stretch.last
     }
 
     // Keeps the first HEAD_BYTES of what the player reads from one place.
