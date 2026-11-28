@@ -3,8 +3,6 @@
 
 package it.allard.etincelle.core.player
 
-import androidx.media3.common.C
-import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import java.io.ByteArrayOutputStream
@@ -278,33 +276,50 @@ class SeparatorsTest {
     }
 
     @Test
-    fun `the player's own segments tell where separators are, once they reach past the playhead`() {
+    fun `the player's own segments tell where separators are, where what it read holds the playhead`() {
         val played = PlayedSeparators()
         assertNull(played.around(0L))
-        // A segment of 96 frames of 40 ms played at 720 lines, a rendition not read for breaks, with a
-        // black as 720 lines has them.
+        // Eight segments of 96 frames of 40 ms played at 720 lines, a rendition not read for breaks, the
+        // first with a black as 720 lines has them.
         val frames = IntArray(96) { if (it % 4 == 0) 2500 else 300 }
         for (i in 30 until 42) frames[i] = 40
         frames[42] = 20_000
+        val plain = IntArray(96) { 300 }
         val start = 1_000_000L
         played.heard(segment(frames), 720, start, 3840)
-        assertEquals(listOf(start + 42 * 40), played.around(start - 30_000))
-        // They say nothing of a playhead they do not reach 20 s past.
-        assertNull(played.around(start))
-        // Nor do a rendition with no limits of its own and a header cut short.
-        played.heard(segment(frames), 360, start + 3840, 3840)
-        played.heard(segment(frames).copyOf(100), 720, start + 3840, 3840)
-        assertNull(played.around(start - 16_000))
-        // After a seek, nothing until the player reads on from where it landed; what was found stays.
-        val time = AnalyticsListener.EventTime(0, Timeline.EMPTY, 0, null, 0, Timeline.EMPTY, 0, null, 0, 0)
-        val position = Player.PositionInfo(null, 0, null, null, 0, 0, 0, C.INDEX_UNSET, C.INDEX_UNSET)
-        played.onPositionDiscontinuity(time, position, position, Player.DISCONTINUITY_REASON_SEEK)
-        assertNull(played.around(start - 30_000))
-        played.heard(segment(IntArray(96) { 300 }), 720, start + 60_000, 3840)
-        assertEquals(listOf(start + 42 * 40), played.around(start + 40_000))
+        for (n in 1 until 8) played.heard(segment(plain), 720, start + n * 3840L, 3840)
+        assertEquals(listOf(start + 42 * 40), played.around(start + 1_000))
+        // Nothing of a playhead out of what it read, nor without 20 s of it ahead.
+        assertNull(played.around(start - 1_000))
+        assertNull(played.around(start + 15_000))
+        // Nor do a rendition with no limits of its own and a header cut short read anything.
+        played.heard(segment(plain), 360, start + 8 * 3840L, 3840)
+        played.heard(segment(plain).copyOf(100), 720, start + 9 * 3840L, 3840)
+        assertNull(played.around(start + 15_000))
+        // Read on from where a seek landed, and each stretch it read holds its own, as a rewind into
+        // the first finds it.
+        val later = start + 600_000
+        for (n in 0 until 8) played.heard(segment(plain), 720, later + n * 3840L, 3840)
+        assertEquals(listOf(start + 42 * 40), played.around(later + 1_000))
+        assertEquals(listOf(start + 42 * 40), played.around(start + 1_000))
         // Another stream played: none of these.
-        played.onMediaItemTransition(time, null, 0)
-        assertNull(played.around(start + 40_000))
+        played.onMediaItemTransition(AnalyticsListener.EventTime(0, Timeline.EMPTY, 0, null, 0, Timeline.EMPTY, 0, null, 0, 0), null, 0)
+        assertNull(played.around(later + 1_000))
+    }
+
+    @Test
+    fun `the playhead comes somewhere at the first look and by a seek out of what the player read`() {
+        val s = 1_000L
+        val at = 10_000 * s
+        assertTrue(SeparatorBreaks.came(null, at, 0, covered = true))
+        // Played on, or paused.
+        assertFalse(SeparatorBreaks.came(at, at + 4 * s, 4 * s, covered = false))
+        assertFalse(SeparatorBreaks.came(at, at, 4 * s, covered = false))
+        // A rewind of 10 s, or 30 s on, within what the player read: no landing; out of it, one.
+        assertFalse(SeparatorBreaks.came(at, at - 10 * s, 4 * s, covered = true))
+        assertFalse(SeparatorBreaks.came(at, at + 34 * s, 4 * s, covered = true))
+        assertTrue(SeparatorBreaks.came(at, at - 10 * s, 4 * s, covered = false))
+        assertTrue(SeparatorBreaks.came(at, at + 300 * s, 4 * s, covered = false))
     }
 
     @Test

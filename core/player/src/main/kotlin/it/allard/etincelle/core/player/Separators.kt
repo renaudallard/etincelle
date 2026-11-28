@@ -299,9 +299,7 @@ internal class SeparatorBreaks {
         val untilMs = minOf(liveMs - NOT_YET_MS, atMs + FAR_MS, if (newestMs != null) newestMs - FRESH_MS else Long.MAX_VALUE)
         val reach = (atMs - FAR_MS)..untilMs
         val now = SystemClock.elapsedRealtime()
-        // Come there by a seek, or at the first look: not where it was a look ago, nor as far on as it
-        // could have played since.
-        val came = lastAtMs.let { it == null || atMs < it - JUMP_MS || atMs > it + (now - lastLookMs) + JUMP_MS }
+        val came = came(lastAtMs, atMs, now - lastLookMs, covered = played != null)
         if (came) cameMs = now
         lastAtMs = atMs
         lastLookMs = now
@@ -430,6 +428,15 @@ internal class SeparatorBreaks {
                 from..to
             }
         }
+
+        /**
+         * Whether the playhead at [atMs] came there, for [planned]: at the first look ([lastAtMs]
+         * null), or by a seek, not where it was a look ago nor as far on as it could have played in
+         * [elapsedMs] since, out of what the player read ([covered] false). Within that, it plays what
+         * the player told of as it read it: a rewind of a few seconds is no landing.
+         */
+        internal fun came(lastAtMs: Long?, atMs: Long, elapsedMs: Long, covered: Boolean): Boolean =
+            lastAtMs == null || (!covered && (atMs < lastAtMs - JUMP_MS || atMs > lastAtMs + elapsedMs + JUMP_MS))
 
         /**
          * Where to read about the playhead at [atMs], from the stretches read so far, [places] (ms

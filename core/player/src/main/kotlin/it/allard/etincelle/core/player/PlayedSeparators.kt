@@ -5,7 +5,6 @@ package it.allard.etincelle.core.player
 
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.datasource.DataSink
 import androidx.media3.datasource.DataSource
@@ -23,8 +22,10 @@ import java.io.IOException
  * in whichever rendition was played, in time at 1080 lines, one of them 6 s late at 720 and 270, and
  * the rest of the stream, three quarters of it, went unread.
  * [dataSource] keeps the first bytes of each segment the player loads, and once a video segment is
- * loaded its separators are found with the limits of its rendition ([Separators.PLAYED]). One per
- * player, on its application thread but for the data source.
+ * loaded its separators are found with the limits of its rendition ([Separators.PLAYED]), and the
+ * stretch it covers is kept as read: where the playhead goes within what the player read, its
+ * separators are known already, however it got there. One per player, on its application thread
+ * but for the data source.
  */
 class PlayedSeparators : AnalyticsListener {
     // The first bytes of the segments being loaded, by where they are read from: the loading threads
@@ -33,9 +34,12 @@ class PlayedSeparators : AnalyticsListener {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?) = size > MOST
     }
 
-    // The separators found (ms since 1970), and where the newest video segment read ends.
+    // The separators found and the stretches of video read, in order, joined where they meet (ms since
+    // 1970), and where the segment read last starts: what is further back than the search keeps is let
+    // go, what is ahead of it stays, for a rewind played on.
     private val found = ArrayList<Long>()
-    private var untilMs = Long.MIN_VALUE
+    private val read = ArrayList<LongRange>()
+    private var lastMs = Long.MIN_VALUE
 
     private val window = Timeline.Window()
     private val period = Timeline.Period()
@@ -44,11 +48,11 @@ class PlayedSeparators : AnalyticsListener {
     fun dataSource(upstream: DataSource.Factory): DataSource.Factory = DataSource.Factory { TeeDataSource(upstream.createDataSource(), Head()) }
 
     /**
-     * The separators found so far, or null when what the player read does not reach far enough past
-     * the playhead at [atMs] (ms since 1970) to tell what is about to play: after a seek, or when its
-     * segments cannot be read here.
+     * The separators found so far, or null when what the player read does not hold the playhead at
+     * [atMs] (ms since 1970) and far enough past it to tell what is about to play: after a seek out of
+     * it, until the player reads on from there, or when its segments cannot be read here.
      */
-    fun around(atMs: Long): List<Long>? = if (untilMs >= atMs + AHEAD_MS) found.toList() else null
+    fun around(atMs: Long): List<Long>? = if (read.any { it.first <= atMs && it.last >= atMs + AHEAD_MS }) found.toList() else null
 
     override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
         val head = synchronized(heads) { heads.remove(keyOf(loadEventInfo.dataSpec)) } ?: return
@@ -83,34 +87,32 @@ class PlayedSeparators : AnalyticsListener {
         synchronized(heads) { heads.remove(keyOf(loadEventInfo.dataSpec)) }
     }
 
-    // What was found is of the stream played before.
+    // What was found and read is of the stream played before.
     override fun onMediaItemTransition(eventTime: AnalyticsListener.EventTime, mediaItem: MediaItem?, reason: Int) {
         found.clear()
-        untilMs = Long.MIN_VALUE
-    }
-
-    // What was read reaches past the playhead no more after a seek, until the player reads on from
-    // where it lands; what was found stays.
-    override fun onPositionDiscontinuity(
-        eventTime: AnalyticsListener.EventTime,
-        oldPosition: Player.PositionInfo,
-        newPosition: Player.PositionInfo,
-        reason: Int,
-    ) {
-        if (reason == Player.DISCONTINUITY_REASON_SEEK) untilMs = Long.MIN_VALUE
+        read.clear()
+        lastMs = Long.MIN_VALUE
     }
 
     /**
      * Takes in the separators of a video segment [lengthMs] long from [startMs] (ms since 1970), of
-     * [height] lines, whose first bytes are [head]; what is further back than the search keeps is let
-     * go.
+     * [height] lines, whose first bytes are [head], and the stretch it covers; what is further back
+     * than the search keeps is let go.
      */
     internal fun heard(head: ByteArray, height: Int, startMs: Long, lengthMs: Long) {
         val black = Separators.PLAYED[height] ?: return
         val sizes = Separators.sizes(head)?.takeIf { it.isNotEmpty() } ?: return
         found += Separators.ends(sizes, startMs, lengthMs.toDouble() / sizes.size, black)
-        untilMs = maxOf(untilMs, startMs + lengthMs)
-        found.removeAll { it < untilMs - SeparatorBreaks.KEPT_MS }
+        val joined = ArrayList<LongRange>()
+        for (stretch in (read + listOf(startMs..(startMs + lengthMs))).sortedBy { it.first }) {
+            val last = joined.lastOrNull()
+            if (last != null && stretch.first <= last.last + JOIN_MS) joined[joined.size - 1] = last.first..maxOf(last.last, stretch.last) else joined += stretch
+        }
+        read.clear()
+        read += joined
+        lastMs = startMs
+        found.removeAll { it < lastMs - SeparatorBreaks.KEPT_MS }
+        read.removeAll { it.last < lastMs - SeparatorBreaks.KEPT_MS }
     }
 
     // Keeps the first HEAD_BYTES of what the player reads from one place.
@@ -151,6 +153,9 @@ class PlayedSeparators : AnalyticsListener {
         // What the player read tells what is about to play once it reaches this far past the
         // playhead. It keeps 50 s at the least once started.
         const val AHEAD_MS = 20_000L
+
+        // Two segments read one after the other meet, give or take the rounding of their times.
+        const val JOIN_MS = 100L
 
         fun keyOf(spec: DataSpec) = "${spec.uri}@${spec.position}"
     }
