@@ -73,7 +73,9 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
@@ -105,6 +107,7 @@ import it.allard.etincelle.core.player.LiveProgramme
 import it.allard.etincelle.core.player.MediaItemFactory
 import it.allard.etincelle.core.player.PlaybackProgress
 import it.allard.etincelle.core.player.PlaybackRecovery
+import it.allard.etincelle.core.player.PlayedSeparators
 import it.allard.etincelle.core.player.followLive
 import it.allard.etincelle.core.player.followRecording
 import it.allard.etincelle.core.player.followSeparators
@@ -139,6 +142,8 @@ class MainActivity : ComponentActivity() {
     // The next-episode countdown of what plays, shared by the loop that runs it and the slate on screen.
     private val upNextSlates = UpNextSlates()
     private var loadControl: AdaptiveLoadControl? = null
+    // The separators in what the player downloads, which tell the ad break search where to read.
+    private val playedSeparators = PlayedSeparators()
     private var mediaSession: MediaSession? = null
     // Stops what plays and saves its resume point; set in onCreate, run when the activity ends.
     private var endPlayback: () -> Unit = {}
@@ -150,6 +155,7 @@ class MainActivity : ComponentActivity() {
         val control = AdaptiveLoadControl.create(this)
         loadControl = control
         val exo = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(playedSeparators.dataSource(DefaultDataSource.Factory(this))))
             // Buffer further ahead for replays/recordings/VOD so a brief drop drains the buffer
             // instead of stalling; sized to the device heap and trimmed under memory pressure.
             .setLoadControl(control)
@@ -166,6 +172,7 @@ class MainActivity : ComponentActivity() {
             .setSeekBackIncrementMs(LivePlayback.SEEK_BACK_MS)
             .setSeekForwardIncrementMs(LivePlayback.SEEK_FORWARD_MS)
             .build()
+        exo.addAnalyticsListener(playedSeparators)
         player = exo
         val controller = (application as EtincelleApp).castContext?.let {
             CastPlayerController(
@@ -307,6 +314,7 @@ class MainActivity : ComponentActivity() {
                         state = state,
                         currentPlayer = currentPlayer,
                         onLocalPlayer = currentPlayer === exo,
+                        played = playedSeparators,
                         vm = viewModel,
                         upNextSlates = upNextSlates,
                         castState = castState,
@@ -507,6 +515,8 @@ private fun AppRoot(
     state: UiState,
     currentPlayer: Player,
     onLocalPlayer: Boolean,
+    // What the phone's own player finds in what it downloads, for the ad break search.
+    played: PlayedSeparators,
     vm: MainViewModel,
     upNextSlates: UpNextSlates,
     castState: CastUiState,
@@ -615,6 +625,7 @@ private fun AppRoot(
                                 upNextSlate = upNextSlate,
                                 startOver = playing !== startedOver,
                                 onStartedOver = { startedOver = playing },
+                                played = played,
                             )
                         }
 
@@ -975,6 +986,8 @@ private fun PlayerSurface(
     upNextSlate: UpNextSlateState? = null,
     startOver: Boolean = false,
     onStartedOver: () -> Unit = {},
+    // What the phone's own player finds in what it downloads, for the ad break search.
+    played: PlayedSeparators? = null,
 ) {
     val view = LocalView.current
     // The cast controller draws no video, save for the moments it is handed the phone's own player,
@@ -1087,7 +1100,7 @@ private fun PlayerSurface(
     // And on the channels that have them, in the blacks between their adverts.
     LaunchedEffect(currentPlayer, source, lifecycle) {
         if (currentPlayer !is ExoPlayer || !source.separatedBreaks) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followSeparators(currentPlayer, Timeline.Window()) }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followSeparators(currentPlayer, Timeline.Window(), played) }
     }
     // Follow the player controls' show/hide so the cast button and the back-to-live pill fade with the
     // position bar (tap to bring them back) instead of sitting permanently over the video.

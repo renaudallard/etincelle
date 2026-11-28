@@ -70,7 +70,9 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommands
 import androidx.media3.ui.PlayerView
@@ -94,6 +96,7 @@ import it.allard.etincelle.core.player.LiveProgramme
 import it.allard.etincelle.core.player.MediaItemFactory
 import it.allard.etincelle.core.player.PlaybackProgress
 import it.allard.etincelle.core.player.PlaybackRecovery
+import it.allard.etincelle.core.player.PlayedSeparators
 import it.allard.etincelle.core.player.RewindHold
 import it.allard.etincelle.core.player.followLive
 import it.allard.etincelle.core.player.followRecording
@@ -172,6 +175,8 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
     private var loadControl: AdaptiveLoadControl? = null
+    // The separators in what the player downloads, which tell the ad break search where to read.
+    private val playedSeparators = PlayedSeparators()
     private var pausedForBackground = false
     // The programme held in pause was let go of when the app was left (see unload), to be loaded again
     // on return. A live one is taken up again at what was airing then, noted as its time of day
@@ -244,6 +249,7 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
         val control = AdaptiveLoadControl.create(this)
         loadControl = control
         val exo = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(playedSeparators.dataSource(DefaultDataSource.Factory(this))))
             // Buffer further ahead for replays/recordings/VOD so a brief drop drains the buffer
             // instead of stalling; sized to the device heap and trimmed under memory pressure.
             .setLoadControl(control)
@@ -260,6 +266,7 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
             .setSeekBackIncrementMs(LivePlayback.SEEK_BACK_MS)
             .setSeekForwardIncrementMs(LivePlayback.SEEK_FORWARD_MS)
             .build()
+        exo.addAnalyticsListener(playedSeparators)
         // A TV set waking for what the phone sent drops its HDMI link and brings it back a few seconds
         // into playback, which Android reports as the audio output being unplugged: the player pauses for
         // it, as it should for headphones. Play on.
@@ -344,6 +351,7 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
                                 away = unloadedNow,
                                 returning = { reloadJob?.isActive == true },
                                 onAdBreak = { skipAdBreak = it },
+                                played = playedSeparators,
                             )
                         }
 
@@ -924,6 +932,8 @@ private fun TvPlayerSurface(
     returning: () -> Boolean = { false },
     // Told what skips the ad break on offer, for a phone to ask for it too, and null when there is none.
     onAdBreak: ((() -> Unit)?) -> Unit = {},
+    // What the player finds in what it downloads, for the ad break search.
+    played: PlayedSeparators? = null,
 ) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -1223,7 +1233,7 @@ private fun TvPlayerSurface(
     // And on the channels that have them, in the blacks between their adverts.
     LaunchedEffect(source, lifecycle) {
         if (!source.separatedBreaks) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followSeparators(player, Timeline.Window()) }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followSeparators(player, Timeline.Window(), played) }
     }
     Box(Modifier.fillMaxSize()) {
         AndroidView(

@@ -85,6 +85,12 @@ internal object Separators {
     // hours of M6, Gulli and Paris Première, and none in their programmes.
     val BLACKS = mapOf(270 to Black(120, 40, 4000), 540 to Black(172, 86, 8000), 1080 to Black(430, 172, 12000))
 
+    // The renditions the player may play, by their height, for where to read only (see
+    // PlayedSeparators): those read, and 432 and 720 lines, whose limits found most of the blacks 270
+    // lines finds on the same two hours. 432 also found some in cartoons, which costs reads, never a
+    // break: only the renditions read make one.
+    val PLAYED = BLACKS + mapOf(432 to Black(190, 76, 6000), 720 to Black(270, 135, 12000))
+
     // At 25 frames a second, 0.48 s is 12 frames, of which those around the segment's own key frames
     // can be counted in or out; now and then a black runs longer, mostly 15 to 19 frames, on every one
     // of these channels. Over a fresh 3.5 hours of five of them in November 2026, each break that
@@ -254,7 +260,9 @@ internal class Segment(val startMs: Long, val durationMs: Long, val uri: Uri, va
 /**
  * Reads the separators of the live stream around the playhead (see [Separators]), from the first
  * bytes of each segment of the video renditions [Separators.BLACKS] lists, and gives the breaks they
- * make. One instance per stream watched; calls to [around] are taken one at a time.
+ * make: all about the playhead where it comes, then only about those the player finds in what it
+ * downloads itself (see [planned]). One instance per stream watched; calls to [around] are taken one
+ * at a time.
  */
 internal class SeparatorBreaks {
     private val http = DefaultHttpDataSource.Factory()
@@ -262,6 +270,12 @@ internal class SeparatorBreaks {
 
     // What was read of each rendition, by its height.
     private val renditions = Separators.BLACKS.keys.associateWith { Rendition() }
+
+    // The stretches read, in order (ms since 1970), and where the playhead was at the last look and
+    // when (elapsed ms).
+    private var places: List<LongRange> = emptyList()
+    private var lastAtMs: Long? = null
+    private var lastLookMs = 0L
 
     private class Rendition {
         // The separators of each segment read, by its start (ms since 1970).
@@ -277,32 +291,57 @@ internal class SeparatorBreaks {
     /**
      * The breaks around the playhead of the stream [dash] describes, at [atMs] with the live point
      * at [liveMs] and its newest media ending at [newestMs] by now (ms since 1970, null when unknown),
-     * as far as they are known, in the same time. Reads the segments it still needs: for an IO thread.
+     * as far as they are known, in the same time. Reads the segments it still needs, about the
+     * separators the player found in what it downloaded, [played], or about the playhead while that
+     * is null (see [planned]): for an IO thread.
      */
-    suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, newestMs: Long?): List<SeparatedBreak> = lock.withLock {
+    suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, newestMs: Long?, played: List<Long>?): List<SeparatedBreak> = lock.withLock {
         val untilMs = minOf(liveMs - NOT_YET_MS, atMs + FAR_MS, if (newestMs != null) newestMs - FRESH_MS else Long.MAX_VALUE)
+        val reach = (atMs - FAR_MS)..untilMs
         val now = SystemClock.elapsedRealtime()
-        val wanted = segments(dash, atMs - FAR_MS, untilMs).filter {
-            val of = renditions.getValue(it.height)
-            it.startMs !in of.read || again(of.missed[it.startMs], now)
-        }
-        val got = coroutineScope {
-            val gate = Semaphore(AT_ONCE)
-            wanted.map { segment -> async { gate.withPermit { ensureActive(); ends(segment) } } }.awaitAll()
-        }
-        // One that cannot be read has no separator, which ends a break rather than making one, and is
-        // asked for again (see [again]).
-        wanted.forEachIndexed { i, segment ->
-            val of = renditions.getValue(segment.height)
-            val ends = got[i]
-            if (ends == null) of.missed[segment.startMs] = Miss((of.missed[segment.startMs]?.times ?: 0) + 1, now) else of.missed.remove(segment.startMs)
-            of.read[segment.startMs] = ends ?: LongArray(0)
+        // Come there by a seek, or at the first look: not where it was a look ago, nor as far on as it
+        // could have played since.
+        val came = lastAtMs.let { it == null || atMs < it - JUMP_MS || atMs > it + (now - lastLookMs) + JUMP_MS }
+        lastAtMs = atMs
+        lastLookMs = now
+        places = planned(places, played, atMs, came)
+        // Then further while a run of separators goes on past an edge, within reach; one that cannot
+        // be read is asked for again at the next looks, not now.
+        val tried = HashSet<Pair<Int, Long>>()
+        while (true) {
+            val wanted = places.flatMap { segments(dash, maxOf(it.first, reach.first), minOf(it.last, reach.last)) }
+                .distinctBy { it.height to it.startMs }
+                .filter {
+                    val of = renditions.getValue(it.height)
+                    (it.height to it.startMs) !in tried && (it.startMs !in of.read || again(of.missed[it.startMs], now))
+                }
+            wanted.forEach { tried += it.height to it.startMs }
+            read(wanted, now)
+            val wider = widened(places, renditions.values.flatMap { of -> of.read.values.flatMap { it.asList() } }, reach)
+            if (wider == places) break
+            places = wider
         }
         for (of in renditions.values) {
             of.read.headMap(atMs - KEPT_MS).clear()
             of.missed.keys.removeAll { it < atMs - KEPT_MS }
         }
         Separators.found(renditions.values.flatMap { of -> of.read.values.flatMap { it.asList() } })
+    }
+
+    // Reads the separators of [wanted] and keeps them. One that cannot be read has none, which ends a
+    // break rather than making one, and is asked for again (see [again]).
+    private suspend fun read(wanted: List<Segment>, now: Long) {
+        if (wanted.isEmpty()) return
+        val got = coroutineScope {
+            val gate = Semaphore(AT_ONCE)
+            wanted.map { segment -> async { gate.withPermit { ensureActive(); ends(segment) } } }.awaitAll()
+        }
+        wanted.forEachIndexed { i, segment ->
+            val of = renditions.getValue(segment.height)
+            val ends = got[i]
+            if (ends == null) of.missed[segment.startMs] = Miss((of.missed[segment.startMs]?.times ?: 0) + 1, now) else of.missed.remove(segment.startMs)
+            of.read[segment.startMs] = ends ?: LongArray(0)
+        }
     }
 
     /**
@@ -336,7 +375,7 @@ internal class SeparatorBreaks {
                 }
             }
             todo.forEachIndexed { i, segment -> read[segment.height to segment.startMs] = got[i] }
-            val wider = widened(places, read.values.filterNotNull().flatMap { it.asList() }, lengthMs)
+            val wider = widened(places, read.values.filterNotNull().flatMap { it.asList() }, 0L..lengthMs)
             if (wider == places) break
             places = wider
         }
@@ -375,20 +414,42 @@ internal class SeparatorBreaks {
         private const val LATER = 4
 
         /**
-         * The stretches of a recording [lengthMs] long read for their blacks, [places], once those
-         * [ends] are known: each edge with a black nearer than a run of blacks reaches (WIDE_GAP_MS)
-         * goes that much further, as the run may go on past it. A run cut short by an edge could end
-         * a break on a black of the programme after it, where reading the whole recording finds it
-         * ends outside the guessed break, and leaves it out.
+         * The stretches read for their blacks, [places], once those [ends] are known: each edge with
+         * a black nearer than a run of blacks reaches (WIDE_GAP_MS) goes that much further, as the run
+         * may go on past it, but not past [bounds]. A run cut short by an edge could end a break on a
+         * black of the programme after it, where reading on finds it ends outside, and leaves it out;
+         * a stretch about a black the player found takes in the whole of its break.
          */
-        internal fun widened(places: List<LongRange>, ends: List<Long>, lengthMs: Long): List<LongRange> {
+        internal fun widened(places: List<LongRange>, ends: List<Long>, bounds: LongRange): List<LongRange> {
             val reach = Separators.WIDE_GAP_MS
             fun near(edge: Long) = ends.any { it > edge - reach && it < edge + reach }
             return places.map { place ->
-                val from = if (place.first > 0 && near(place.first)) maxOf(0L, place.first - reach) else place.first
-                val to = if (place.last < lengthMs && near(place.last)) minOf(lengthMs, place.last + reach) else place.last
+                val from = if (place.first > bounds.first && near(place.first)) maxOf(bounds.first, place.first - reach) else place.first
+                val to = if (place.last < bounds.last && near(place.last)) minOf(bounds.last, place.last + reach) else place.last
                 from..to
             }
+        }
+
+        /**
+         * Where to read about the playhead at [atMs], from the stretches read so far, [places] (ms
+         * since 1970): all of FAR_MS on each side when it [came] there, or while nothing tells where
+         * the player found separators ([played] null); and about each one it found outside them, as
+         * far as a run of them reaches each way, for [widened] to take further (see
+         * PlayedSeparators). In order, joined where they meet, none ending further back than what is
+         * kept.
+         */
+        internal fun planned(places: List<LongRange>, played: List<Long>?, atMs: Long, came: Boolean): List<LongRange> {
+            val more = ArrayList(places)
+            if (came || played == null) more += (atMs - FAR_MS)..(atMs + FAR_MS)
+            for (end in played.orEmpty()) {
+                if (more.none { end in it }) more += (end - Separators.WIDE_GAP_MS)..(end + Separators.WIDE_GAP_MS)
+            }
+            val out = ArrayList<LongRange>()
+            for (place in more.sortedBy { it.first }) {
+                val last = out.lastOrNull()
+                if (last != null && place.first <= last.last) out[out.size - 1] = last.first..maxOf(last.last, place.last) else out += place
+            }
+            return out.filter { it.last >= atMs - KEPT_MS }
         }
 
         /** Whether a segment that could not be read, as [miss] says, is to be asked for again at [nowMs]. */
@@ -402,13 +463,16 @@ internal class SeparatorBreaks {
         // these channels in November 2026; more is read when it is longer.
         private const val HEAD_BYTES = 4096
 
-        // Read this far on each side of the playhead: further than a break lasts, so that one the
-        // playhead is in is known from its first separator to its last.
+        // Read this far on each side of the playhead where it comes: further than a break lasts, so
+        // that one the playhead is in is known from its first separator to its last.
         private const val FAR_MS = 480_000L
 
         // What was read is kept this far behind the playhead: a break longer than FAR_MS keeps its
         // start, and with it the time it began (see AdBreaks.current).
-        private const val KEPT_MS = 2 * FAR_MS
+        internal const val KEPT_MS = 2 * FAR_MS
+
+        // A playhead further than this from where it could be a look later came there by a seek.
+        private const val JUMP_MS = 5_000L
 
         // Segments are read up to this close to the live point. The player keeps it 30 s behind the
         // newest segment, as none of these channels sets a latency of its own (November 2026), and
@@ -480,10 +544,11 @@ private const val LOOK_EVERY_MS = 4_000L
 /**
  * Has this skipper follow the separators of the live stream [player] plays (see [SeparatorBreaks]):
  * while it is watched behind the live point, the breaks around the playhead are kept up to date, for
- * [AdSkipper.tick] to skip or offer. Only for a channel that has them: see
- * PlaybackSource.separatedBreaks. Never returns; to be cancelled with the screen.
+ * [AdSkipper.tick] to skip or offer, read about those [played] finds in what the player downloads
+ * itself when given. Only for a channel that has them: see PlaybackSource.separatedBreaks. Never
+ * returns; to be cancelled with the screen.
  */
-suspend fun AdSkipper.followSeparators(player: Player, window: Timeline.Window) {
+suspend fun AdSkipper.followSeparators(player: Player, window: Timeline.Window, played: PlayedSeparators? = null) {
     val breaks = SeparatorBreaks()
     // The manifest last seen and when it came: its newest segment ends that much further on by now.
     var seen: DashManifest? = null
@@ -503,7 +568,10 @@ suspend fun AdSkipper.followSeparators(player: Player, window: Timeline.Window) 
         } else {
             null
         }
-        if (dash != null && at != null && behind > BEHIND_MS) separated(withContext(Dispatchers.IO) { breaks.around(dash, at, at + behind, newest) })
+        if (dash != null && at != null && behind > BEHIND_MS) {
+            val heard = played?.around(at)
+            separated(withContext(Dispatchers.IO) { breaks.around(dash, at, at + behind, newest, heard) })
+        }
         delay(LOOK_EVERY_MS)
     }
 }

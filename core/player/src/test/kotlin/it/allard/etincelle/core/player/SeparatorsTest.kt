@@ -3,6 +3,8 @@
 
 package it.allard.etincelle.core.player
 
+import androidx.media3.common.Timeline
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import org.junit.Assert.assertArrayEquals
@@ -212,19 +214,84 @@ class SeparatorsTest {
         // then blacks of the programme at 1290 and 1350 s, which may go on past 1400.
         val place = listOf(900 * s..1400 * s)
         val ends = (1030L..1240L step 30).map { it * s } + listOf(1290 * s, 1350 * s)
-        assertEquals(listOf(900 * s..1500 * s), SeparatorBreaks.widened(place, ends, 3600 * s))
+        assertEquals(listOf(900 * s..1500 * s), SeparatorBreaks.widened(place, ends, 0L..3600 * s))
         // Nothing near either edge: as read.
-        assertEquals(place, SeparatorBreaks.widened(place, (1030L..1240L step 30).map { it * s }, 3600 * s))
+        assertEquals(place, SeparatorBreaks.widened(place, (1030L..1240L step 30).map { it * s }, 0L..3600 * s))
         // Never before the start of the recording nor after its end.
-        assertEquals(listOf(0L..1450 * s), SeparatorBreaks.widened(listOf(0L..1400 * s), listOf(20 * s, 1350 * s), 1450 * s))
+        assertEquals(listOf(0L..1450 * s), SeparatorBreaks.widened(listOf(0L..1400 * s), listOf(20 * s, 1350 * s), 0L..1450 * s))
         // Read on to 1500 then 1600 s, the run is whole once none is that near: it ends at 1460 s,
         // so the break ends at 1405 s, past the guessed one, and is left out, as when the whole
         // recording is read; cut at 1400 s, it would end on the programme's 1290 s.
         val whole = ends + listOf(1405 * s, 1460 * s)
-        assertEquals(listOf(900 * s..1600 * s), SeparatorBreaks.widened(listOf(900 * s..1500 * s), whole, 3600 * s))
-        assertEquals(listOf(900 * s..1600 * s), SeparatorBreaks.widened(listOf(900 * s..1600 * s), whole, 3600 * s))
+        assertEquals(listOf(900 * s..1600 * s), SeparatorBreaks.widened(listOf(900 * s..1500 * s), whole, 0L..3600 * s))
+        assertEquals(listOf(900 * s..1600 * s), SeparatorBreaks.widened(listOf(900 * s..1600 * s), whole, 0L..3600 * s))
         assertEquals(1405 * s, Separators.found(whole).single().range.last)
         assertEquals(1290 * s, Separators.found(ends).single().range.last)
+    }
+
+    @Test
+    fun `where the playhead comes all about it is read, then only about the separators the player found`() {
+        val s = 1_000L
+        val at = 10_000 * s
+        val far = 480 * s
+        val wide = Separators.WIDE_GAP_MS
+        val first = SeparatorBreaks.planned(emptyList(), emptyList(), at, came = true)
+        assertEquals(listOf(at - far..at + far), first)
+        // Played on, nothing more is read but about a separator the player found ahead.
+        val black = at + 600 * s
+        assertEquals(listOf(at - far..at + far, black - wide..black + wide), SeparatorBreaks.planned(first, listOf(black), at + 4 * s, came = false))
+        assertEquals(first, SeparatorBreaks.planned(first, emptyList(), at + 4 * s, came = false))
+        // Nor about one in what was read, and two near each other are one stretch.
+        assertEquals(first, SeparatorBreaks.planned(first, listOf(at + 100 * s), at + 4 * s, came = false))
+        val next = black + 150 * s
+        assertEquals(listOf(at - far..at + far, black - wide..next + wide), SeparatorBreaks.planned(first, listOf(black, next), at + 4 * s, came = false))
+        // While the player's segments tell nothing, all about the playhead, as it moves.
+        assertEquals(listOf(at - far..at + 4 * s + far), SeparatorBreaks.planned(first, null, at + 4 * s, came = false))
+        // What is behind all that is kept is let go.
+        val later = at + far + SeparatorBreaks.KEPT_MS + 10 * s
+        assertEquals(listOf(later - far..later + far), SeparatorBreaks.planned(first, emptyList(), later, came = true))
+    }
+
+    @Test
+    fun `a stretch about a separator the player found takes in its whole break, as far as can be read`() {
+        val s = 1_000L
+        // The player found a black at 1000 s; its break's are every 30 s from 950 to 1250 s.
+        val ends = (950L..1250L step 30).map { it * s }
+        fun read(bounds: LongRange): List<LongRange> {
+            var places = listOf(900 * s..1100 * s)
+            while (true) {
+                val wider = SeparatorBreaks.widened(places, ends, bounds)
+                if (wider == places) return places
+                places = wider
+            }
+        }
+        // To 100 s past its last, and from 100 s before its first, as nothing more is near.
+        assertEquals(listOf(800 * s..1400 * s), read(0L..3600 * s))
+        // Not past the live point, nor before what is in reach: the rest is read when they move on.
+        assertEquals(listOf(850 * s..1300 * s), read(850 * s..1300 * s))
+    }
+
+    @Test
+    fun `the player's own segments tell where separators are, once they reach past the playhead`() {
+        val played = PlayedSeparators()
+        assertNull(played.around(0L))
+        // A segment of 96 frames of 40 ms played at 720 lines, a rendition not read for breaks, with a
+        // black as 720 lines has them.
+        val frames = IntArray(96) { if (it % 4 == 0) 2500 else 300 }
+        for (i in 30 until 42) frames[i] = 40
+        frames[42] = 20_000
+        val start = 1_000_000L
+        played.heard(segment(frames), 720, start, 3840)
+        assertEquals(listOf(start + 42 * 40), played.around(start - 30_000))
+        // They say nothing of a playhead they do not reach 20 s past.
+        assertNull(played.around(start))
+        // Nor do a rendition with no limits of its own and a header cut short.
+        played.heard(segment(frames), 360, start + 3840, 3840)
+        played.heard(segment(frames).copyOf(100), 720, start + 3840, 3840)
+        assertNull(played.around(start - 16_000))
+        // Another stream played: none of these.
+        played.onMediaItemTransition(AnalyticsListener.EventTime(0, Timeline.EMPTY, 0, null, 0, Timeline.EMPTY, 0, null, 0, 0), null, 0)
+        assertNull(played.around(start - 30_000))
     }
 
     @Test
