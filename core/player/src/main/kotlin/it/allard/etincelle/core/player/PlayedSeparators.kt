@@ -5,6 +5,7 @@ package it.allard.etincelle.core.player
 
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.datasource.DataSink
 import androidx.media3.datasource.DataSource
@@ -86,6 +87,17 @@ class PlayedSeparators : AnalyticsListener {
     override fun onMediaItemTransition(eventTime: AnalyticsListener.EventTime, mediaItem: MediaItem?, reason: Int) {
         found.clear()
         untilMs = Long.MIN_VALUE
+    }
+
+    // What was read reaches past the playhead no more after a seek, until the player reads on from
+    // where it lands; what was found stays.
+    override fun onPositionDiscontinuity(
+        eventTime: AnalyticsListener.EventTime,
+        oldPosition: Player.PositionInfo,
+        newPosition: Player.PositionInfo,
+        reason: Int,
+    ) {
+        if (reason == Player.DISCONTINUITY_REASON_SEEK) untilMs = Long.MIN_VALUE
     }
 
     /**

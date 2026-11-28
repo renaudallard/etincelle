@@ -3,6 +3,8 @@
 
 package it.allard.etincelle.core.player
 
+import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import java.io.ByteArrayOutputStream
@@ -289,9 +291,16 @@ class SeparatorsTest {
         played.heard(segment(frames), 360, start + 3840, 3840)
         played.heard(segment(frames).copyOf(100), 720, start + 3840, 3840)
         assertNull(played.around(start - 16_000))
-        // Another stream played: none of these.
-        played.onMediaItemTransition(AnalyticsListener.EventTime(0, Timeline.EMPTY, 0, null, 0, Timeline.EMPTY, 0, null, 0, 0), null, 0)
+        // After a seek, nothing until the player reads on from where it landed; what was found stays.
+        val time = AnalyticsListener.EventTime(0, Timeline.EMPTY, 0, null, 0, Timeline.EMPTY, 0, null, 0, 0)
+        val position = Player.PositionInfo(null, 0, null, null, 0, 0, 0, C.INDEX_UNSET, C.INDEX_UNSET)
+        played.onPositionDiscontinuity(time, position, position, Player.DISCONTINUITY_REASON_SEEK)
         assertNull(played.around(start - 30_000))
+        played.heard(segment(IntArray(96) { 300 }), 720, start + 60_000, 3840)
+        assertEquals(listOf(start + 42 * 40), played.around(start + 40_000))
+        // Another stream played: none of these.
+        played.onMediaItemTransition(time, null, 0)
+        assertNull(played.around(start + 40_000))
     }
 
     @Test
