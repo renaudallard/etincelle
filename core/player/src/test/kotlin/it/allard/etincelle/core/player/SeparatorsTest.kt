@@ -232,26 +232,30 @@ class SeparatorsTest {
     }
 
     @Test
-    fun `where the playhead comes all about it is read, then only about the separators the player found`() {
+    fun `where the playhead comes the 8 minutes behind it are read, ahead only about the separators the player found`() {
         val s = 1_000L
         val at = 10_000 * s
         val far = 480 * s
         val wide = Separators.WIDE_GAP_MS
-        val first = SeparatorBreaks.planned(emptyList(), emptyList(), at, came = true)
-        assertEquals(listOf(at - far..at + far), first)
+        // Come there, by a seek, a skip or at the start: behind it, for the break it may be in, and as
+        // far ahead as a run of separators reaches.
+        val first = SeparatorBreaks.planned(emptyList(), emptyList(), at, came = true, settling = true)
+        assertEquals(listOf(at - far..at + wide), first)
         // Played on, nothing more is read but about a separator the player found ahead.
         val black = at + 600 * s
-        assertEquals(listOf(at - far..at + far, black - wide..black + wide), SeparatorBreaks.planned(first, listOf(black), at + 4 * s, came = false))
-        assertEquals(first, SeparatorBreaks.planned(first, emptyList(), at + 4 * s, came = false))
+        assertEquals(listOf(at - far..at + wide, black - wide..black + wide), SeparatorBreaks.planned(first, listOf(black), at + 4 * s, came = false, settling = true))
+        assertEquals(first, SeparatorBreaks.planned(first, emptyList(), at + 30 * s, came = false, settling = false))
         // Nor about one in what was read, and two near each other are one stretch.
-        assertEquals(first, SeparatorBreaks.planned(first, listOf(at + 100 * s), at + 4 * s, came = false))
+        assertEquals(first, SeparatorBreaks.planned(first, listOf(at + 50 * s), at + 4 * s, came = false, settling = true))
         val next = black + 150 * s
-        assertEquals(listOf(at - far..at + far, black - wide..next + wide), SeparatorBreaks.planned(first, listOf(black, next), at + 4 * s, came = false))
-        // While the player's segments tell nothing, all about the playhead, as it moves.
-        assertEquals(listOf(at - far..at + 4 * s + far), SeparatorBreaks.planned(first, null, at + 4 * s, came = false))
+        assertEquals(listOf(at - far..at + wide, black - wide..next + wide), SeparatorBreaks.planned(first, listOf(black, next), at + 4 * s, came = false, settling = true))
+        // While the player's segments tell nothing: nothing more just after it came, as it reads on
+        // in a few seconds, then all about the playhead, as it moves.
+        assertEquals(first, SeparatorBreaks.planned(first, null, at + 4 * s, came = false, settling = true))
+        assertEquals(listOf(at - far..at + 24 * s + far), SeparatorBreaks.planned(first, null, at + 24 * s, came = false, settling = false))
         // What is behind all that is kept is let go.
         val later = at + far + SeparatorBreaks.KEPT_MS + 10 * s
-        assertEquals(listOf(later - far..later + far), SeparatorBreaks.planned(first, emptyList(), later, came = true))
+        assertEquals(listOf(later - far..later + wide), SeparatorBreaks.planned(first, emptyList(), later, came = true, settling = true))
     }
 
     @Test

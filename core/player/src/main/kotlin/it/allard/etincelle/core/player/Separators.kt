@@ -260,9 +260,8 @@ internal class Segment(val startMs: Long, val durationMs: Long, val uri: Uri, va
 /**
  * Reads the separators of the live stream around the playhead (see [Separators]), from the first
  * bytes of each segment of the video renditions [Separators.BLACKS] lists, and gives the breaks they
- * make: all about the playhead where it comes, then only about those the player finds in what it
- * downloads itself (see [planned]). One instance per stream watched; calls to [around] are taken one
- * at a time.
+ * make: behind the playhead where it comes, then about those the player finds in what it downloads
+ * itself (see [planned]). One instance per stream watched; calls to [around] are taken one at a time.
  */
 internal class SeparatorBreaks {
     private val http = DefaultHttpDataSource.Factory()
@@ -271,11 +270,12 @@ internal class SeparatorBreaks {
     // What was read of each rendition, by its height.
     private val renditions = Separators.BLACKS.keys.associateWith { Rendition() }
 
-    // The stretches read, in order (ms since 1970), and where the playhead was at the last look and
-    // when (elapsed ms).
+    // The stretches read, in order (ms since 1970), where the playhead was at the last look and when,
+    // and when it last came somewhere (elapsed ms).
     private var places: List<LongRange> = emptyList()
     private var lastAtMs: Long? = null
     private var lastLookMs = 0L
+    private var cameMs = 0L
 
     private class Rendition {
         // The separators of each segment read, by its start (ms since 1970).
@@ -291,9 +291,9 @@ internal class SeparatorBreaks {
     /**
      * The breaks around the playhead of the stream [dash] describes, at [atMs] with the live point
      * at [liveMs] and its newest media ending at [newestMs] by now (ms since 1970, null when unknown),
-     * as far as they are known, in the same time. Reads the segments it still needs, about the
-     * separators the player found in what it downloaded, [played], or about the playhead while that
-     * is null (see [planned]): for an IO thread.
+     * as far as they are known, in the same time. Reads the segments it still needs, behind the
+     * playhead where it comes and about the separators the player found in what it downloaded,
+     * [played], or all about the playhead while that stays null (see [planned]): for an IO thread.
      */
     suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, newestMs: Long?, played: List<Long>?): List<SeparatedBreak> = lock.withLock {
         val untilMs = minOf(liveMs - NOT_YET_MS, atMs + FAR_MS, if (newestMs != null) newestMs - FRESH_MS else Long.MAX_VALUE)
@@ -302,9 +302,10 @@ internal class SeparatorBreaks {
         // Come there by a seek, or at the first look: not where it was a look ago, nor as far on as it
         // could have played since.
         val came = lastAtMs.let { it == null || atMs < it - JUMP_MS || atMs > it + (now - lastLookMs) + JUMP_MS }
+        if (came) cameMs = now
         lastAtMs = atMs
         lastLookMs = now
-        places = planned(places, played, atMs, came)
+        places = planned(places, played, atMs, came, settling = now - cameMs < SETTLE_MS)
         // Then further while a run of separators goes on past an edge, within reach; one that cannot
         // be read is asked for again at the next looks, not now.
         val tried = HashSet<Pair<Int, Long>>()
@@ -432,15 +433,22 @@ internal class SeparatorBreaks {
 
         /**
          * Where to read about the playhead at [atMs], from the stretches read so far, [places] (ms
-         * since 1970): all of FAR_MS on each side when it [came] there, or while nothing tells where
-         * the player found separators ([played] null); and about each one it found outside them, as
-         * far as a run of them reaches each way, for [widened] to take further (see
-         * PlayedSeparators). In order, joined where they meet, none ending further back than what is
-         * kept.
+         * since 1970). Where it [came], by a seek, a skip or at the start, FAR_MS behind it for the
+         * break it may be in, and as far ahead as a run of separators reaches: further on, what the
+         * player downloads from there tells, a minute or two ahead, and each separator it found
+         * outside what was read is read about (see PlayedSeparators). [widened] takes each stretch on
+         * while a run goes on. While nothing tells ([played] null) once the player has had SETTLE_MS
+         * to read on from where it came ([settling] false), all of FAR_MS on each side, as when
+         * nothing ever comes from it. In order, joined where they meet, none ending further back than
+         * what is kept.
          */
-        internal fun planned(places: List<LongRange>, played: List<Long>?, atMs: Long, came: Boolean): List<LongRange> {
+        internal fun planned(places: List<LongRange>, played: List<Long>?, atMs: Long, came: Boolean, settling: Boolean): List<LongRange> {
             val more = ArrayList(places)
-            if (came || played == null) more += (atMs - FAR_MS)..(atMs + FAR_MS)
+            if (came) {
+                more += (atMs - FAR_MS)..(atMs + Separators.WIDE_GAP_MS)
+            } else if (played == null && !settling) {
+                more += (atMs - FAR_MS)..(atMs + FAR_MS)
+            }
             for (end in played.orEmpty()) {
                 if (more.none { end in it }) more += (end - Separators.WIDE_GAP_MS)..(end + Separators.WIDE_GAP_MS)
             }
@@ -463,8 +471,9 @@ internal class SeparatorBreaks {
         // these channels in November 2026; more is read when it is longer.
         private const val HEAD_BYTES = 4096
 
-        // Read this far on each side of the playhead where it comes: further than a break lasts, so
-        // that one the playhead is in is known from its first separator to its last.
+        // Read this far behind the playhead where it comes, and on each side while nothing comes from
+        // the player: further than a break lasts, so that one the playhead is in is known from its
+        // first separator to its last.
         private const val FAR_MS = 480_000L
 
         // What was read is kept this far behind the playhead: a break longer than FAR_MS keeps its
@@ -473,6 +482,10 @@ internal class SeparatorBreaks {
 
         // A playhead further than this from where it could be a look later came there by a seek.
         private const val JUMP_MS = 5_000L
+
+        // The player reads on from where the playhead came within a few seconds: only when what it
+        // read still does not reach past the playhead this long after is all read.
+        private const val SETTLE_MS = 20_000L
 
         // Segments are read up to this close to the live point. The player keeps it 30 s behind the
         // newest segment, as none of these channels sets a latency of its own (November 2026), and
