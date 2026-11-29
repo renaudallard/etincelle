@@ -42,7 +42,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.IdentityHashMap
+import java.util.Locale
+import java.util.TimeZone
 
 // TV pairing poll cadence: poll every few seconds, and regenerate the code a little before its
 // server expiry so a confirm racing the deadline is not lost.
@@ -92,7 +97,35 @@ data class DetailEntry(
     val recordingAssetId: String?,
     val id: String,
     val kind: DetailKind,
+    /** When its programme starts, from the guide card it was opened from, when it had not begun. */
+    val startsAtMs: Long? = null,
 )
+
+/**
+ * This page offering no Regarder, and saying when its programme starts, when that is [startsAtMs],
+ * later than [nowMs], and the page does not say so itself.
+ */
+internal fun ProgramDetail.notStarted(startsAtMs: Long?, nowMs: Long = System.currentTimeMillis()): ProgramDetail =
+    if (upcomingMessage != null || startsAtMs == null || startsAtMs <= nowMs) this
+    else copy(upcomingMessage = startsLater(startsAtMs, nowMs))
+
+/** When a programme that starts at [startsAtMs], later than [nowMs], does: "Programme en direct à 19h00." */
+internal fun startsLater(startsAtMs: Long, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): String {
+    val day = Calendar.getInstance(zone).apply {
+        timeInMillis = nowMs
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    fun format(pattern: String) = SimpleDateFormat(pattern, Locale.FRANCE).apply { timeZone = zone }.format(Date(startsAtMs))
+    val hour = format("HH'h'mm")
+    day.add(Calendar.DAY_OF_MONTH, 1)
+    if (startsAtMs < day.timeInMillis) return "Programme en direct à $hour."
+    day.add(Calendar.DAY_OF_MONTH, 1)
+    if (startsAtMs < day.timeInMillis) return "Programme en direct demain à $hour."
+    return "Programme en direct le ${format("d MMMM")} à $hour."
+}
 
 data class UiState(
     val checking: Boolean = true,
@@ -793,8 +826,8 @@ class MainViewModel(
                 .onSuccess { d ->
                     // A FAST channel's detail has no programme poster, so fall back to the channel's own
                     // logo (the card the user tapped) to give the page a header instead of leaving it bare.
-                    val detail = if (kind == DetailKind.CHANNEL) d.copy(channelLogoUrl = card.imageUrl) else d
-                    _state.update { it.copy(busy = false, detailStack = it.detailStack + DetailEntry(detail, null, id, kind)) }
+                    val detail = if (kind == DetailKind.CHANNEL) d.copy(channelLogoUrl = card.imageUrl) else d.notStarted(card.startsAtMs)
+                    _state.update { it.copy(busy = false, detailStack = it.detailStack + DetailEntry(detail, null, id, kind, card.startsAtMs)) }
                 }
                 .onFailure { e -> applyFailure(e, "Détail indisponible") }
         }
@@ -993,7 +1026,7 @@ class MainViewModel(
                             // fetchProgramDetail does not re-inject the channel logo showDetail added for a
                             // CHANNEL detail, so carry it over or a poster-less channel loses its header image.
                             val merged = if (entry.kind == DetailKind.CHANNEL)
-                                refreshed.copy(channelLogoUrl = entry.detail.channelLogoUrl) else refreshed
+                                refreshed.copy(channelLogoUrl = entry.detail.channelLogoUrl) else refreshed.notStarted(entry.startsAtMs)
                             st.detailStack.dropLast(1) + entry.copy(detail = merged)
                         }
                         st.copy(

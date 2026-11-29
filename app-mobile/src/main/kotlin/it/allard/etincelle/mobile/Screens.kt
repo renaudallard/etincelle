@@ -1190,7 +1190,8 @@ private fun DetailHeader(
             }
             // A multi-episode series has no directly playable asset (its id is not a VOD), so it has
             // no "Regarder"; the user picks an episode. A recorded series keeps it (plays the recording).
-            // An upcoming (not-yet-aired) programme is not playable either: show the backend's reason.
+            // An upcoming (not-yet-aired) programme is not playable either: say why, in the backend's words
+            // or by when it starts.
             val showWatch = !(detail.isSeries && !isRecording) && detail.upcomingMessage == null
             detail.upcomingMessage?.let {
                 Text(it, style = MaterialTheme.typography.titleSmall, color = BrandYellow)

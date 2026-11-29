@@ -95,6 +95,35 @@ class EpgMapperTest {
         assertEquals("LIVE_2", cards[1].vodId)
         assertEquals("600045", cards[2].channelId)
         assertNull(cards[2].vodId)
+        // The one to come says when it starts, for its page to offer no Regarder before then.
+        assertNull(cards[0].startsAtMs)
+        assertEquals(rfc3339UtcToEpochMillis("2026-11-27T20:10:00Z"), cards[1].startsAtMs)
+        assertNull(cards[2].startsAtMs)
+    }
+
+    @Test
+    fun `a block of a channel with no guide of its own says when it starts, an ended one does not`() {
+        fun block(start: String, end: String, airing: String) =
+            EpgProgramWithAssetsDto(EpgProgramDto("FightBox en direct", null, null), listOf(EpgAssetDto(EpgAccessRightsDto(start, end), airing)))
+        // FightBox on 29 November 2026 at 16:45 (UTC 15:45): two-hour blocks, none a real airing.
+        val cards = EpgResponse(
+            listOf(
+                EpgEntryDto(
+                    EpgChannelDataDto(
+                        EpgChannelDto("600395", "fightbox", "FightBox", null),
+                        listOf(
+                            block("2026-11-29T12:00:00Z", "2026-11-29T14:00:00Z", "SYN_600395_1795953600_1795960800"),
+                            block("2026-11-29T14:00:00Z", "2026-11-29T16:00:00Z", "SYN_600395_1795960800_1795968000"),
+                            block("2026-11-29T16:00:00Z", "2026-11-29T18:00:00Z", "SYN_600395_1795968000_1795975200"),
+                        ),
+                    ),
+                ),
+            ),
+        ).toGuidePage(nowMs = rfc3339UtcToEpochMillis("2026-11-29T15:45:00Z")!!).rails.single().cards
+        assertNull(cards[0].startsAtMs)
+        assertNull(cards[1].startsAtMs)
+        assertEquals("SYN_600395_1795968000_1795975200", cards[2].vodId)
+        assertEquals(rfc3339UtcToEpochMillis("2026-11-29T16:00:00Z"), cards[2].startsAtMs)
     }
 
     @Test

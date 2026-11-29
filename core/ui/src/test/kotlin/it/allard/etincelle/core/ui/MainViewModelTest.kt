@@ -26,6 +26,9 @@ import java.io.File
 import java.lang.reflect.Proxy
 import java.nio.file.Files
 import java.security.MessageDigest
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.util.TimeZone
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -367,6 +370,45 @@ class MainViewModelTest {
 
         assertEquals(listOf("LIVE_1"), repo.resolvedRecordings)
         assertEquals(SOURCE.copy(originPageVodId = "LIVE_1"), vm.state.value.playing)
+    }
+
+    @Test
+    fun aGuideProgrammeNotBegunOffersNoWatchAndSaysWhenItStarts() {
+        val vm = viewModel(FakeRepo())
+        vm.onCardClick(CARD.copy(vodId = "SYN_1", startsAtMs = System.currentTimeMillis() + 3_600_000))
+
+        assertTrue(vm.state.value.detail?.upcomingMessage?.startsWith("Programme en direct ") == true)
+    }
+
+    @Test
+    fun theBackendsOwnWordOnAProgrammeToComeIsKept() {
+        val repo = FakeRepo()
+        repo.detail = { _, _ -> DETAIL.copy(upcomingMessage = "Programme en direct dans 1 heure.") }
+        val vm = viewModel(repo)
+        vm.onCardClick(CARD.copy(vodId = "LIVE_2", startsAtMs = System.currentTimeMillis() + 3_600_000))
+
+        assertEquals("Programme en direct dans 1 heure.", vm.state.value.detail?.upcomingMessage)
+    }
+
+    @Test
+    fun aGuideProgrammeBegunSinceItsGuideWasLoadedOffersWatch() {
+        val vm = viewModel(FakeRepo())
+        vm.onCardClick(CARD.copy(vodId = "SYN_1", startsAtMs = System.currentTimeMillis() - 1_000))
+
+        assertNull(vm.state.value.detail?.upcomingMessage)
+    }
+
+    @Test
+    fun whenAProgrammeStartsIsSaidByItsDay() {
+        val paris = ZoneId.of("Europe/Paris")
+        fun at(day: Int, month: Int, hour: Int, minute: Int) = ZonedDateTime.of(2026, month, day, hour, minute, 0, 0, paris).toInstant().toEpochMilli()
+        val zone = TimeZone.getTimeZone(paris)
+        val now = at(29, 11, 16, 45)
+
+        assertEquals("Programme en direct à 19h00.", startsLater(at(29, 11, 19, 0), now, zone))
+        assertEquals("Programme en direct demain à 00h10.", startsLater(at(30, 11, 0, 10), now, zone))
+        assertEquals("Programme en direct demain à 14h00.", startsLater(at(30, 11, 14, 0), now, zone))
+        assertEquals("Programme en direct le 1 décembre à 09h05.", startsLater(at(1, 12, 9, 5), now, zone))
     }
 
     @Test

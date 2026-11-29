@@ -76,6 +76,8 @@ data class ContentCard(
     val caption: String? = null,
     /** How far its programme is, drawn under the picture; null when the backend gives none. */
     val progress: CardProgress? = null,
+    /** When its programme starts (ms since 1970), on a guide card of one not begun yet. */
+    val startsAtMs: Long? = null,
 )
 
 /** A card's tag: its [label] and the small icon drawn before it. */

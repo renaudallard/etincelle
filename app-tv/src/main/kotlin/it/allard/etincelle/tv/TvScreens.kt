@@ -1084,8 +1084,8 @@ private fun TvDetailHeader(
             if (detail.tags.isNotEmpty()) {
                 Text(detail.tags.joinToString("   "), style = MaterialTheme.typography.titleSmall, color = BrandYellow)
             }
-            // An upcoming (not-yet-aired) programme is not playable: show the backend's reason instead of
-            // a "Regarder" that 5xx's.
+            // An upcoming (not-yet-aired) programme is not playable: say why, in the backend's words or by
+            // when it starts, instead of a "Regarder" that fails.
             detail.upcomingMessage?.let {
                 Text(it, style = MaterialTheme.typography.titleMedium, color = BrandYellow)
             }

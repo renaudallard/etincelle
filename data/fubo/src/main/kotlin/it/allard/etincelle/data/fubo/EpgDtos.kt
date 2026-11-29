@@ -189,6 +189,9 @@ private fun EpgProgramWithAssetsDto.toCard(
         actionUrl = null,
         recordingAssetId = null,
         caption = program?.title?.takeIf { it != name },
+        // Its page cannot always tell it has not begun: the blocks that fill the guide of a channel with
+        // none of its own, as FightBox's, are not airings the backend says are to come.
+        startsAtMs = from?.takeIf { airing != null && it > nowMs },
     )
 }
 
