@@ -655,6 +655,25 @@ internal class LogoTrack(private val pictures: Int, private val width: Int, priv
     }
 
     /**
+     * Each picture, the first at [firstMs] and each [pictureMs] after the one before, as
+     * [PlacedBreaks] takes them, with whether the logo is the channel's and
+     * [PlacedBreaks.STRONG_LOGO] strong at least. Null as for [logo].
+     */
+    fun pictures(firstMs: Long, pictureMs: Long): Shares? {
+        val learnt = learn() ?: return null
+        val gone = BreakGuess.gone(learnt.score, learnt.usual, given)
+        val show = learnt.lower
+        val each = List(pictures) { i ->
+            val atMs = firstMs + i * pictureMs
+            if (given[i]) Picture(atMs, learnt.score[i] / learnt.usual, show?.let { it.score[i] / it.usual }, gone[i]) else Picture(atMs, null, null, false)
+        }
+        return Shares(learnt.corner.index < UPPER && learnt.corner.strength >= PlacedBreaks.STRONG_LOGO, each)
+    }
+
+    /** The [pictures] of a track, and whether its logo is [strong] (see [LogoTrack.pictures]). */
+    class Shares(val strong: Boolean, val pictures: List<Picture>)
+
+    /**
      * The stretches without the logo that have the programme, with it, on both sides; the first
      * picture being at [firstMs] and each [pictureMs] after the one before. Null as for [logo].
      */

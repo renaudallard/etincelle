@@ -66,22 +66,30 @@ class MapperTest {
         assertNull(live(null))
     }
 
-    private fun recording(thumbnails: Any?, type: String = "dvr") = PlaybackResponse(
+    private fun recording(thumbnails: Any?, channel: Any? = null, type: String = "dvr") = PlaybackResponse(
         stream = StreamDto("https://cdn/dvr.mpd", "dash", drmProtected = false, live = false),
         drmV2 = null, drm = null, heartbeat = null, concurrency = null, playhead = null, type = type, program = null,
-        thumbnails = thumbnails,
+        thumbnails = thumbnails, channel = channel,
     ).toPlaybackSource()
 
     @Test
-    fun `a recording's sheets of pictures are taken from its answer`() {
+    fun `a recording's sheets of pictures and channel are taken from its answer`() {
         // As served for an older Très très bon in November 2026, numbers as the parser gives them.
         val sheet = mapOf("url" to "https://img.example/s0.jpg", "column_count" to 25.0, "row_count" to 1.0, "width" to 12000.0, "height" to 270.0)
         val asServed = mapOf("type" to "spritesheet", "interval" to 9.4, "start_index" to 32.0, "end_index" to 366.0, "sprite_sheets" to listOf(sheet, sheet + ("url" to "https://img.example/s1.jpg")))
-        val source = recording(asServed)
+        val source = recording(asServed, mapOf("id" to "600021", "displayName" to "Paris Première"))
         assertEquals(PictureSheets(9_400L, 32, 366, 25, listOf("https://img.example/s0.jpg", "https://img.example/s1.jpg")), source.recordingSheets)
+        assertEquals("600021", source.recordingChannelId)
         assertNull(source.liveThumbnails)
+        // Its breaks are placed by its pictures on Paris Première, M6 and T18 only, once it is played
+        // as a recording.
+        assertTrue(source.copy(originRecordingAssetId = "LIVE_1").placedBreaks)
+        assertFalse(source.placedBreaks)
+        assertFalse(recording(asServed, mapOf("id" to "600040")).copy(originRecordingAssetId = "LIVE_1").placedBreaks)
+        assertEquals("600045", recording(asServed, mapOf("id" to 600045.0)).recordingChannelId)
         // Not for a live channel, nor over plain http, nor of another layout or shape.
         assertNull(recording(asServed, type = "live").recordingSheets)
+        assertNull(recording(asServed, mapOf("id" to "600021"), type = "live").recordingChannelId)
         assertNull(recording(asServed + ("sprite_sheets" to listOf(sheet + ("url" to "http://img.example/s0.jpg")))).recordingSheets)
         assertNull(recording(asServed + ("sprite_sheets" to listOf(sheet + ("row_count" to 2.0)))).recordingSheets)
         assertNull(recording(asServed + ("sprite_sheets" to listOf(sheet, sheet + ("column_count" to 20.0)))).recordingSheets)
@@ -90,6 +98,7 @@ class MapperTest {
         assertNull(recording(asServed - "interval").recordingSheets)
         assertNull(recording(asServed + ("type" to "timestamp")).recordingSheets)
         assertNull(recording("https://img.example/").recordingSheets)
+        assertNull(recording(asServed, "600021").recordingChannelId)
     }
 
     @Test

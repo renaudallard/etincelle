@@ -32,10 +32,11 @@ import kotlinx.coroutines.withContext
 
 /**
  * A break the separators between its adverts make (see [Separators.found]): [range] from its second
- * separator to the one before its last, and [firstMs] where its first one ends (ms since 1970), for
- * where the break began.
+ * separator to the one before its last, and [firstMs] where its first one ends (ms since 1970, or the
+ * position in a recording), for where the break began. In a recording, [placed] where its pictures
+ * place it (see [PlacedBreaks]): from where the programme stops to where it comes back.
  */
-data class SeparatedBreak(val range: LongRange, val firstMs: Long)
+data class SeparatedBreak(val range: LongRange, val firstMs: Long, val placed: LongRange? = null)
 
 /**
  * The ad breaks of M6, Gulli and a few others (see PlaybackSource.separatedBreaks) as their streams

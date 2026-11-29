@@ -1,0 +1,146 @@
+// Copyright (c) 2026 Renaud Allard <renaud@allard.it>
+// SPDX-License-Identifier: BSD-2-Clause
+
+package it.allard.etincelle.core.player
+
+/**
+ * A picture of a recording, as far as placing its breaks goes (see [PlacedBreaks]): at [atMs], its
+ * share of the logo against the usual picture's ([logo], null when it was not read), of the show's
+ * own beside it ([show], null without one), and whether it is without the logo ([gone]).
+ */
+data class Picture(val atMs: Long, val logo: Double?, val show: Double?, val gone: Boolean)
+
+/**
+ * Which of a recording's breaks by the blacks between its adverts (see [Separators]) count, and
+ * where its pictures put their edges, on the channels where those were checked (see
+ * PlaybackSource.placedBreaks).
+ *
+ * The blacks of a break run from its second to the one before its last, inside the adverts, but the
+ * cards and trailers around them go too, and in 178 recordings in November 2026 the button came at
+ * the first black and a skip landed 32 s before the programme came back. A break counts where the
+ * pictures have the logo away from [BREAK_GONE] of those in it (the lowest had 42 %, advertisers'
+ * logos in the corner), and its edges are where the programme stops and comes back: a picture is
+ * the programme with [BreakGuess.GONE] of the logos the usual picture has (the mean of the
+ * channel's and the show's own beside it), and the middle one of the [RUN] from it [BACK], as one
+ * alone may be an advertiser's logo. Where it stops is told so only from a channel's logo learnt
+ * [STRONG_LOGO] strong at least, and where it comes back [WEAK_EARLY] pictures sooner from a weaker
+ * one, which flickers: on M6, 6 of 25 skips landed up to 8 s into the programme without. Every edge
+ * so placed was checked on the pictures: on the cards before and after the adverts, or a picture
+ * late before them and early after them, once a dark picture before them (4 s). On TFX the
+ * programme comes back with no logo for 12 to 20 s, hence only the channels checked.
+ */
+internal object PlacedBreaks {
+    const val BREAK_GONE = 0.25
+    private const val BACK = 0.7
+    private const val RUN = 5
+    const val STRONG_LOGO = 40.0
+    private const val WEAK_EARLY = 2
+
+    // A break placed by its pictures must have the logo away within this long of its second black:
+    // then that black is in the adverts, not one of the programme's that the run of blacks took in.
+    // Adverts with a brand in the logo's corner kept it at most 16 s.
+    private const val AWAY_WITHIN_MS = 24_000L
+
+    /**
+     * How the break [s] stands against the [pictures] of its recording (in order, none outside the
+     * recording): [fromMs] the picture after the last of the programme before it, [toMs] the
+     * picture before the first of the programme after it, walked back over those with either logo,
+     * but not past the first after its second black, as its blacks may run on into the programme's;
+     * each null where the pictures do not tell, as at the end of a recording. [gone] is the share of
+     * its [seen] pictures without the logo, and [awayMs] how long after its second black the first
+     * of them without it comes, null when none.
+     */
+    class Place(val fromMs: Long?, val toMs: Long?, val gone: Double, val seen: Int, val awayMs: Long?)
+
+    fun placed(s: SeparatedBreak, pictures: List<Picture>): Place {
+        val second = s.range.first
+        val core = pictures.filter { it.logo != null && it.atMs in s.range }
+        var fromMs: Long? = null
+        for (k in pictures.indexOfFirst { it.atMs >= second } - 1 downTo 0) {
+            val stops = programme(pictures, k, -1) ?: break
+            if (stops) {
+                fromMs = pictures[k + 1].atMs
+                break
+            }
+        }
+        var toMs: Long? = null
+        val floor = pictures.indexOfFirst { it.atMs > second }
+        var k = pictures.indexOfFirst { it.atMs > s.range.last }
+        var back = if (k > 0) programme(pictures, k, 1) else null
+        while (back == false) back = programme(pictures, ++k, 1)
+        if (back == true) {
+            while (k - 1 > floor && pictures[k - 1].logo != null && either(pictures[k - 1]) >= BreakGuess.GONE) k--
+            if (pictures[k - 1].logo != null) toMs = pictures[k - 1].atMs
+        }
+        val gone = core.count { it.gone }.toDouble() / maxOf(1, core.size)
+        return Place(fromMs, toMs, gone, core.size, core.firstOrNull { it.gone }?.let { it.atMs - second })
+    }
+
+    /**
+     * The breaks of [separated] in a recording that count. Where [place], by its [pictures],
+     * [stepMs] apart, the logo learnt [strong] or not: where they have it away from [BREAK_GONE] of
+     * those in it, within [AWAY_WITHIN_MS] of its second black, and the programme comes back after
+     * it, placed by them (see [SeparatedBreak.placed]): from where the programme stops when the logo
+     * is strong, else from its second black, to where it comes back, [WEAK_EARLY] pictures sooner
+     * when the logo is not strong. Otherwise where it lies within one of [guesses] by the captions
+     * and pictures: its blacks may run on into those of the programme, and only its pictures can
+     * tell where it ends.
+     */
+    fun counted(separated: List<SeparatedBreak>, guesses: List<Guess>, pictures: List<Picture>?, stepMs: Long, strong: Boolean, place: Boolean): List<SeparatedBreak> =
+        separated.mapNotNull { s ->
+            val p = if (place && pictures != null) placed(s, pictures) else null
+            val fromMs = p?.let { if (strong) it.fromMs ?: s.range.first else s.range.first }
+            val toMs = p?.toMs?.let { it - if (strong) 0 else WEAK_EARLY * stepMs }
+            val away = p?.awayMs
+            when {
+                p != null && p.seen > 0 && p.gone >= BREAK_GONE && away != null && away <= AWAY_WITHIN_MS &&
+                    fromMs != null && toMs != null && toMs > fromMs -> s.copy(placed = fromMs..toMs)
+                confirmed(s, guesses) -> s
+                else -> null
+            }
+        }
+
+    /**
+     * Whether the break [s] lies within one of [guesses], a recording's breaks by its pictures and
+     * captions: where the programme is away by those too, so that blacks in a programme, on a
+     * channel that has none between its adverts, never make one.
+     */
+    fun confirmed(s: SeparatedBreak, guesses: List<Guess>): Boolean = guesses.any { it.range.first <= s.range.first && s.range.last <= it.range.last }
+
+    /** The stretches of a recording where its [pictures] have the logo away [least] of them in a row or more. */
+    fun away(pictures: List<Picture>, least: Int): List<LongRange> {
+        val out = ArrayList<LongRange>()
+        var from = -1
+        for (i in 0..pictures.size) {
+            val p = pictures.getOrNull(i)
+            if (p != null && p.logo != null && p.gone) {
+                if (from < 0) from = i
+                continue
+            }
+            if (from >= 0 && i - from >= least) out += pictures[from].atMs..pictures[i - 1].atMs
+            from = -1
+        }
+        return out
+    }
+
+    // Whether the RUN pictures from k on (dir 1), or up to k (dir -1), are the programme; null when
+    // one of them was not read or is past either end.
+    private fun programme(pictures: List<Picture>, k: Int, dir: Int): Boolean? {
+        val from = if (dir > 0) k else k - RUN + 1
+        if (from < 0 || from + RUN > pictures.size) return null
+        val run = pictures.subList(from, from + RUN)
+        if (run.any { it.logo == null }) return null
+        return both(pictures[k]) >= BreakGuess.GONE && run.map(::both).sorted()[RUN / 2] >= BACK
+    }
+
+    // How much of the logos a picture has: the mean of the channel's and the show's own, or the more.
+    private fun both(p: Picture): Double {
+        val logo = p.logo ?: return 0.0
+        return if (p.show == null) logo else (logo + p.show) / 2
+    }
+
+    private fun either(p: Picture): Double {
+        val logo = p.logo ?: return 0.0
+        return if (p.show == null) logo else maxOf(logo, p.show)
+    }
+}

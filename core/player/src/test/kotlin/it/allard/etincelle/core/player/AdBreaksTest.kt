@@ -244,22 +244,25 @@ class AdBreaksTest {
         val inFirst = AdBreaks.recordingBreak(1_200_000L, listOf(Guess(1_000_000L..1_600_000L)), two)!!
         assertEquals(1_250_000L, inFirst.endMs)
         assertEquals(1_590_000L, inFirst.askedEndMs)
-        // Blacks with no break by the pictures about them make none.
-        assertNull(AdBreaks.recordingBreak(2_100_000L, guesses, listOf(SeparatedBreak(2_000_000L..2_200_000L, 1_980_000L))))
     }
 
     @Test
-    fun `a recording's break by its blacks counts only within one by its pictures or captions`() {
-        // Très très bon, S16 E30: the blacks give 1443 to 1698 s and 3252 to 3464 s, the pictures
-        // and captions 1388 to 1736 s and 3152 to 3716 s.
-        val first = SeparatedBreak(1_443_000L..1_698_000L, 1_420_000L)
-        val second = SeparatedBreak(3_252_000L..3_464_000L, 3_230_000L)
-        val guesses = listOf(Guess(1_388_000L..1_736_000L), Guess(3_152_000L..3_716_000L))
-        assertEquals(listOf(first, second), AdBreaks.confirmed(listOf(first, second), guesses))
-        // Blacks in a programme, where the logo is on, make no break; nor do they across its return.
-        val programme = SeparatedBreak(2_000_000L..2_200_000L, 1_980_000L)
-        val across = SeparatedBreak(3_600_000L..3_800_000L, 3_580_000L)
-        assertEquals(listOf(first), AdBreaks.confirmed(listOf(first, programme, across), guesses))
-        assertEquals(emptyList<SeparatedBreak>(), AdBreaks.confirmed(listOf(first), emptyList()))
+    fun `in a recording, a break placed by its pictures runs from where the programme stops to where it comes back`() {
+        // Côte Vermeille, S16 E28: the pictures and captions give 1240 to 1532 s, the blacks 1209 to
+        // 1489 s from a first black at 1185.6 s, placed by the pictures from 1160 to 1528 s.
+        val guesses = listOf(Guess(1_240_000L..1_532_000L))
+        val placed = listOf(SeparatedBreak(1_209_000L..1_489_000L, 1_185_600L, placed = 1_160_000L..1_528_000L))
+        assertNull(AdBreaks.recordingBreak(1_150_000L, guesses, placed))
+        val card = AdBreaks.recordingBreak(1_161_000L, guesses, placed)!!
+        assertTrue(card.separated && card.sure)
+        assertEquals(1_160_000L, card.startMs)
+        assertEquals(1_528_000L, card.endMs)
+        assertEquals(1_528_000L, card.askedEndMs)
+        assertEquals(1_160_000L, card.id)
+        // Once the programme is back, the guess around it offers nothing more, though it was taken to
+        // end later.
+        val late = listOf(Guess(1_240_000L..1_600_000L))
+        assertNull(AdBreaks.recordingBreak(1_529_000L, late, placed))
+        assertEquals(1_528_000L, AdBreaks.recordingBreak(1_500_000L, late, placed)!!.askedEndMs)
     }
 }

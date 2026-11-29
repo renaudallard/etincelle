@@ -179,6 +179,8 @@ data class PlaybackResponse(
      * row_count, ...}]}`. Taken as it comes: no answer is to be refused over it.
      */
     val thumbnails: Any? = null,
+    /** The channel, `{id, displayName, ...}`, taken as it comes as [thumbnails] is. */
+    val channel: Any? = null,
 )
 
 /** Per-mode air-windows and scrubbing rights on a live playback response; only [live] is used today. */

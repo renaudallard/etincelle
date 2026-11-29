@@ -71,9 +71,8 @@ class AdBreaks {
     var recorded: List<Guess> = emptyList()
 
     /**
-     * The breaks of the recording being played that the blacks between its adverts give away (see
-     * [SeparatorBreaks.recording]), by their place in it. Only one within a break of [recorded] counts
-     * (see [confirmed]).
+     * The breaks of the recording being played that the blacks between its adverts give away and that
+     * count (see [PlacedBreaks.counted]), by their place in it.
      */
     var recordedSeparated: List<SeparatedBreak> = emptyList()
 
@@ -171,22 +170,25 @@ class AdBreaks {
 
         /**
          * The break of a recording that [at], a position in it, is in, whether or not it can be skipped
-         * yet, or null. By [separated], the blacks between its adverts, first, where [guesses] by its
-         * pictures or captions also have the programme away (see [confirmed]): both ends are in the
-         * adverts, and as on a live stream the break may have begun up to SEPARATED_LEAD_MS before its
-         * first black. Then by [guesses], to some seconds before where they end, or to the end of such
-         * a break they run into (see [reach]).
+         * yet, or null. By [separated], the blacks between its adverts that count (see
+         * [PlacedBreaks.counted]), first: both ends are in the adverts, and as on a live stream the
+         * break may have begun up to SEPARATED_LEAD_MS before its first black; or, placed by its
+         * pictures, from where the programme stops to where it comes back. Then by [guesses], to some
+         * seconds before where they end, or to the end of such a break they run into (see [reach]), but
+         * not past the end of one its pictures place.
          */
         fun recordingBreak(at: Long, guesses: List<Guess>, separated: List<SeparatedBreak>): AdBreak? {
-            val sure = confirmed(separated, guesses)
-            val ranges = sure.map { it.range }
-            sure.firstOrNull { at >= it.range.first && at < it.range.last }?.let { s ->
-                val asked = askedEnd(s, guesses) { reach(it.range.last - GUESS_EARLY_MS, ranges) } ?: s.range.last
-                return AdBreak(s.range.first, s.range.last, s.firstMs - SEPARATED_LEAD_MS, skippable = at < s.range.last - LAST_MOMENT_MS, guessed = true, sure = true, separated = true, askedEndMs = asked)
+            val spans = separated.map { s -> s.placed?.let { s.copy(range = it) } ?: s }
+            val ranges = spans.map { it.range }
+            spans.firstOrNull { at >= it.range.first && at < it.range.last }?.let { s ->
+                val asked = if (s.placed != null) s.range.last else askedEnd(s, guesses) { reach(it.range.last - GUESS_EARLY_MS, ranges) } ?: s.range.last
+                val id = if (s.placed != null) s.range.first else s.firstMs - SEPARATED_LEAD_MS
+                return AdBreak(s.range.first, s.range.last, id, skippable = at < s.range.last - LAST_MOMENT_MS, guessed = true, sure = true, separated = true, askedEndMs = asked)
             }
-            return guesses.firstOrNull { at >= offeredFrom(it, sure) && at < it.range.last - GUESS_EARLY_MS }?.let {
-                val end = reach(it.range.last - GUESS_EARLY_MS, ranges)
-                AdBreak(offeredFrom(it, sure), end, it.range.first, skippable = at < end - LAST_MOMENT_MS, guessed = true, sure = it.sure)
+            fun capped(guess: Guess, end: Long) = spans.filter { it.placed != null && it.range.first < end && it.range.last > guess.range.first }.fold(end) { to, s -> minOf(to, s.range.last) }
+            return guesses.firstOrNull { at >= offeredFrom(it, spans) && at < capped(it, it.range.last - GUESS_EARLY_MS) }?.let {
+                val end = capped(it, reach(it.range.last - GUESS_EARLY_MS, ranges))
+                AdBreak(offeredFrom(it, spans), end, it.range.first, skippable = at < end - LAST_MOMENT_MS, guessed = true, sure = it.sure)
             }
         }
 
@@ -211,14 +213,6 @@ class AdBreaks {
         // and the live point at [live].
         private fun liveBreak(at: Long, live: Long, from: Long, to: Long, id: Long, guessed: Boolean, sure: Boolean = false, separated: Boolean = false, askedTo: Long? = null) =
             AdBreak(from, to, id, skippable = at < to - LAST_MOMENT_MS && to <= live - LIVE_MARGIN_MS, guessed = guessed, sure = sure, separated = separated, askedEndMs = askedTo ?: to)
-
-        /**
-         * The breaks of [separated] that lie within one of [guesses], a recording's breaks by its
-         * pictures and captions: where the programme is away by those too, so that blacks in a
-         * programme, on a channel that has none between its adverts, never make one.
-         */
-        fun confirmed(separated: List<SeparatedBreak>, guesses: List<Guess>): List<SeparatedBreak> =
-            separated.filter { s -> guesses.any { it.range.first <= s.range.first && s.range.last <= it.range.last } }
 
         /**
          * Where the break [guess] by the logo is offered from: the first black of a break of

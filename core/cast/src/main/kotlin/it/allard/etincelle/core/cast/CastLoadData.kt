@@ -92,10 +92,12 @@ internal object CastLoadData {
             // M6, Gulli and a few others: the receiver also finds their breaks by the blacks between adverts, in the
             // frame sizes, as this app does (Separators).
             if (source?.separatedBreaks == true) put("separated_breaks", true)
-            // A recording, which has ad breaks to look for, as a replay does not; and the service's
-            // sheets of its pictures where its stream has none, as this app reads them (RecordingBreaks).
+            // A recording, which has ad breaks to look for, as a replay does not; whether its breaks
+            // are placed by its pictures, and the service's sheets of them where its stream has none,
+            // as this app does (RecordingBreaks).
             if (source?.originRecordingAssetId != null) {
                 put("recording", true)
+                if (source.placedBreaks) put("placed_breaks", true)
                 source.recordingSheets?.let { sheets ->
                     put(
                         "sheets",

@@ -1013,6 +1013,7 @@ internal fun PlaybackResponse.toPlaybackSource(ownHost: (String) -> Boolean = St
             val every = (t["interval"] as? Number)?.toDouble()?.takeIf { it in 1.0..60.0 && it == Math.floor(it) }?.toInt()
             if (url != null && every != null) LiveThumbnails(url, every) else null
         },
+        recordingChannelId = ((channel as? Map<*, *>)?.get("id")?.let { if (it is Number) it.toLong().toString() else it as? String })?.takeIf { type == "dvr" && it.isNotBlank() },
         recordingSheets = (thumbnails as? Map<*, *>)?.takeIf { type == "dvr" && it["type"] == "spritesheet" }?.let(::sheetsOf),
     )
 }

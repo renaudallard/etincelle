@@ -1,0 +1,104 @@
+// Copyright (c) 2026 Renaud Allard <renaud@allard.it>
+// SPDX-License-Identifier: BSD-2-Clause
+
+package it.allard.etincelle.core.player
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PlacedBreaksTest {
+    // Pictures 4 s apart from 0: P the programme, A an advert, L an advert with a brand in the logo's
+    // corner, U a picture not read. As the cast receiver's own tests have them.
+    private fun pictures(text: String) = text.mapIndexed { i, c ->
+        when (c) {
+            'P' -> Picture(i * 4_000L, 1.0, null, false)
+            'A' -> Picture(i * 4_000L, 0.05, null, true)
+            'L' -> Picture(i * 4_000L, 0.9, null, false)
+            else -> Picture(i * 4_000L, null, null, false)
+        }
+    }
+
+    private fun blacks(second: Long, last: Long, first: Long) = SeparatedBreak(second * 1000..last * 1000, first * 1000)
+
+    private fun placed(s: SeparatedBreak, pictures: List<Picture>, strong: Boolean = true, guesses: List<Guess> = emptyList(), place: Boolean = true) =
+        PlacedBreaks.counted(listOf(s), guesses, pictures, 4_000L, strong, place).map { it.placed ?: it.range }
+
+    private val plain = pictures("P".repeat(50) + "A".repeat(50) + "P".repeat(50))
+
+    @Test
+    fun `a break is placed from where the programme stops to where it comes back`() {
+        assertEquals(listOf(200_000L..396_000L), placed(blacks(232, 368, 216), plain))
+    }
+
+    @Test
+    fun `with a weak logo, from its second black and two pictures sooner`() {
+        assertEquals(listOf(232_000L..388_000L), placed(blacks(232, 368, 216), plain, strong = false))
+    }
+
+    @Test
+    fun `blacks that run on into the programme are placed where it comes back`() {
+        assertEquals(listOf(200_000L..396_000L), placed(blacks(232, 468, 216), plain))
+        val kept = pictures("P".repeat(50) + "A".repeat(36) + "P".repeat(64))
+        assertEquals(listOf(200_000L..340_000L), placed(blacks(232, 468, 216), kept))
+    }
+
+    @Test
+    fun `a second black in the programme is not placed, and counts only within a guess`() {
+        assertEquals(emptyList<LongRange>(), placed(blacks(132, 368, 116), plain))
+        assertEquals(listOf(132_000L..368_000L), placed(blacks(132, 368, 116), plain, guesses = listOf(Guess(100_000L..420_000L))))
+    }
+
+    @Test
+    fun `an advert with a brand in the logo's corner after the second black`() {
+        val branded = pictures("P".repeat(50) + "AAAAAAAALLLL" + "A".repeat(38) + "P".repeat(50))
+        assertEquals(listOf(200_000L..396_000L), placed(blacks(232, 368, 216), branded))
+    }
+
+    @Test
+    fun `the programme not back before the end, within a guess and not placed`() {
+        val ending = pictures("P".repeat(50) + "A".repeat(100))
+        assertEquals(listOf(232_000L..560_000L), placed(blacks(232, 560, 216), ending, guesses = listOf(Guess(200_000L..600_000L))))
+        assertEquals(emptyList<LongRange>(), placed(blacks(232, 560, 216), ending))
+    }
+
+    @Test
+    fun `placed only where asked, and without pictures within a guess`() {
+        val guess = listOf(Guess(190_000L..410_000L))
+        assertEquals(listOf(232_000L..368_000L), placed(blacks(232, 368, 216), plain, guesses = guess, place = false))
+        assertEquals(listOf(blacks(232, 368, 216)), PlacedBreaks.counted(listOf(blacks(232, 368, 216)), guess, null, 4_000L, true, true))
+    }
+
+    @Test
+    fun `a picture not read where the programme comes back leaves it unplaced`() {
+        val gap = pictures("P".repeat(50) + "A".repeat(48) + "U" + "A" + "P".repeat(50))
+        assertEquals(emptyList<LongRange>(), placed(blacks(232, 368, 216), gap))
+        assertNull(PlacedBreaks.placed(blacks(232, 368, 216), gap).toMs)
+    }
+
+    @Test
+    fun `the logo away from too little of it is no break`() {
+        val few = pictures("P".repeat(55) + "A".repeat(4) + "P".repeat(91))
+        assertEquals(emptyList<LongRange>(), placed(blacks(232, 388, 216), few))
+    }
+
+    @Test
+    fun `blacks within a guess count, elsewhere not`() {
+        // Très très bon, S16 E30: the blacks give 1443 to 1698 s and 3252 to 3464 s, the pictures
+        // and captions 1388 to 1736 s and 3152 to 3716 s.
+        val first = SeparatedBreak(1_443_000L..1_698_000L, 1_420_000L)
+        val second = SeparatedBreak(3_252_000L..3_464_000L, 3_230_000L)
+        val guesses = listOf(Guess(1_388_000L..1_736_000L), Guess(3_152_000L..3_716_000L))
+        assertEquals(listOf(first, second), PlacedBreaks.counted(listOf(first, second), guesses, null, 4_000L, true, false))
+        // Blacks in a programme, where the logo is on, make no break; nor do they across its return.
+        val programme = SeparatedBreak(2_000_000L..2_200_000L, 1_980_000L)
+        val across = SeparatedBreak(3_600_000L..3_800_000L, 3_580_000L)
+        assertEquals(listOf(first), PlacedBreaks.counted(listOf(first, programme, across), guesses, null, 4_000L, true, false))
+        assertEquals(emptyList<SeparatedBreak>(), PlacedBreaks.counted(listOf(first), emptyList(), null, 4_000L, true, false))
+    }
+
+    @Test
+    fun `the stretches without the logo, two pictures or more`() {
+        assertEquals(listOf(20_000L..28_000L, 40_000L..44_000L), PlacedBreaks.away(pictures("PPAPPAAAPPAAPU"), 2))
+    }
+}

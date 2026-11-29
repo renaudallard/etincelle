@@ -66,6 +66,8 @@ data class PlaybackSource(
     val upNext: UpNext? = null,
     /** Live only: where the service keeps pictures of what the channel showed; null when it has none. */
     val liveThumbnails: LiveThumbnails? = null,
+    /** A recording's channel, as its playback answer gives it; null for anything else. */
+    val recordingChannelId: String? = null,
     /** A recording's pictures where its stream has none (see [PictureSheets]); null otherwise. */
     val recordingSheets: PictureSheets? = null,
 ) {
@@ -80,6 +82,14 @@ data class PlaybackSource(
     /** Whether this live channel puts the blacks between its adverts that give its breaks away. */
     val separatedBreaks: Boolean
         get() = isLive && originChannelId in SEPARATED_CHANNELS
+
+    /**
+     * Whether this recording's breaks by the blacks between its adverts are placed by its pictures,
+     * from where the programme stops to where it comes back: only on the channels where every edge
+     * so placed was checked.
+     */
+    val placedBreaks: Boolean
+        get() = originRecordingAssetId != null && recordingChannelId in PLACED_CHANNELS
 }
 
 // TF1, TMC, TFX, TF1 Séries Films, LCI, France 2, 3 and 5: their streams mark their breaks.
@@ -91,6 +101,11 @@ private val NO_GUESS_CHANNELS = setOf("600046", "600036", "600040", "600067", "6
 // between two adverts, every break of two samples of each found by them and skipped within the
 // adverts in November 2026. Not W9 or 6ter, whose breaks have none.
 private val SEPARATED_CHANNELS = setOf("600045", "600058", "600137", "600138", "600021", "600027", "600052", "600006")
+
+// Paris Première, M6 and T18: every break of their recordings in November 2026 placed by the pictures
+// was right, by eye, on the cards before and after the adverts. Not TFX, whose programme comes back
+// without its logo for 12 to 20 s, nor the channels with too few recordings to tell.
+private val PLACED_CHANNELS = setOf("600021", "600045", "602425")
 
 /**
  * The service's sheets of pictures of a recording, one every [intervalMs], for one whose stream has
