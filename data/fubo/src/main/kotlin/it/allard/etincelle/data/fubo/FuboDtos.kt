@@ -174,8 +174,9 @@ data class PlaybackResponse(
     @Json(name = "nextProgramURL") val nextProgramUrl: String? = null,
     /**
      * Where the pictures of a live channel are: `{type: "timestamp", base_url, interval}`, one every
-     * `interval` seconds, each at `base_url` followed by its time. Taken as it comes: its shape on
-     * anything but live was not seen, and no answer is to be refused over it.
+     * `interval` seconds, each at `base_url` followed by its time; of a recording, `{type:
+     * "spritesheet", interval, start_index, end_index, sprite_sheets: [{url, column_count,
+     * row_count, ...}]}`. Taken as it comes: no answer is to be refused over it.
      */
     val thumbnails: Any? = null,
 )

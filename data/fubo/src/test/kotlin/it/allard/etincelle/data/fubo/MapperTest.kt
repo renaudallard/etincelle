@@ -6,6 +6,7 @@ package it.allard.etincelle.data.fubo
 import it.allard.etincelle.core.model.CardShape
 import it.allard.etincelle.core.model.DrmSpec
 import it.allard.etincelle.core.model.LiveThumbnails
+import it.allard.etincelle.core.model.PictureSheets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -63,6 +64,32 @@ class MapperTest {
         assertNull(live("https://thumbs.example/"))
         assertNull(live(listOf(asServed)))
         assertNull(live(null))
+    }
+
+    private fun recording(thumbnails: Any?, type: String = "dvr") = PlaybackResponse(
+        stream = StreamDto("https://cdn/dvr.mpd", "dash", drmProtected = false, live = false),
+        drmV2 = null, drm = null, heartbeat = null, concurrency = null, playhead = null, type = type, program = null,
+        thumbnails = thumbnails,
+    ).toPlaybackSource()
+
+    @Test
+    fun `a recording's sheets of pictures are taken from its answer`() {
+        // As served for an older Très très bon in November 2026, numbers as the parser gives them.
+        val sheet = mapOf("url" to "https://img.example/s0.jpg", "column_count" to 25.0, "row_count" to 1.0, "width" to 12000.0, "height" to 270.0)
+        val asServed = mapOf("type" to "spritesheet", "interval" to 9.4, "start_index" to 32.0, "end_index" to 366.0, "sprite_sheets" to listOf(sheet, sheet + ("url" to "https://img.example/s1.jpg")))
+        val source = recording(asServed)
+        assertEquals(PictureSheets(9_400L, 32, 366, 25, listOf("https://img.example/s0.jpg", "https://img.example/s1.jpg")), source.recordingSheets)
+        assertNull(source.liveThumbnails)
+        // Not for a live channel, nor over plain http, nor of another layout or shape.
+        assertNull(recording(asServed, type = "live").recordingSheets)
+        assertNull(recording(asServed + ("sprite_sheets" to listOf(sheet + ("url" to "http://img.example/s0.jpg")))).recordingSheets)
+        assertNull(recording(asServed + ("sprite_sheets" to listOf(sheet + ("row_count" to 2.0)))).recordingSheets)
+        assertNull(recording(asServed + ("sprite_sheets" to listOf(sheet, sheet + ("column_count" to 20.0)))).recordingSheets)
+        assertNull(recording(asServed + ("sprite_sheets" to emptyList<Any>())).recordingSheets)
+        assertNull(recording(asServed + ("end_index" to 10.0)).recordingSheets)
+        assertNull(recording(asServed - "interval").recordingSheets)
+        assertNull(recording(asServed + ("type" to "timestamp")).recordingSheets)
+        assertNull(recording("https://img.example/").recordingSheets)
     }
 
     @Test

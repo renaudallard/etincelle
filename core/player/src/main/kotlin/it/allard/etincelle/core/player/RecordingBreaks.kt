@@ -17,6 +17,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.dash.manifest.DashManifest
 import androidx.media3.exoplayer.dash.manifest.Representation
+import it.allard.etincelle.core.model.PictureSheets
 import it.allard.etincelle.core.model.PlaybackSource
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -40,9 +41,11 @@ import kotlinx.coroutines.sync.withPermit
  * [BreakGuess] reads the breaks from them. It means fetching every caption segment (about a megabyte
  * for an hour) and two strips of thumbnails in three (some fifteen megabytes, a hundredth of what
  * playing the hour takes), once per recording for as long as the app lives. Some ten seconds on a
- * home network. The blacks between its adverts (see [SeparatorBreaks.recording]) are read once per
- * recording too, from the first bytes of the segments of two renditions about the breaks found that
- * way, as only one within them counts: a few megabytes an hour.
+ * home network. An older recording has no thumbnails in its stream, but the service has sheets of
+ * them (see [PictureSheets]), a few megabytes an hour, all read. The blacks between its adverts (see
+ * [SeparatorBreaks.recording]) are read once per recording too, from the first bytes of the segments
+ * of two renditions about the breaks found that way, as only one within them counts: a few megabytes
+ * an hour.
  */
 object RecordingBreaks {
     private const val CAPTIONS_AT_ONCE = 6
@@ -54,9 +57,17 @@ object RecordingBreaks {
     // Nor more strips of thumbnails: eleven hours of them, and what is kept of each is memory.
     private const val MAX_STRIPS = 400
 
-    // A strip of thumbnails is decoded at half its size, which the logo survives.
+    // A strip of thumbnails is decoded at half its size, which the logo survives, and a sheet's
+    // pictures drawn as large: the size the logo rules were made at, as the cast receiver has them.
     private const val SAMPLE = 2
+    private const val PICTURE_WIDTH = 240
+    private const val PICTURE_HEIGHT = 135
     private const val KNOWN = 20
+
+    // What guesses leave of the adverts was made for the strips' pictures, one every 4 s; the logo is
+    // seen back up to a picture after it is, so a guess from pictures further apart ends that much
+    // sooner, and is never sure.
+    private const val STRIP_STEP_MS = 4_000L
 
     // A recording that could not be read is not searched again before this.
     internal const val RETRY_MS = 5 * 60_000L
@@ -66,10 +77,16 @@ object RecordingBreaks {
     // Not the screen's: a search cut short by leaving it would download it all again on return.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // By the captions and thumbnails, and by the blacks between the adverts about what those give.
-    private val guesses = Searches<List<Guess>> { _, manifest -> read(manifest) }
-    private val blacks = Searches<List<SeparatedBreak>> { key, manifest ->
-        val found = guesses.find(key, manifest) ?: return@Searches null
+    /**
+     * What a recording's playback answer says of it that its search needs: its [sheets] of pictures
+     * when its stream has none.
+     */
+    class Asked(val sheets: PictureSheets?)
+
+    // By the captions and pictures, and by the blacks between the adverts about what those give.
+    private val guesses = Searches<List<Guess>> { _, manifest, asked -> read(manifest, asked) }
+    private val blacks = Searches<List<SeparatedBreak>> { key, manifest, asked ->
+        val found = guesses.find(key, manifest, asked) ?: return@Searches null
         if (found.isEmpty()) emptyList() else SeparatorBreaks().recording(manifest, found.map { it.range })
     }
 
@@ -78,14 +95,14 @@ object RecordingBreaks {
      * Empty when none is found; null when it could not be read, and is not to be asked again before
      * [RETRY_MS].
      */
-    suspend fun find(key: String, manifest: DashManifest): List<Guess>? = guesses.find(key, manifest)
+    suspend fun find(key: String, manifest: DashManifest, asked: Asked): List<Guess>? = guesses.find(key, manifest, asked)
 
     /** The breaks that the blacks between the adverts of the recording [key] give, as [find] does. */
-    suspend fun separated(key: String, manifest: DashManifest): List<SeparatedBreak>? = blacks.find(key, manifest)
+    suspend fun separated(key: String, manifest: DashManifest, asked: Asked): List<SeparatedBreak>? = blacks.find(key, manifest, asked)
 
     // What a search found in each of the last KNOWN recordings, so that coming back to one, or to the
     // phone's player after a cast, does not download it again.
-    private class Searches<T : Any>(private val look: suspend (String, DashManifest) -> T?) {
+    private class Searches<T : Any>(private val look: suspend (String, DashManifest, Asked) -> T?) {
         // Nor cancelled with the screen, so recordings opened one after the other would be searched
         // all at once, each with its downloads, and its pictures in memory: one at a time.
         private val oneAtATime = Mutex()
@@ -95,22 +112,22 @@ object RecordingBreaks {
         private val running = HashMap<String, Deferred<T?>>()
         private val failedAt = LinkedHashMap<String, Long>()
 
-        suspend fun find(key: String, manifest: DashManifest): T? {
+        suspend fun find(key: String, manifest: DashManifest, asked: Asked): T? {
             val search = synchronized(known) {
                 known[key]?.let { return it }
                 // What could not be read is not remembered as nothing found: asked again a while later.
                 failedAt[key]?.let { if (SystemClock.elapsedRealtime() - it < RETRY_MS) return null }
                 // The search cannot finish before it is listed: it takes the lock to say so.
-                running.getOrPut(key) { scope.async { search(key, manifest) } }
+                running.getOrPut(key) { scope.async { search(key, manifest, asked) } }
             }
             return search.await()
         }
 
-        private suspend fun search(key: String, manifest: DashManifest): T? {
+        private suspend fun search(key: String, manifest: DashManifest, asked: Asked): T? {
             var found: T? = null
             try {
                 found = try {
-                    oneAtATime.withLock { look(key, manifest) }
+                    oneAtATime.withLock { look(key, manifest, asked) }
                 } catch (e: IOException) {
                     null
                 }
@@ -132,7 +149,7 @@ object RecordingBreaks {
         }
     }
 
-    private suspend fun read(manifest: DashManifest): List<Guess> = coroutineScope {
+    private suspend fun read(manifest: DashManifest, asked: Asked): List<Guess> = coroutineScope {
         // One still being made, of no length yet, is read once it is whole: what is found is kept.
         if (manifest.dynamic) throw IOException("not whole yet")
         if (manifest.periodCount != 1) return@coroutineScope emptyList()
@@ -141,13 +158,22 @@ object RecordingBreaks {
         val sets = manifest.getPeriod(0).adaptationSets
         val text = sets.filter { it.type == C.TRACK_TYPE_TEXT }.mapNotNull { it.representations.firstOrNull() }
         val image = sets.firstOrNull { it.type == C.TRACK_TYPE_IMAGE }?.representations?.firstOrNull()
+        val video = sets.firstOrNull { it.type == C.TRACK_TYPE_VIDEO }?.representations?.firstOrNull()
         val captions = async { text.firstNotNullOfOrNull { captionBreaks(it, lengthMs) } }
-        val logo = async { image?.let { logoBreaks(it, lengthMs) } }
+        val logo = async {
+            when {
+                image != null -> stripPictures(image, lengthMs)
+                // An older recording's, from the start of its video, before what the recording keeps of it.
+                asked.sheets != null && video != null -> sheetPictures(asked.sheets, Util.usToMs(video.presentationTimeOffsetUs))
+                else -> null
+            }
+        }
         BreakGuess.combine(captions.await(), logo.await()).filter { it.range.first > 0 && it.range.last < lengthMs }
     }
 
-    // Counted: within what the player library counts, which reads no endNumber.
-    private class Segment(val timeMs: Long, val durationMs: Long, val uri: Uri, val counted: Boolean = true)
+    // Counted: within what the player library counts, which reads no endNumber. Read: its bytes, when
+    // already fetched.
+    private class Segment(val timeMs: Long, val durationMs: Long, val uri: Uri, val counted: Boolean = true, val read: ByteArray? = null)
 
     private fun segments(representation: Representation, lengthMs: Long): List<Segment> {
         val index = representation.index ?: return emptyList()
@@ -206,7 +232,9 @@ object RecordingBreaks {
         return BreakGuess.captionBreaks(BooleanArray(spoken.size) { spoken[it] != false }, segments[0].timeMs, segments[0].durationMs)
     }
 
-    private suspend fun logoBreaks(representation: Representation, lengthMs: Long): List<Guess>? {
+    // What the strips of thumbnails of representation, a recording lengthMs long, give (see
+    // picturesOf), every other one first.
+    private suspend fun stripPictures(representation: Representation, lengthMs: Long): List<Guess>? {
         val across = representation.format.tileCountHorizontal
         val down = representation.format.tileCountVertical
         if (across == Format.NO_VALUE || down == Format.NO_VALUE || across <= 0 || down <= 0) return null
@@ -215,39 +243,51 @@ object RecordingBreaks {
         // One past what the library counts is used only once read: a track can end short of the
         // recording, and a strip missing where it was wanted would pass for a break.
         val counted = listed.count { it.counted }
-        val ahead = ArrayList<ByteArray>()
-        for (strip in listed.drop(counted)) ahead += fetch(strip.uri) ?: break
-        val strips = listed.take(counted + ahead.size)
+        val ahead = ArrayList<Segment>()
+        for (strip in listed.drop(counted)) ahead += Segment(strip.timeMs, strip.durationMs, strip.uri, read = fetch(strip.uri) ?: break)
+        return picturesOf(listed.take(counted) + ahead, across, down, { true }, false)
+    }
+
+    // What the service's sheets of pictures of a recording give, its video starting startMs before
+    // it (see picturesOf), all of them.
+    private suspend fun sheetPictures(sheets: PictureSheets, startMs: Long): List<Guess>? {
+        val spanMs = sheets.across * sheets.intervalMs
+        val strips = sheets.urls.mapIndexed { k, url -> Segment(k * spanMs - startMs, spanMs, Uri.parse(url)) }
+        return picturesOf(strips, sheets.across, 1, { it in sheets.first..sheets.last }, true)
+    }
+
+    // The breaks the pictures of a recording give away, from its strips of across by down
+    // thumbnails, of which only those listed are its own. Null when it has none, no logo stands out,
+    // or a device short of memory does without. Throws when a strip wanted could not be read. Every other strip is read first, a break being longer than the one between
+    // two of them, so that it shows in at least one, then those next to one with the logo gone, for
+    // the break's edges; all of them where whole.
+    private suspend fun picturesOf(strips: List<Segment>, across: Int, down: Int, listed: (Int) -> Boolean, whole: Boolean): List<Guess>? {
+        if (strips.isEmpty() || strips.size > MAX_STRIPS) return null
         val perStrip = across * down
         var track: LogoTrack? = null
-        var width = 0
-        var height = 0
         var tooBig = false
         val lock = Any()
         // Gives the track the pictures of the strips [wanted]; false when one could not be had.
         suspend fun give(wanted: List<Int>): Boolean = each(wanted, STRIPS_AT_ONCE) { _, i ->
-            val bitmap = (if (i >= counted) ahead[i - counted] else fetch(strips[i].uri))?.let { decode(it) } ?: return@each false
+            val bitmap = (strips[i].read ?: fetch(strips[i].uri))?.let { decode(it, across, down) } ?: return@each false
             try {
-                val w = bitmap.width / across
-                val h = bitmap.height / down
                 val logo = synchronized(lock) {
                     if (track == null && !tooBig) {
-                        width = w
-                        height = h
                         // Some megabytes for an hour: a device short of them does without the logo.
                         track = try {
-                            LogoTrack(strips.size * perStrip, w, h)
+                            LogoTrack(strips.size * perStrip, PICTURE_WIDTH, PICTURE_HEIGHT)
                         } catch (e: OutOfMemoryError) {
                             tooBig = true
                             null
                         }
                     }
-                    track.takeIf { w == width && h == height && w > 0 && h > 0 }
+                    track
                 } ?: return@each false
-                val pixels = IntArray(w * h)
-                val luma = ByteArray(w * h)
+                val pixels = IntArray(PICTURE_WIDTH * PICTURE_HEIGHT)
+                val luma = ByteArray(PICTURE_WIDTH * PICTURE_HEIGHT)
                 for (k in 0 until perStrip) {
-                    bitmap.getPixels(pixels, 0, w, (k % across) * w, (k / across) * h, w, h)
+                    if (!listed(i * perStrip + k)) continue
+                    bitmap.getPixels(pixels, 0, PICTURE_WIDTH, (k % across) * PICTURE_WIDTH, (k / across) * PICTURE_HEIGHT, PICTURE_WIDTH, PICTURE_HEIGHT)
                     for (p in pixels.indices) {
                         val c = pixels[p]
                         luma[p] = ((((c shr 16) and 0xFF) * 77 + ((c shr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8).toByte()
@@ -259,25 +299,32 @@ object RecordingBreaks {
                 bitmap.recycle()
             }
         }.all { it }
-        // Every other strip first: a break is longer than the one between two of them, so it shows
-        // in at least one. Then those next to a strip with the logo gone, for the break's edges.
         // A strip missing where it was wanted would pass for a break, or hide one: nothing then.
         fun unread(): Nothing? = if (tooBig) null else throw IOException("thumbnails unread")
-        if (!give(strips.indices.filter { it % 2 == 0 })) return unread()
+        // Only the strips that hold some of its own pictures.
+        val own = strips.indices.filter { s -> (0 until perStrip).any { listed(s * perStrip + it) } }
+        if (!give(if (whole) own else own.filter { it % 2 == 0 })) return unread()
         val logo = track ?: return null
         val gone = logo.gone() ?: return null
         fun suspect(strip: Int) = strip in strips.indices && (strip * perStrip until (strip + 1) * perStrip).any { gone[it] }
-        if (!give(strips.indices.filter { it % 2 == 1 && (suspect(it - 1) || suspect(it + 1)) })) return unread()
-        return logo.breaks(strips[0].timeMs, strips[0].durationMs / perStrip)
+        if (!whole && !give(own.filter { it % 2 == 1 && (suspect(it - 1) || suspect(it + 1)) })) return unread()
+        val stepMs = strips[0].durationMs / perStrip
+        val lateMs = maxOf(0L, stepMs - STRIP_STEP_MS)
+        return logo.breaks(strips[0].timeMs, stepMs)?.mapNotNull { g ->
+            (g.range.first..g.range.last - lateMs).takeIf { it.last > it.first }?.let { Guess(it, g.sure && lateMs == 0L) }
+        }
     }
 
-    private fun decode(strip: ByteArray): Bitmap? {
+    // A strip of [across] by [down] pictures, each PICTURE_WIDTH by PICTURE_HEIGHT.
+    private fun decode(strip: ByteArray, across: Int, down: Int): Bitmap? {
         val options = BitmapFactory.Options().apply {
             inSampleSize = SAMPLE
             inPreferredConfig = Bitmap.Config.RGB_565
         }
         return try {
-            BitmapFactory.decodeByteArray(strip, 0, strip.size, options)
+            val decoded = BitmapFactory.decodeByteArray(strip, 0, strip.size, options) ?: return null
+            if (decoded.width == across * PICTURE_WIDTH && decoded.height == down * PICTURE_HEIGHT) return decoded
+            Bitmap.createScaledBitmap(decoded, across * PICTURE_WIDTH, down * PICTURE_HEIGHT, true).also { if (it !== decoded) decoded.recycle() }
         } catch (e: OutOfMemoryError) {
             null
         }
@@ -315,8 +362,9 @@ suspend fun AdSkipper.followRecording(
         }
     }
     // The blacks between its adverts, where its channel has them, read about its guessed breaks.
-    follow({ RecordingBreaks.separated(key, it) }) { recordedSeparated(it) }
-    follow({ RecordingBreaks.find(key, it) }) { recorded(it) }
+    val asked = askedOf(player)
+    follow({ RecordingBreaks.separated(key, it, asked) }) { recordedSeparated(it) }
+    follow({ RecordingBreaks.find(key, it, asked) }) { recorded(it) }
     while (true) {
         onBreak(if (recordingOf(player) == key) tick(player, window) else null)
         delay(1000)
@@ -326,6 +374,12 @@ suspend fun AdSkipper.followRecording(
 // The recording [player] plays, from the source its item was made of.
 private fun recordingOf(player: Player): String? =
     (player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource)?.originRecordingAssetId
+
+// What the source of the recording [player] plays asks of its search.
+private fun askedOf(player: Player): RecordingBreaks.Asked {
+    val source = player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource
+    return RecordingBreaks.Asked(source?.recordingSheets)
+}
 
 // The manifest of the recording [key], once [player] has it. A cast player has none, and never will:
 // there is nothing to look in.

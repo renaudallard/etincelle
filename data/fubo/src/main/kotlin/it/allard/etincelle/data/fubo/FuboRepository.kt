@@ -19,6 +19,7 @@ import it.allard.etincelle.core.model.LiveChannel
 import it.allard.etincelle.core.model.LiveThumbnails
 import it.allard.etincelle.core.model.LoginResult
 import it.allard.etincelle.core.model.MfaChallenge
+import it.allard.etincelle.core.model.PictureSheets
 import it.allard.etincelle.core.model.PlaybackSource
 import it.allard.etincelle.core.model.Profile
 import it.allard.etincelle.core.model.Profiles
@@ -1012,5 +1013,22 @@ internal fun PlaybackResponse.toPlaybackSource(ownHost: (String) -> Boolean = St
             val every = (t["interval"] as? Number)?.toDouble()?.takeIf { it in 1.0..60.0 && it == Math.floor(it) }?.toInt()
             if (url != null && every != null) LiveThumbnails(url, every) else null
         },
+        recordingSheets = (thumbnails as? Map<*, *>)?.takeIf { type == "dvr" && it["type"] == "spritesheet" }?.let(::sheetsOf),
     )
+}
+
+// A recording's sheets of pictures as its answer lists them (see PictureSheets); null unless they are
+// as seen in November 2026: single rows of as many pictures each, on https.
+private fun sheetsOf(t: Map<*, *>): PictureSheets? {
+    val interval = (t["interval"] as? Number)?.toDouble()?.takeIf { it > 0 && it <= 600 } ?: return null
+    val first = (t["start_index"] as? Number)?.toInt()?.takeIf { it >= 0 } ?: return null
+    val last = (t["end_index"] as? Number)?.toInt()?.takeIf { it >= first } ?: return null
+    val sheets = (t["sprite_sheets"] as? List<*>)?.takeIf { it.isNotEmpty() } ?: return null
+    val across = ((sheets[0] as? Map<*, *>)?.get("column_count") as? Number)?.toInt()?.takeIf { it in 1..100 } ?: return null
+    val urls = sheets.map { sheet ->
+        val m = sheet as? Map<*, *> ?: return null
+        if ((m["column_count"] as? Number)?.toInt() != across || (m["row_count"] as? Number)?.toInt() != 1) return null
+        (m["url"] as? String)?.takeIf { it.toHttpUrlOrNull()?.isHttps == true } ?: return null
+    }
+    return PictureSheets(Math.round(interval * 1000), first, last, across, urls)
 }

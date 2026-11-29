@@ -10,6 +10,7 @@ import it.allard.etincelle.core.model.DrmSpec
 import it.allard.etincelle.core.model.PlaybackSource
 import it.allard.etincelle.core.model.UserSession
 import it.allard.etincelle.core.model.coerceWholeNumbers
+import org.json.JSONArray
 import org.json.JSONObject
 
 internal const val DRM_HEADER_TOKEN = "x-dt-auth-token"
@@ -91,8 +92,23 @@ internal object CastLoadData {
             // M6, Gulli and a few others: the receiver also finds their breaks by the blacks between adverts, in the
             // frame sizes, as this app does (Separators).
             if (source?.separatedBreaks == true) put("separated_breaks", true)
-            // A recording, which has ad breaks to look for, as a replay does not.
-            if (source?.originRecordingAssetId != null) put("recording", true)
+            // A recording, which has ad breaks to look for, as a replay does not; and the service's
+            // sheets of its pictures where its stream has none, as this app reads them (RecordingBreaks).
+            if (source?.originRecordingAssetId != null) {
+                put("recording", true)
+                source.recordingSheets?.let { sheets ->
+                    put(
+                        "sheets",
+                        JSONObject().apply {
+                            put("interval", sheets.intervalMs / 1000.0)
+                            put("first", sheets.first)
+                            put("last", sheets.last)
+                            put("across", sheets.across)
+                            put("urls", JSONArray(sheets.urls))
+                        },
+                    )
+                }
+            }
             if (!licenseUrl.isNullOrEmpty() && !token.isNullOrEmpty()) {
                 put("license_url", licenseUrl)
                 put("drm_token", token)

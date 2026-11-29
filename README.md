@@ -111,7 +111,9 @@ Les coupures sont trouvées de quatre façons :
   l'avant-dernier. Mieux vaut voir les dernières publicités que perdre le début de l'émission.
 
 Au direct, il n'y a nulle part où sauter. Dans un **enregistrement**, les coupures sont cherchées à
-l'ouverture d'après ses vignettes et ses sous-titres, et d'après les noirs entre les publicités sur les
+l'ouverture d'après ses vignettes (pour un enregistrement ancien qui n'en a pas dans son flux, d'après
+les planches de vignettes que le service en garde, plus espacées : une coupure qu'elles devinent
+s'arrête d'autant plus tôt) et ses sous-titres, et d'après les noirs entre les publicités sur les
 chaînes qui en mettent : une coupure ainsi trouvée à l'intérieur d'une coupure des vignettes ou des
 sous-titres est sûre. Sur un **Chromecast**, c'est le récepteur qui les cherche, de la même façon,
 et affiche **Passer la pub : OK**.
