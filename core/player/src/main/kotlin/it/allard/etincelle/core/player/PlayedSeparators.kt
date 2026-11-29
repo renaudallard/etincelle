@@ -48,7 +48,10 @@ class PlayedSeparators : AnalyticsListener {
     /** The player's data source, made of [upstream]: what the player reads goes through here too. */
     fun dataSource(upstream: DataSource.Factory): DataSource.Factory = DataSource.Factory { TeeDataSource(upstream.createDataSource(), Head()) }
 
-    /** What the player's own segments tell at a look at the playhead at [atMs] (ms since 1970). */
+    /**
+     * What the player's own segments tell at a look at the playhead at [atMs] (ms since 1970), had at
+     * every look, at the live point too: the next tells a seek against what it had read by then.
+     */
     fun around(atMs: Long): Heard {
         val held = holds(read, atMs)
         val heard = Heard(if (held) found.toList() else null, held && holds(seen, atMs))

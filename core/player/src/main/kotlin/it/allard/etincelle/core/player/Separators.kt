@@ -590,8 +590,9 @@ suspend fun AdSkipper.followSeparators(player: Player, window: Timeline.Window, 
         } else {
             null
         }
+        // What the player read is taken at the live point too, for a rewind from there.
+        val heard = at?.let { played?.around(it) }
         if (dash != null && at != null && behind > BEHIND_MS) {
-            val heard = played?.around(at)
             separated(withContext(Dispatchers.IO) { breaks.around(dash, at, at + behind, newest, heard) })
         }
         delay(LOOK_EVERY_MS)
