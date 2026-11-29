@@ -120,7 +120,6 @@ import it.allard.etincelle.core.model.MfaChallenge
 import it.allard.etincelle.core.model.Profile
 import it.allard.etincelle.core.model.ProgramDetail
 import it.allard.etincelle.core.model.RecordAction
-import it.allard.etincelle.core.model.Recording
 import it.allard.etincelle.core.player.SkipAds
 import it.allard.etincelle.core.ui.PROFILE_NAME_MAX
 import it.allard.etincelle.core.ui.ProfileEditor
@@ -959,8 +958,13 @@ fun TvProgramDetailScreen(
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val openedFocus = remember { FocusRequester() }
     val shown = seasons.getOrNull(season.coerceIn(0, (seasons.size - 1).coerceAtLeast(0)))?.second.orEmpty()
-    // With no "Regarder" and no recordings above, initial focus goes to the first episode.
+    // With no "Regarder", initial focus goes to the first recording, or to the first episode.
+    val recordingFocus = !showWatch && detail.recordings.isNotEmpty()
     val firstFocus = if (showWatch || detail.recordings.isNotEmpty()) null else watchFocus
+    // Where they are in the list: the recordings under their title after the header, then the
+    // episodes under theirs.
+    val firstRecordingRow = 2
+    val firstEpisodeRow = 1 + (if (detail.recordings.isEmpty()) 0 else 1 + detail.recordings.size) + (if (seasons.isEmpty()) 0 else 1)
     Box(Modifier.fillMaxSize()) {
         // The programme's artwork (16:9, like the screen) is the page's background, as in the official
         // app: faded into the page on the left, under the text, and at the bottom. It fades out as the
@@ -994,12 +998,26 @@ fun TvProgramDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "header", contentType = "header") {
-                TvDetailHeader(
-                    detail, busy, error, info, showWatch, watchFocus, onWatch, onStartOver, onWatchReplay, onRecord,
-                    onWatchRecording, seasons, season, onSeason = { season = it },
-                )
+                TvDetailHeader(detail, busy, error, info, showWatch, watchFocus, onWatch, onStartOver, onWatchReplay, onRecord)
             }
-            // By place as well: a page may list one id twice, which a key alone would not take.
+            // Your own recordings first (what you came for), each played from its row; the available
+            // episodes follow. By place as well: a page may list one id twice, which a key alone would not take.
+            if (detail.recordings.isNotEmpty()) {
+                item(key = "recordings", contentType = "title") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Vos enregistrements", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    }
+                }
+                itemsIndexed(detail.recordings, key = { i, r -> "rec#$i#${r.assetId}" }, contentType = { _, _ -> "episode" }) { i, r ->
+                    TvEpisodeRow(r.card, enabled = !busy, onClick = { onWatchRecording(r.assetId) }, focus = watchFocus.takeIf { recordingFocus && i == 0 })
+                }
+            }
+            if (seasons.isNotEmpty()) {
+                item(key = "episodes", contentType = "title") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { TvEpisodesTitle(seasons, season, onSelect = { season = it }) }
+                }
+            }
             itemsIndexed(shown, key = { i, ep -> "ep#$i#${ep.id}" }, contentType = { _, _ -> "episode" }) { i, ep ->
                 TvEpisodeRow(
                     ep, enabled = !busy,
@@ -1025,15 +1043,19 @@ fun TvProgramDetailScreen(
     // Focus is given here, once per detail shown (re-keyed so detail -> detail gets it too), and not by
     // the rows: a lazy row asks again each time it scrolls back in, and one off screen, as on a page come
     // back to scrolled down, is not there to ask. Coming back from an episode opened here it goes to that
-    // episode, else to the header's first action, the first episode or the list itself (see watchFocus).
-    // A season chosen later does not move it. The row is brought on screen first, as one off it is not
-    // laid out and cannot take the focus.
+    // episode, else to the header's first action, the first recording or episode, or the list itself
+    // (see watchFocus). A season chosen later does not move it. The row is brought on screen first, as
+    // one off it is not laid out and cannot take the focus.
     val shownDetail = listOf(detail.vodId, detail.channelId, detail.title)
     LaunchedEffect(shownDetail) {
         // Laid out, with the scroll the page comes back with.
         withFrameNanos { }
-        val openedRow = opened?.let { id -> shown.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }?.plus(1)
-        val row = openedRow ?: if (firstFocus != null) 1 else 0
+        val openedRow = opened?.let { id -> shown.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }?.plus(firstEpisodeRow)
+        val row = openedRow ?: when {
+            recordingFocus -> firstRecordingRow
+            firstFocus != null -> firstEpisodeRow
+            else -> 0
+        }
         if (!nothingFocusable && list.layoutInfo.visibleItemsInfo.none { it.index == row }) {
             list.scrollToItem(row)
             withFrameNanos { }
@@ -1042,7 +1064,7 @@ fun TvProgramDetailScreen(
     }
 }
 
-/** What heads a TV detail page, down to the title of its episodes: its text, actions and recordings. */
+/** What heads a TV detail page: its text and actions. */
 @Composable
 private fun TvDetailHeader(
     detail: ProgramDetail,
@@ -1055,102 +1077,79 @@ private fun TvDetailHeader(
     onStartOver: () -> Unit,
     onWatchReplay: () -> Unit,
     onRecord: (RecordAction) -> Unit,
-    onWatchRecording: (String) -> Unit,
-    seasons: List<Pair<String, List<ContentCard>>>,
-    season: Int,
-    onSeason: (Int) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // The text stays on the left, over the faded side of the artwork.
-        Column(Modifier.fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // No artwork (e.g. a FAST channel): the channel's logo heads the page instead.
-            if (detail.posterUrl == null) {
-                detail.channelLogoUrl?.let {
-                    AsyncImage(
-                        model = it,
-                        contentDescription = null,
-                        modifier = Modifier.height(56.dp).width(160.dp),
-                        contentScale = ContentScale.Fit,
-                        alignment = Alignment.CenterStart,
-                    )
-                }
-            }
-            detail.timeLabel?.let {
-                Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.7f))
-            }
-            Text(detail.title ?: "", style = MaterialTheme.typography.displaySmall)
-            val sub = listOfNotNull(detail.subtitle, detail.genre).joinToString(" • ")
-            if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.titleMedium, color = Color.White)
-            if (detail.tags.isNotEmpty()) {
-                Text(detail.tags.joinToString("   "), style = MaterialTheme.typography.titleSmall, color = BrandYellow)
-            }
-            // An upcoming (not-yet-aired) programme is not playable: say why, in the backend's words or by
-            // when it starts, instead of a "Regarder" that fails.
-            detail.upcomingMessage?.let {
-                Text(it, style = MaterialTheme.typography.titleMedium, color = BrandYellow)
-            }
-            // A multi-episode series has no directly playable asset (its id is not a VOD), so it has
-            // no "Regarder"; the user picks an episode. A recorded series keeps it (plays the recording).
-            if (showWatch || detail.recordActions.isNotEmpty()) {
-                // Wrap so every action stays reachable when a live channel shows several buttons
-                // (Regarder en direct + depuis le début + Enregistrer l'épisode + la série).
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (showWatch) {
-                        TvButton(onClick = onWatch, enabled = !busy, modifier = Modifier.focusRequester(watchFocus)) {
-                            Text(if (detail.isLive) "Regarder en direct" else "Regarder")
-                        }
-                    }
-                    if (showWatch && detail.isLive) {
-                        TvButton(onClick = onStartOver, enabled = !busy) { Text("Regarder depuis le début") }
-                    }
-                    // The same programme on demand: whole from its first minute, where the live
-                    // stream only goes back as far as its rewind window.
-                    if (showWatch && detail.replay != null) {
-                        TvButton(onClick = onWatchReplay, enabled = !busy) { Text("Regarder le replay") }
-                    }
-                    // Each record option (the episode and/or the whole series) is its own D-pad button,
-                    // using the backend's own label. When there is no Regarder and no recording/episode to
-                    // take initial focus, the first record button is the only focusable widget, so it gets
-                    // watchFocus.
-                    val recordTakesFocus = !showWatch && detail.recordings.isEmpty() && detail.episodes.isEmpty()
-                    detail.recordActions.forEachIndexed { i, action ->
-                        TvButton(
-                            onClick = { onRecord(action) }, enabled = !busy,
-                            modifier = if (recordTakesFocus && i == 0) Modifier.focusRequester(watchFocus) else Modifier,
-                        ) { Text(action.label) }
-                    }
-                }
-            }
-            if (busy) CircularProgressIndicator()
-            if (info != null) Text(info, color = BrandYellow)
-            if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
-            detail.synopsis?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Color.White) }
-            detail.credits?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White) }
-            listOfNotNull(
-                detail.year?.let { "Année de sortie : $it" },
-                detail.classification?.let { "Classification : $it" },
-            ).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White) }
-        }
-        // Your own recordings first (what you came for); the available episodes follow.
-        if (detail.recordings.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text("Vos enregistrements", style = MaterialTheme.typography.titleMedium, color = Color.White)
-            // With no "Regarder" button the first recording takes initial focus, so the page is not
-            // a D-pad dead-end.
-            val recordingsOwnFocus = !showWatch
-            detail.recordings.forEachIndexed { i, recording ->
-                TvRecordingRow(
-                    recording,
-                    enabled = !busy,
-                    onWatch = { onWatchRecording(recording.assetId) },
-                    focus = watchFocus.takeIf { recordingsOwnFocus && i == 0 },
+    // The text stays on the left, over the faded side of the artwork.
+    Column(Modifier.fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // No artwork (e.g. a FAST channel): the channel's logo heads the page instead.
+        if (detail.posterUrl == null) {
+            detail.channelLogoUrl?.let {
+                AsyncImage(
+                    model = it,
+                    contentDescription = null,
+                    modifier = Modifier.height(56.dp).width(160.dp),
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.CenterStart,
                 )
             }
         }
-        if (seasons.isNotEmpty()) TvEpisodesTitle(seasons, season, onSeason)
+        detail.timeLabel?.let {
+            Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.7f))
+        }
+        Text(detail.title ?: "", style = MaterialTheme.typography.displaySmall)
+        val sub = listOfNotNull(detail.subtitle, detail.genre).joinToString(" • ")
+        if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.titleMedium, color = Color.White)
+        if (detail.tags.isNotEmpty()) {
+            Text(detail.tags.joinToString("   "), style = MaterialTheme.typography.titleSmall, color = BrandYellow)
+        }
+        // An upcoming (not-yet-aired) programme is not playable: say why, in the backend's words or by
+        // when it starts, instead of a "Regarder" that fails.
+        detail.upcomingMessage?.let {
+            Text(it, style = MaterialTheme.typography.titleMedium, color = BrandYellow)
+        }
+        // A multi-episode series has no directly playable asset (its id is not a VOD), so it has
+        // no "Regarder"; the user picks an episode. A recorded series keeps it (plays the recording).
+        if (showWatch || detail.recordActions.isNotEmpty()) {
+            // Wrap so every action stays reachable when a live channel shows several buttons
+            // (Regarder en direct + depuis le début + Enregistrer l'épisode + la série).
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (showWatch) {
+                    TvButton(onClick = onWatch, enabled = !busy, modifier = Modifier.focusRequester(watchFocus)) {
+                        Text(if (detail.isLive) "Regarder en direct" else "Regarder")
+                    }
+                }
+                if (showWatch && detail.isLive) {
+                    TvButton(onClick = onStartOver, enabled = !busy) { Text("Regarder depuis le début") }
+                }
+                // The same programme on demand: whole from its first minute, where the live
+                // stream only goes back as far as its rewind window.
+                if (showWatch && detail.replay != null) {
+                    TvButton(onClick = onWatchReplay, enabled = !busy) { Text("Regarder le replay") }
+                }
+                // Each record option (the episode and/or the whole series) is its own D-pad button,
+                // using the backend's own label. When there is no Regarder and no recording/episode to
+                // take initial focus, the first record button is the only focusable widget, so it gets
+                // watchFocus.
+                val recordTakesFocus = !showWatch && detail.recordings.isEmpty() && detail.episodes.isEmpty()
+                detail.recordActions.forEachIndexed { i, action ->
+                    TvButton(
+                        onClick = { onRecord(action) }, enabled = !busy,
+                        modifier = if (recordTakesFocus && i == 0) Modifier.focusRequester(watchFocus) else Modifier,
+                    ) { Text(action.label) }
+                }
+            }
+        }
+        if (busy) CircularProgressIndicator()
+        if (info != null) Text(info, color = BrandYellow)
+        if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
+        detail.synopsis?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Color.White) }
+        detail.credits?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White) }
+        listOfNotNull(
+            detail.year?.let { "Année de sortie : $it" },
+            detail.classification?.let { "Classification : $it" },
+        ).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White) }
     }
 }
 
@@ -1223,30 +1222,6 @@ private fun TvEpisodeRow(
                 Text(it, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
             }
         }
-    }
-}
-
-/** One DVR recording on the TV detail: its subtitle/channel plus a "Regarder l'enregistrement" action. */
-@Composable
-private fun TvRecordingRow(recording: Recording, enabled: Boolean, onWatch: () -> Unit, focus: FocusRequester? = null) {
-    // The episode and the day it was recorded ("S16 E6 Agde • Enregistré: 30 sept.").
-    val label = listOfNotNull(recording.title, recording.subtitle).joinToString(" • ")
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            label.ifBlank { "Enregistrement" },
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(8.dp))
-        TvButton(
-            onClick = onWatch,
-            enabled = enabled,
-            highlighted = false,
-            modifier = if (focus != null) Modifier.focusRequester(focus) else Modifier,
-        ) { Text("Regarder l'enregistrement") }
     }
 }
 

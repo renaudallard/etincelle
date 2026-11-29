@@ -148,7 +148,9 @@ et affiche **Passer la pub : OK**.
   épisodes enregistrés, avec leur date. Une fine barre blanche au bas de l'image d'un épisode ou d'un
   programme commencé montre jusqu'où il a été regardé.
 - Un enregistrement se lit depuis le DVR où qu'on l'ouvre : onglet, rangées *Vos enregistrements* de
-  l'accueil, des films et des séries, fiche d'une série.
+  l'accueil, des films et des séries, fiche d'une série. Sur la fiche, chaque enregistrement montre son
+  image, avec REC et ce qui en a été regardé, son épisode sur deux lignes et sa date ; le toucher (OK
+  sur la TV) le lit.
 - Les contenus à la demande (rattrapage, VOD, enregistrements) sont mis en **mémoire tampon** plus loin
   à l'avance, selon la mémoire de l'appareil, pour qu'une brève coupure réseau n'interrompe pas la
   lecture.

@@ -57,6 +57,7 @@ class MyStuffTest {
         val recordings = adapter.fromJson(
             """{"content":{"template":"my-stuff-details","sections":[{"component_type":"list-item-wide","components":[
               {"type":"list-item-wide","id":"12008536_45-0","title":{"text":"S16 E6 Agde"},"info":{"text":"Enregistré: 30 sept."},
+               "tags":[{"label":"REC","leading_icon":{"url":"https://img/rec.png"}}],
                "picture":{"url":"https://img/e.jpg"},"actions":${nav("program-details/program/LIVE_4445433")}}]}]}}""",
         )!!.toRecordings("100001536")
 
@@ -64,6 +65,9 @@ class MyStuffTest {
         assertEquals("LIVE_4445433", episode.assetId)
         assertEquals("S16 E6 Agde", episode.title)
         assertEquals("Enregistré: 30 sept.", episode.subtitle)
+        // Shown as the folder shows it: its picture, with the REC tag.
+        assertEquals("https://img/e.jpg", episode.imageUrl)
+        assertEquals(CardTag("REC", "https://img/rec.png"), episode.card.tag)
         assertEquals("12008536_45", episode.programId)
         assertEquals("100001536", episode.seriesId)
     }

@@ -112,7 +112,6 @@ import it.allard.etincelle.core.model.MfaChallenge
 import it.allard.etincelle.core.model.Profile
 import it.allard.etincelle.core.model.ProgramDetail
 import it.allard.etincelle.core.model.RecordAction
-import it.allard.etincelle.core.model.Recording
 import it.allard.etincelle.core.player.SkipAds
 import it.allard.etincelle.core.ui.PROFILE_NAME_MAX
 import it.allard.etincelle.core.ui.ProfileEditor
@@ -1101,15 +1100,29 @@ fun ProgramDetailScreen(
     LazyColumn(modifier.fillMaxSize().statusBarsPadding(), state = listState) {
         item(key = "header", contentType = "header") {
             DetailHeader(
-                detail, busy, error, info, onWatch, onStartOver, onWatchReplay, onRecord, onWatchRecording, onBack,
-                isRecording, castButton, seasons, season, onSeason = { season = it },
+                detail, busy, error, info, onWatch, onStartOver, onWatchReplay, onRecord, onBack,
+                isRecording, castButton, followed = detail.recordings.isNotEmpty() || seasons.isNotEmpty(),
             )
         }
-        // By place as well: a page may list one id twice, which a key alone would not take.
+        // Your own recordings first (what you came for), each played from its row; the available
+        // episodes follow. By place as well: a page may list one id twice, which a key alone would not take.
+        if (detail.recordings.isNotEmpty()) {
+            item(key = "recordings", contentType = "title") {
+                Text("Vos enregistrements", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp))
+            }
+            itemsIndexed(detail.recordings, key = { i, r -> "rec#$i#${r.assetId}" }, contentType = { _, _ -> "episode" }) { _, r ->
+                EpisodeRow(r.card, enabled = !busy, mark = "▶", onClick = { onWatchRecording(r.assetId) }, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
+            }
+        }
+        if (seasons.isNotEmpty()) {
+            item(key = "episodes", contentType = "title") {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) { EpisodesTitle(seasons, season, onSelect = { season = it }) }
+            }
+        }
         itemsIndexed(shown, key = { i, ep -> "ep#$i#${ep.id}" }, contentType = { _, _ -> "episode" }) { _, ep ->
             EpisodeRow(ep, enabled = !busy, onClick = { onEpisode(ep) }, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
         }
-        if (shown.isNotEmpty()) item(key = "after-episodes", contentType = "spacer") { Spacer(Modifier.height(16.dp)) }
+        if (shown.isNotEmpty() || detail.recordings.isNotEmpty()) item(key = "after-episodes", contentType = "spacer") { Spacer(Modifier.height(16.dp)) }
         // A channel's catalogue carousels (replays, most-viewed, live & upcoming) full width below the
         // live header. onEpisode is the shared card click (vm.onCardClick), so a card opens normally.
         itemsIndexed(detail.sections, key = { i, rail -> "rail#$i#${rail.id}" }, contentType = { _, _ -> "rail" }) { _, rail ->
@@ -1122,7 +1135,7 @@ fun ProgramDetailScreen(
     }
 }
 
-/** What heads a detail page, down to the title of its episodes: its artwork, its actions and its text. */
+/** What heads a detail page: its artwork, its actions and its text, [followed] by its recordings or episodes. */
 @Composable
 private fun DetailHeader(
     detail: ProgramDetail,
@@ -1133,13 +1146,10 @@ private fun DetailHeader(
     onStartOver: () -> Unit,
     onWatchReplay: () -> Unit,
     onRecord: (RecordAction) -> Unit,
-    onWatchRecording: (String) -> Unit,
     onBack: () -> Unit,
     isRecording: Boolean,
     castButton: @Composable () -> Unit,
-    seasons: List<Pair<String, List<ContentCard>>>,
-    season: Int,
-    onSeason: (Int) -> Unit,
+    followed: Boolean,
 ) {
     Column {
         Row(
@@ -1174,8 +1184,8 @@ private fun DetailHeader(
                 )
             }
         }
-        // The episodes under it go on in line with its text.
-        val bottom = if (seasons.isEmpty()) 16.dp else 0.dp
+        // The rows under it go on in line with its text.
+        val bottom = if (followed) 0.dp else 16.dp
         Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottom), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             detail.timeLabel?.let {
                 Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1234,15 +1244,6 @@ private fun DetailHeader(
             ).forEach {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            // Your own recordings first (what you came for); the full list of available episodes follows.
-            if (detail.recordings.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Text("Vos enregistrements", style = MaterialTheme.typography.titleMedium)
-                detail.recordings.forEach { recording ->
-                    RecordingRow(recording, enabled = !busy, onWatch = { onWatchRecording(recording.assetId) })
-                }
-            }
-            if (seasons.isNotEmpty()) EpisodesTitle(seasons, season, onSeason)
         }
     }
 }
@@ -1274,9 +1275,12 @@ private fun EpisodesTitle(seasons: List<Pair<String, List<ContentCard>>>, select
     }
 }
 
-/** One catch-up episode row on a detail page: a thumbnail and label, tappable to open the episode. */
+/**
+ * One row of a detail page's episodes or recordings: a thumbnail and label, tappable to open the
+ * episode, or to play the recording with [mark] ▶.
+ */
 @Composable
-private fun EpisodeRow(card: ContentCard, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun EpisodeRow(card: ContentCard, enabled: Boolean, modifier: Modifier = Modifier, mark: String = "›", onClick: () -> Unit) {
     Row(
         modifier = modifier.fillMaxWidth().clickable(enabled = enabled) { onClick() }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1301,7 +1305,7 @@ private fun EpisodeRow(card: ContentCard, enabled: Boolean, modifier: Modifier =
             }
         }
         Spacer(Modifier.width(8.dp))
-        Text("›", style = MaterialTheme.typography.titleLarge, color = BrandYellow)
+        Text(mark, style = MaterialTheme.typography.titleLarge, color = BrandYellow)
     }
 }
 
@@ -1321,28 +1325,6 @@ private fun RecordButton(actions: List<RecordAction>, enabled: Boolean, onRecord
                 DropdownMenuItem(text = { Text(action.label) }, onClick = { expanded = false; onRecord(action) })
             }
         }
-    }
-}
-
-/** One DVR recording on a detail page: its subtitle/channel plus a "Regarder l'enregistrement" action. */
-@Composable
-private fun RecordingRow(recording: Recording, enabled: Boolean, onWatch: () -> Unit) {
-    // The episode and the day it was recorded ("S16 E6 Agde • Enregistré: 30 sept.").
-    val label = listOfNotNull(recording.title, recording.subtitle).joinToString(" • ")
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            label.ifBlank { "Enregistrement" },
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(8.dp))
-        TextButton(onClick = onWatch, enabled = enabled) { Text("Regarder l'enregistrement") }
     }
 }
 

@@ -328,9 +328,7 @@ fun PageResponse.toRecordings(seriesId: String): List<Recording> = content?.sect
         val assetId = card.vodId?.takeIf { it.startsWith("LIVE_") } ?: return@mapNotNull null
         Recording(
             assetId = assetId,
-            title = card.title,
-            subtitle = card.caption,
-            imageUrl = card.imageUrl,
+            card = card,
             programId = row.id?.substringBefore('-')?.let { PROGRAM_ID_REGEX.find(it)?.groupValues?.get(1) },
             seriesId = seriesId,
         )

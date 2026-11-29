@@ -132,18 +132,21 @@ data class FavoriteOrder(
 )
 
 /**
- * A DVR recording the user can play back: [title] is the episode, [subtitle] the day it was recorded.
- * [assetId] is the dvr asset passed to playback. [programId]/[seriesId] let a detail page keep only the
- * recordings of its show.
+ * A DVR recording the user can play back, shown by [card] as its show's folder of recordings lists it:
+ * [title] is the episode, [subtitle] the day it was recorded, with its picture. [assetId] is the dvr
+ * asset passed to playback. [programId]/[seriesId] let a detail page keep only the recordings of its
+ * show.
  */
 data class Recording(
     val assetId: String,
-    val title: String?,
-    val subtitle: String?,
-    val imageUrl: String?,
+    val card: ContentCard,
     val programId: String?,
     val seriesId: String?,
-)
+) {
+    val title: String? get() = card.title
+    val subtitle: String? get() = card.caption
+    val imageUrl: String? get() = card.imageUrl
+}
 
 /**
  * A record action the backend offers on a detail page (e.g. "Enregistrer l'épisode" or "Enregistrer
