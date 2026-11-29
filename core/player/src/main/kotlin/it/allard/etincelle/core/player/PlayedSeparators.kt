@@ -53,8 +53,8 @@ class PlayedSeparators : AnalyticsListener {
      * every look, at the live point too: the next tells a seek against what it had read by then.
      */
     fun around(atMs: Long): Heard {
-        val held = holds(read, atMs)
-        val heard = Heard(if (held) found.toList() else null, held && holds(seen, atMs))
+        val held = read.any { it.first <= atMs && it.last >= atMs + AHEAD_MS }
+        val heard = Heard(if (held) found.toList() else null, held && seen.any { atMs - BACK_MS in it })
         seen = read.toList()
         return heard
     }
@@ -63,12 +63,10 @@ class PlayedSeparators : AnalyticsListener {
      * The separators found so far, [ends], or null when what the player read does not hold the
      * playhead and far enough past it to tell what is about to play: after a seek out of it, until the
      * player reads on from there, or when its segments cannot be read here. And whether what it had
-     * read by the look before held it already, [before]: a seek within that is no landing, while what
-     * it read since may be what the seek had it read.
+     * read by the look before held BACK_MS behind the playhead already, [before]: a seek within that is
+     * no landing, while what it read since may be what the seek had it read.
      */
     class Heard(val ends: List<Long>?, val before: Boolean)
-
-    private fun holds(stretches: List<LongRange>, atMs: Long) = stretches.any { it.first <= atMs && it.last >= atMs + AHEAD_MS }
 
     override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
         val head = synchronized(heads) { heads.remove(keyOf(loadEventInfo.dataSpec)) } ?: return
@@ -171,6 +169,10 @@ class PlayedSeparators : AnalyticsListener {
         // What the player read tells what is about to play once it reaches this far past the
         // playhead. It keeps 50 s at the least once started.
         const val AHEAD_MS = 20_000L
+
+        // A step on to the end of what the player had read by the look before lands up to this much
+        // past it, the time of two looks.
+        const val BACK_MS = 8_000L
 
         // Two segments read one after the other meet, give or take the rounding of their times.
         const val JOIN_MS = 100L

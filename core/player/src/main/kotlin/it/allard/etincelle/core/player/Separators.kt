@@ -433,9 +433,9 @@ internal class SeparatorBreaks {
         /**
          * Whether the playhead at [atMs] came there, for [planned]: at the first look ([lastAtMs]
          * null), or by a seek, not where it was a look ago nor as far on as it could have played in
-         * [elapsedMs] since, out of what the player had read by the look before ([covered] false).
-         * Within that, it plays what the player told of as it read it: a rewind of a few seconds is no
-         * landing.
+         * [elapsedMs] since, out of what the player had read by the look before ([covered] false, see
+         * PlayedSeparators.Heard). Within that, it plays what the player told of as it read it: a
+         * rewind of a few seconds is no landing.
          */
         internal fun came(lastAtMs: Long?, atMs: Long, elapsedMs: Long, covered: Boolean): Boolean =
             lastAtMs == null || (!covered && (atMs < lastAtMs - JUMP_MS || atMs > lastAtMs + elapsedMs + JUMP_MS))

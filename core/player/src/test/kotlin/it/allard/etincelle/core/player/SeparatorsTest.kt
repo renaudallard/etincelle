@@ -321,6 +321,12 @@ class SeparatorsTest {
         assertFalse(played.around(start + 60_000).before)
         assertTrue(played.around(start + 64_000).before)
         assertTrue(played.around(start + 34_000).before)
+        // A look with the player 30 s ahead, then a step of 30 s on after 4 s of play, the player
+        // reading on from where it had read to: what it had read by the look held the stream 8 s
+        // behind where the step lands.
+        assertTrue(played.around(start + 85_000).before)
+        for (n in 30 until 38) played.heard(segment(plain), 720, start + n * 3840L, 3840)
+        assertTrue(played.around(start + 119_000).before)
         // Twenty minutes back, the player reading on from there before the next look: what it read
         // holds the playhead, but not what it had read by the look before, so the seek is a landing.
         val back = start - 1_200_000
@@ -328,7 +334,7 @@ class SeparatorsTest {
         val seek = played.around(back + 1_000)
         assertNotNull(seek.ends)
         assertFalse(seek.before)
-        assertTrue(played.around(back + 5_000).before)
+        assertTrue(played.around(back + 9_000).before)
     }
 
     @Test
