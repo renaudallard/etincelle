@@ -480,13 +480,16 @@ internal object BreakGuess {
     /**
      * What [captions] and [logo] agree on; either is null when it had nothing to go by. A break the
      * captions alone give is never sure, and one of the logo's stays so only where the captions do
-     * not say otherwise of its edges.
+     * not say otherwise of its edges. Captions that end at [captionsUntilMs], before the recording
+     * does, tell nothing of a break of the logo's that runs past there: it is kept as the logo gives
+     * it, but never sure.
      */
-    fun combine(captions: List<LongRange>?, logo: List<Guess>?): List<Guess> {
+    fun combine(captions: List<LongRange>?, logo: List<Guess>?, captionsUntilMs: Long = Long.MAX_VALUE): List<Guess> {
         if (captions == null) return logo.orEmpty()
         if (logo == null) return captions.map { Guess(it) }
+        val (beyond, within) = logo.partition { it.range.last > captionsUntilMs }
         return captions.flatMap { spoken ->
-            logo.mapNotNull { guess ->
+            within.mapNotNull { guess ->
                 val shown = guess.range
                 val late = maxOf(spoken.first, shown.first)
                 val early = minOf(spoken.last, shown.last)
@@ -498,7 +501,7 @@ internal object BreakGuess {
                 val end = if (endAgrees) shown.last else early
                 Guess(start..end, guess.sure && startAgrees && endAgrees)
             }
-        }
+        } + beyond.map { Guess(it.range) }
     }
 }
 

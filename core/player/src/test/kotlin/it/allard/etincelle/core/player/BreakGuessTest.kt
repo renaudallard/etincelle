@@ -74,6 +74,20 @@ class BreakGuessTest {
     }
 
     @Test
+    fun `a break of the logo past where the captions end is kept as the logo gives it, never sure`() {
+        // An older recording whose captions end at 1370.88 s: a break the logo sees across that or
+        // after it is one the captions could not tell.
+        val captions = listOf(600_000L..900_000L)
+        val logo = listOf(Guess(600_000L..890_000L, sure = true), Guess(1_360_000L..1_600_000L, sure = true), Guess(2_000_000L..2_300_000L))
+        assertEquals(
+            listOf(Guess(600_000L..890_000L, sure = true), Guess(1_360_000L..1_600_000L), Guess(2_000_000L..2_300_000L)),
+            BreakGuess.combine(captions, logo, 1_370_880L),
+        )
+        // Captions to the end: the logo's breaks they do not see are not kept.
+        assertEquals(listOf(Guess(600_000L..890_000L, sure = true)), BreakGuess.combine(captions, logo, 3_000_000L))
+    }
+
+    @Test
     fun `a sure break of the logo stays so only where the captions agree on both edges`() {
         val logo = listOf(Guess(1_289_000L..1_673_000L, sure = true))
         assertEquals(logo, BreakGuess.combine(listOf(1_344_000L..1_624_000L), logo))

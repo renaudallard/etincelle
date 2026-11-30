@@ -191,7 +191,8 @@ object RecordingBreaks {
             }
         }
         val found = seen.await()
-        val guesses = BreakGuess.combine(captions.await(), found?.guesses).filter { it.range.first > 0 && it.range.last < lengthMs }
+        val said = captions.await()
+        val guesses = BreakGuess.combine(said?.breaks, found?.guesses, said?.untilMs ?: Long.MAX_VALUE).filter { it.range.first > 0 && it.range.last < lengthMs }
         found?.copy(guesses = guesses) ?: Found(guesses, null, 0L, false)
     }
 
@@ -246,7 +247,10 @@ object RecordingBreaks {
         }.awaitAll()
     }
 
-    private suspend fun captionBreaks(representation: Representation, lengthMs: Long): List<LongRange>? {
+    // A recording's breaks by its captions, which tell nothing past untilMs.
+    private class Captions(val breaks: List<LongRange>, val untilMs: Long)
+
+    private suspend fun captionBreaks(representation: Representation, lengthMs: Long): Captions? {
         val segments = segments(representation, lengthMs)
         if (segments.isEmpty()) return null
         val asked = each(segments, CAPTIONS_AT_ONCE) { _, segment -> fetch(segment.uri)?.let(BreakGuess::speaks) }
@@ -256,7 +260,9 @@ object RecordingBreaks {
         // Too many that could not be read say nothing of the recording.
         if (spoken.isEmpty() || spoken.count { it == null } * 20 > spoken.size) throw IOException("captions unread")
         // One that could not be read counts as spoken: it can hide a break, not make one.
-        return BreakGuess.captionBreaks(BooleanArray(spoken.size) { spoken[it] != false }, segments[0].timeMs, segments[0].durationMs)
+        val breaks = BreakGuess.captionBreaks(BooleanArray(spoken.size) { spoken[it] != false }, segments[0].timeMs, segments[0].durationMs) ?: return null
+        val last = segments[spoken.size - 1]
+        return Captions(breaks, last.timeMs + last.durationMs)
     }
 
     // What the strips of thumbnails of representation, a recording lengthMs long, give (see
