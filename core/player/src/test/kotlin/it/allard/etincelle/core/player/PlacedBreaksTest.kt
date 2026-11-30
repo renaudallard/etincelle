@@ -9,12 +9,14 @@ import org.junit.Test
 
 class PlacedBreaksTest {
     // Pictures 4 s apart from 0: P the programme, A an advert, L an advert with a brand in the logo's
-    // corner, U a picture not read. As the cast receiver's own tests have them.
+    // corner, D a dark picture of the programme, U a picture not read. As the cast receiver's own
+    // tests have them.
     private fun pictures(text: String) = text.mapIndexed { i, c ->
         when (c) {
             'P' -> Picture(i * 4_000L, 1.0, null, false)
             'A' -> Picture(i * 4_000L, 0.05, null, true)
             'L' -> Picture(i * 4_000L, 0.9, null, false)
+            'D' -> Picture(i * 4_000L, 0.3, null, false)
             else -> Picture(i * 4_000L, null, null, false)
         }
     }
@@ -41,6 +43,17 @@ class PlacedBreaksTest {
         assertEquals(listOf(200_000L..396_000L), placed(blacks(232, 468, 216), plain))
         val kept = pictures("P".repeat(50) + "A".repeat(36) + "P".repeat(64))
         assertEquals(listOf(200_000L..340_000L), placed(blacks(232, 468, 216), kept))
+    }
+
+    @Test
+    fun `a dark picture or two of the programme where the blacks run on does not hold back its return`() {
+        val one = pictures("P".repeat(50) + "A".repeat(36) + "P".repeat(10) + "D" + "P".repeat(53))
+        assertEquals(listOf(200_000L..340_000L), placed(blacks(232, 468, 216), one))
+        val two = pictures("P".repeat(50) + "A".repeat(36) + "P".repeat(10) + "DD" + "P".repeat(52))
+        assertEquals(listOf(200_000L..340_000L), placed(blacks(232, 468, 216), two))
+        // Past the blacks, a picture without the logo before the programme is where the break ends.
+        val after = pictures("P".repeat(50) + "A".repeat(50) + "D" + "P".repeat(49))
+        assertEquals(listOf(200_000L..400_000L), placed(blacks(232, 368, 216), after))
     }
 
     @Test

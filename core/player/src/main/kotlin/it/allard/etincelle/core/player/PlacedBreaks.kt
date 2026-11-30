@@ -41,12 +41,18 @@ internal object PlacedBreaks {
     // Adverts with a brand in the logo's corner kept it at most 16 s.
     private const val AWAY_WITHIN_MS = 24_000L
 
+    // How many pictures in a row without the logo the walk back to where the programme comes back
+    // steps over, within the blacks only: past them, stepping over even one moved 5 of the 84
+    // landings checked by eye 8 to 35 s early.
+    private const val DARK = 2
+
     /**
      * How the break [s] stands against the [pictures] of its recording (in order, none outside the
      * recording): [fromMs] the picture after the last of the programme before it, [toMs] the
      * picture before the first of the programme after it, walked back over those with either logo,
-     * but not past the first after its second black, as its blacks may run on into the programme's;
-     * each null where the pictures do not tell, as at the end of a recording. [gone] is the share of
+     * and over [DARK] or fewer without it within its blacks, but not past the first after its second
+     * black, as its blacks may run on into the programme's; each null where the pictures do not
+     * tell, as at the end of a recording. [gone] is the share of
      * its [seen] pictures without the logo, and [awayMs] how long after its second black the first
      * of them without it comes, null when none.
      */
@@ -69,7 +75,18 @@ internal object PlacedBreaks {
         var back = if (k > 0) programme(pictures, k, 1) else null
         while (back == false) back = programme(pictures, ++k, 1)
         if (back == true) {
-            while (k - 1 > floor && pictures[k - 1].logo != null && either(pictures[k - 1]) >= BreakGuess.GONE) k--
+            while (true) {
+                if (k - 1 > floor && pictures[k - 1].logo != null && either(pictures[k - 1]) >= BreakGuess.GONE) {
+                    k--
+                    continue
+                }
+                // Where the blacks run on into the programme, a dark picture or two of it does not end
+                // the walk when the logo shows again before them.
+                k -= (2..DARK + 1).firstOrNull { d ->
+                    k - d > floor && pictures[k - 1].atMs <= s.range.last && (1..d).all { pictures[k - it].logo != null } &&
+                        either(pictures[k - d]) >= BreakGuess.GONE
+                } ?: break
+            }
             if (pictures[k - 1].logo != null) toMs = pictures[k - 1].atMs
         }
         val gone = core.count { it.gone }.toDouble() / maxOf(1, core.size)
