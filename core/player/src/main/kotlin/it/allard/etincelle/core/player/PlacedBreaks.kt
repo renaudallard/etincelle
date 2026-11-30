@@ -133,11 +133,14 @@ internal object PlacedBreaks {
             val p = if (place && pictures != null) placed(s, pictures) else null
             val fromMs = p?.let { if (strong) it.fromMs ?: s.range.first else s.range.first }
             val toMs = p?.let { back(it, stepMs, strong) }
-            when {
-                pictures != null && p != null && agree(p) && fromMs != null && toMs != null && toMs > fromMs &&
-                    shownMs(pictures, fromMs..toMs) <= INNER_MS -> s.copy(placed = fromMs..toMs)
-                confirmed(s, guesses) -> s
-                else -> null
+            if (pictures != null && p != null && agree(p) && fromMs != null && toMs != null && toMs > fromMs) {
+                // Showing the logo too long: a piece of the programme the blacks joined to the adverts on
+                // both sides, which no guess around it makes a break.
+                if (shownMs(pictures, fromMs..toMs) <= INNER_MS) s.copy(placed = fromMs..toMs) else null
+            } else if (confirmed(s, guesses)) {
+                s
+            } else {
+                null
             }
         }
 
