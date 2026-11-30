@@ -186,19 +186,24 @@ internal object PlacedBreaks {
     }
 
     // Whether the RUN pictures from k on (dir 1), or up to k (dir -1), are the programme; null when
-    // one of them was not read or is past either end.
+    // one of them was not read or is past either end. Looking for where it comes back, a picture
+    // without the show's own logo is told by the channel's alone: the programme that follows a break
+    // may be another one, without it, and was taken for the adverts as far as a corner of its own
+    // scored like that logo.
     private fun programme(pictures: List<Picture>, k: Int, dir: Int): Boolean? {
         val from = if (dir > 0) k else k - RUN + 1
         if (from < 0 || from + RUN > pictures.size) return null
         val run = pictures.subList(from, from + RUN)
         if (run.any { it.logo == null }) return null
-        return both(pictures[k]) >= BreakGuess.GONE && run.map(::both).sorted()[RUN / 2] >= BACK
+        val share = { p: Picture -> both(p, dir > 0) }
+        return share(pictures[k]) >= BreakGuess.GONE && run.map(share).sorted()[RUN / 2] >= BACK
     }
 
-    // How much of the logos a picture has: the mean of the channel's and the show's own, or the more.
-    private fun both(p: Picture): Double {
+    // How much of the logos a picture has: the mean of the channel's and the show's own, or the
+    // channel's alone where the show's is not seen and [back]; or the more of the two.
+    private fun both(p: Picture, back: Boolean): Double {
         val logo = p.logo ?: return 0.0
-        return if (p.show == null) logo else (logo + p.show) / 2
+        return if (p.show == null || (back && p.show < BreakGuess.GONE)) logo else (logo + p.show) / 2
     }
 
     private fun either(p: Picture): Double {

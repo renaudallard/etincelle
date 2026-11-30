@@ -9,14 +9,18 @@ import org.junit.Test
 
 class PlacedBreaksTest {
     // Pictures 4 s apart from 0: P the programme, A an advert, L an advert with a brand in the logo's
-    // corner, D a dark picture of the programme, U a picture not read. As the cast receiver's own
-    // tests have them.
+    // corner, D a dark picture of the programme, U a picture not read; with a show's own logo learnt
+    // beside the channel's, S its programme, N another programme without it, Q one whose corner
+    // scores half of it. As the cast receiver's own tests have them.
     private fun pictures(text: String) = text.mapIndexed { i, c ->
         when (c) {
             'P' -> Picture(i * 4_000L, 1.0, null, false)
             'A' -> Picture(i * 4_000L, 0.05, null, true)
             'L' -> Picture(i * 4_000L, 0.9, null, false)
             'D' -> Picture(i * 4_000L, 0.3, null, false)
+            'S' -> Picture(i * 4_000L, 1.0, 1.0, false)
+            'N' -> Picture(i * 4_000L, 1.0, 0.1, false)
+            'Q' -> Picture(i * 4_000L, 1.0, 0.5, false)
             else -> Picture(i * 4_000L, null, null, false)
         }
     }
@@ -99,6 +103,15 @@ class PlacedBreaksTest {
         assertEquals(listOf(200_000L..396_000L), placed(blacks(232, 368, 216), corner))
         val longer = pictures("P".repeat(50) + "A".repeat(20) + "L".repeat(10) + "A".repeat(20) + "P".repeat(50))
         assertEquals(emptyList<LongRange>(), placed(blacks(232, 368, 216), longer))
+    }
+
+    @Test
+    fun `a programme that comes back without the show's own logo is where the break ends`() {
+        // Another programme follows the adverts, with the channel's logo only, a dark picture, and
+        // further on a corner that scores half the show's logo learnt before the break.
+        val next = pictures("S".repeat(50) + "A".repeat(50) + "N".repeat(20) + "D" + "N".repeat(5) + "Q".repeat(24))
+        assertEquals(396_000L, PlacedBreaks.liveEnd(blacks(232, 368, 216), next, 4_000L, true))
+        assertEquals(listOf(200_000L..396_000L), placed(blacks(232, 368, 216), next))
     }
 
     @Test
