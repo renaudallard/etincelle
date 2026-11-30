@@ -126,6 +126,9 @@ class PlacedBreaksTest {
         assertNull(PlacedBreaks.liveEnd(blacks(232, 560, 216), ending, 4_000L, true))
         val few = pictures("P".repeat(55) + "A".repeat(4) + "P".repeat(91))
         assertNull(PlacedBreaks.liveEnd(blacks(232, 388, 216), few, 4_000L, true))
+        // Nor blacks that join two blocks of adverts around a piece of the programme.
+        val forecast = pictures("P".repeat(50) + "A".repeat(14) + "P".repeat(15) + "A".repeat(14) + "P".repeat(57))
+        assertNull(PlacedBreaks.liveEnd(blacks(204, 364, 200), forecast, 4_000L, true))
     }
 
     @Test

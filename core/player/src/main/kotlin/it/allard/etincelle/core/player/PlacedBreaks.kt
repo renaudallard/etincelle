@@ -146,12 +146,13 @@ internal object PlacedBreaks {
      * [pictures] of the channel read around it (see [placed]), [stepMs] apart, the logo learnt
      * [strong] or not: where the programme comes back, [WEAK_EARLY] pictures sooner when the logo is
      * not strong, where they have it away from [BREAK_GONE] of those in it, within [AWAY_WITHIN_MS]
-     * of its second black; null where they do not tell, as before the programme is back. Not where it
-     * begins: before its second black, the end of a programme and its credits can pass for its start.
+     * of its second black, and show it no longer than [INNER_MS] in a row up to there; null where
+     * they do not tell, as before the programme is back. Not where it begins: before its second
+     * black, the end of a programme and its credits can pass for its start.
      */
     fun liveEnd(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, strong: Boolean): Long? {
         val p = placed(s, pictures)
-        return back(p, stepMs, strong)?.takeIf { agree(p) && it > s.range.first }
+        return back(p, stepMs, strong)?.takeIf { agree(p) && it > s.range.first && shownMs(pictures, s.range.first..it) <= INNER_MS }
     }
 
     // Whether the pictures of a break have the logo away from enough of them, the first soon enough
