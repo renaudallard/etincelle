@@ -249,9 +249,12 @@ object RecordingBreaks {
     private suspend fun captionBreaks(representation: Representation, lengthMs: Long): List<LongRange>? {
         val segments = segments(representation, lengthMs)
         if (segments.isEmpty()) return null
-        val spoken = each(segments, CAPTIONS_AT_ONCE) { _, segment -> fetch(segment.uri)?.let(BreakGuess::speaks) }
+        val asked = each(segments, CAPTIONS_AT_ONCE) { _, segment -> fetch(segment.uri)?.let(BreakGuess::speaks) }
+        // An older recording's captions can end before it does, as their endNumber says, which the
+        // library does not read: those past the last one that could be read are past their end.
+        val spoken = asked.subList(0, asked.indexOfLast { it != null } + 1)
         // Too many that could not be read say nothing of the recording.
-        if (spoken.count { it == null } * 20 > spoken.size) throw IOException("captions unread")
+        if (spoken.isEmpty() || spoken.count { it == null } * 20 > spoken.size) throw IOException("captions unread")
         // One that could not be read counts as spoken: it can hide a break, not make one.
         return BreakGuess.captionBreaks(BooleanArray(spoken.size) { spoken[it] != false }, segments[0].timeMs, segments[0].durationMs)
     }
