@@ -180,12 +180,12 @@ class AdBreaks {
         fun recordingBreak(at: Long, guesses: List<Guess>, separated: List<SeparatedBreak>): AdBreak? {
             val spans = separated.map { s -> s.placed?.let { s.copy(range = it) } ?: s }
             val ranges = spans.map { it.range }
+            fun capped(guess: Guess, end: Long) = spans.filter { it.placed != null && it.range.first < end && it.range.last > guess.range.first }.fold(end) { to, s -> minOf(to, s.range.last) }
             spans.firstOrNull { at >= it.range.first && at < it.range.last }?.let { s ->
-                val asked = if (s.placed != null) s.range.last else askedEnd(s, guesses) { reach(it.range.last - GUESS_EARLY_MS, ranges) } ?: s.range.last
+                val asked = if (s.placed != null) s.range.last else askedEnd(s, guesses) { capped(it, reach(it.range.last - GUESS_EARLY_MS, ranges)) } ?: s.range.last
                 val id = if (s.placed != null) s.range.first else s.firstMs - SEPARATED_LEAD_MS
                 return AdBreak(s.range.first, s.range.last, id, skippable = at < s.range.last - LAST_MOMENT_MS, guessed = true, sure = true, separated = true, askedEndMs = asked)
             }
-            fun capped(guess: Guess, end: Long) = spans.filter { it.placed != null && it.range.first < end && it.range.last > guess.range.first }.fold(end) { to, s -> minOf(to, s.range.last) }
             return guesses.firstOrNull { at >= offeredFrom(it, spans) && at < capped(it, it.range.last - GUESS_EARLY_MS) }?.let {
                 val end = capped(it, reach(it.range.last - GUESS_EARLY_MS, ranges))
                 AdBreak(offeredFrom(it, spans), end, it.range.first, skippable = at < end - LAST_MOMENT_MS, guessed = true, sure = it.sure)

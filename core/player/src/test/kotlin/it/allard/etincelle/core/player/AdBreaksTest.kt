@@ -265,4 +265,19 @@ class AdBreaksTest {
         assertNull(AdBreaks.recordingBreak(1_529_000L, late, placed))
         assertEquals(1_528_000L, AdBreaks.recordingBreak(1_500_000L, late, placed)!!.askedEndMs)
     }
+
+    @Test
+    fun `in a recording, a skip asked in a break its pictures could not place stops where one they placed ends`() {
+        // A guess across two breaks by the blacks, the pictures placing only the second: asked in the
+        // first, the skip goes as far as where the programme comes back after the second, not to some
+        // seconds before the end of the guess.
+        val guesses = listOf(Guess(1_000_000L..2_000_000L))
+        val separated = listOf(
+            SeparatedBreak(1_100_000L..1_250_000L, 1_080_000L),
+            SeparatedBreak(1_420_000L..1_580_000L, 1_400_000L, placed = 1_390_000L..1_600_000L),
+        )
+        val first = AdBreaks.recordingBreak(1_200_000L, guesses, separated)!!
+        assertEquals(1_250_000L, first.endMs)
+        assertEquals(1_600_000L, first.askedEndMs)
+    }
 }
