@@ -221,13 +221,16 @@ class AdBreaks {
             // SEPARATED_LEAD_MS before its first black, one gone back into there was gone back into.
             val spans = separated.map { s -> s.placed?.let { s.copy(range = it) } ?: s }
             val ranges = spans.map { it.range }
+            // Where they are placed, a break by the logo runs into one by the blacks only once placed:
+            // the blacks' own end may lie in the programme.
+            val reach = if (place) spans.filter { it.placed != null }.map { it.range } else ranges
             spans.firstOrNull { at >= it.range.first - start && at < it.range.last - start }?.let { s ->
                 val asked = (if (s.placed != null) s.range.last else askedEnd(s, guessed) { liveEnd(it, ranges) })?.minus(start)?.takeIf { it <= live - LIVE_MARGIN_MS }
                 val sure = !place || s.placed != null
                 return liveBreak(at, live, s.range.first - start, s.range.last - start, s.firstMs - SEPARATED_LEAD_MS, guessed = true, sure = sure, separated = true, askedTo = asked)
             }
             return guessed.firstOrNull { at >= offeredFrom(it, spans) - start && at < liveEnd(it) - start }
-                ?.let { liveBreak(at, live, offeredFrom(it, spans) - start, liveEnd(it, ranges) - start, it.range.first, guessed = true, sure = it.sure) }
+                ?.let { liveBreak(at, live, offeredFrom(it, spans) - start, liveEnd(it, reach) - start, it.range.first, guessed = true, sure = it.sure) }
         }
 
         // A break of a live stream from [from] to [to], positions in its window, with playback at [at]
