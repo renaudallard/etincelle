@@ -12,7 +12,8 @@ private const val SETTLING_MS = 5_000L
 
 // How far into a guessed break playback must be before it is skipped unasked: where a break is
 // guessed to begin, the programme can still be ending (seen: 8 s of a weather forecast). Not one
-// found by the blacks between its adverts, which begins in them.
+// found by the blacks between its adverts, which begins in them, or where a recording's pictures
+// say the programme stops.
 private const val SURE_AFTER_MS = 12_000L
 
 /**

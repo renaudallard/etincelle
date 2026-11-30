@@ -118,9 +118,9 @@ chaînes qui en mettent : une coupure ainsi trouvée à l'intérieur d'une coupu
 sous-titres est sûre. Sur Paris Première, M6 et T18, une coupure trouvée dans les noirs compte dès
 que le logo manque à au moins un quart de ses vignettes, même sans coupure des vignettes autour, et
 elle va de là où l'émission s'arrête à là où elle reprend : le bouton apparaît sur le carton
-« Publicité » et le saut s'arrête sur celui qui annonce le retour de l'émission (deux vignettes plus
-tôt quand le logo se voit mal). Toutes les vignettes sont alors lues, et les noirs aussi là où le logo
-disparaît. Sur un **Chromecast**, c'est le récepteur qui les cherche, de la même façon, et affiche
+« Publicité » et le saut s'arrête sur celui qui annonce le retour de l'émission. Quand le logo se voit
+mal, comme souvent sur M6, le bouton n'apparaît qu'au deuxième noir et le saut s'arrête deux vignettes
+plus tôt. Toutes les vignettes sont alors lues, et les noirs aussi là où le logo disparaît. Sur un **Chromecast**, c'est le récepteur qui les cherche, de la même façon, et affiche
 **Passer la pub : OK**.
 
 ### Fiches, séries et épisodes

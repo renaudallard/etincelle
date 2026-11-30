@@ -18,9 +18,10 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * is one, as in a recording (see [RecordingBreaks]) or by a live channel's pictures (see
  * [LiveBreaks]): for a button to offer, and to skip unasked only when [sure] and the settings
  * allow it (see [SkipAds]). [separated] when found by the blacks between its adverts (see
- * [Separators]): both its ends are then in the adverts, and it is sure from its start. A skip asked
- * for goes to [askedEndMs], which is [endMs] but where such a break lies in one by the logo that is
- * taken to end later (see [AdBreaks.askedEnd]).
+ * [Separators]): both its ends are then in the adverts, or where a recording's pictures place them,
+ * where the programme stops and comes back (see [PlacedBreaks]), and it is sure from its start. A
+ * skip asked for goes to [askedEndMs], which is [endMs] but where such a break lies in one by the
+ * logo that is taken to end later (see [AdBreaks.askedEnd]).
  */
 data class AdBreak(
     val startMs: Long,
