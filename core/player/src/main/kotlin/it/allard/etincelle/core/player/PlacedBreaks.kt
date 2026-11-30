@@ -46,15 +46,22 @@ internal object PlacedBreaks {
     // landings checked by eye 8 to 35 s early.
     private const val DARK = 2
 
+    // A break placed by its pictures shows the logo no longer than this in a row, from the first
+    // picture to the last: adverts with a brand in the logo's corner did for up to 28 s in the
+    // recordings checked, where a weather forecast between two blocks of adverts, which the blacks
+    // can join into one break, shows it for a minute or more. As BreakGuess.INNER, nine pictures 4 s
+    // apart.
+    private const val INNER_MS = 32_000L
+
     /**
      * How the break [s] stands against the [pictures] of its recording (in order, none outside the
      * recording): [fromMs] the picture after the last of the programme before it, [toMs] the
      * picture before the first of the programme after it, walked back over those with either logo,
      * and over [DARK] or fewer without it within its blacks, but not past the first after its second
      * black, as its blacks may run on into the programme's; each null where the pictures do not
-     * tell, as at the end of a recording. [gone] is the share of
-     * its [seen] pictures without the logo, and [awayMs] how long after its second black the first
-     * of them without it comes, null when none.
+     * tell, as at the end of a recording. [gone] is the share of its [seen] pictures without the
+     * logo, and [awayMs] how long after its second black the first of them without it comes, null
+     * when none.
      */
     class Place(val fromMs: Long?, val toMs: Long?, val gone: Double, val seen: Int, val awayMs: Long?)
 
@@ -93,11 +100,29 @@ internal object PlacedBreaks {
         return Place(fromMs, toMs, gone, core.size, core.firstOrNull { it.gone }?.let { it.atMs - second })
     }
 
+    // How long the longest run of pictures with the logo in range lasts, from its first picture to its
+    // last.
+    private fun shownMs(pictures: List<Picture>, range: LongRange): Long {
+        var first = -1L
+        var most = 0L
+        for (p in pictures) {
+            if (p.atMs !in range) continue
+            if (p.logo != null && !p.gone) {
+                if (first < 0) first = p.atMs
+                most = maxOf(most, p.atMs - first)
+            } else {
+                first = -1L
+            }
+        }
+        return most
+    }
+
     /**
      * The breaks of [separated] in a recording that count. Where [place], by its [pictures],
      * [stepMs] apart, the logo learnt [strong] or not: where they have it away from [BREAK_GONE] of
      * those in it, within [AWAY_WITHIN_MS] of its second black, and the programme comes back after
-     * it, placed by them (see [SeparatedBreak.placed]): from where the programme stops when the logo
+     * it, placed by them (see [SeparatedBreak.placed]), as long as they show the logo no longer than
+     * [INNER_MS] in a row where it is placed: from where the programme stops when the logo
      * is strong, else from its second black, to where it comes back, [WEAK_EARLY] pictures sooner
      * when the logo is not strong. Otherwise where it lies within one of [guesses] by the captions
      * and pictures: its blacks may run on into those of the programme, and only its pictures can
@@ -110,8 +135,8 @@ internal object PlacedBreaks {
             val toMs = p?.toMs?.let { it - if (strong) 0 else WEAK_EARLY * stepMs }
             val away = p?.awayMs
             when {
-                p != null && p.seen > 0 && p.gone >= BREAK_GONE && away != null && away <= AWAY_WITHIN_MS &&
-                    fromMs != null && toMs != null && toMs > fromMs -> s.copy(placed = fromMs..toMs)
+                pictures != null && p != null && p.seen > 0 && p.gone >= BREAK_GONE && away != null && away <= AWAY_WITHIN_MS &&
+                    fromMs != null && toMs != null && toMs > fromMs && shownMs(pictures, fromMs..toMs) <= INNER_MS -> s.copy(placed = fromMs..toMs)
                 confirmed(s, guesses) -> s
                 else -> null
             }

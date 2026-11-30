@@ -90,6 +90,18 @@ class PlacedBreaksTest {
     }
 
     @Test
+    fun `blacks that join two blocks of adverts around a piece of the programme are not placed`() {
+        // A minute of weather forecast between two blocks, one break by the blacks from 204 to 364 s.
+        val forecast = pictures("P".repeat(50) + "A".repeat(14) + "P".repeat(15) + "A".repeat(14) + "P".repeat(57))
+        assertEquals(emptyList<LongRange>(), placed(blacks(204, 364, 200), forecast))
+        // Adverts with a brand in the logo's corner show it up to 36 s in a row.
+        val corner = pictures("P".repeat(50) + "A".repeat(20) + "L".repeat(9) + "A".repeat(21) + "P".repeat(50))
+        assertEquals(listOf(200_000L..396_000L), placed(blacks(232, 368, 216), corner))
+        val longer = pictures("P".repeat(50) + "A".repeat(20) + "L".repeat(10) + "A".repeat(20) + "P".repeat(50))
+        assertEquals(emptyList<LongRange>(), placed(blacks(232, 368, 216), longer))
+    }
+
+    @Test
     fun `the logo away from too little of it is no break`() {
         val few = pictures("P".repeat(55) + "A".repeat(4) + "P".repeat(91))
         assertEquals(emptyList<LongRange>(), placed(blacks(232, 388, 216), few))
