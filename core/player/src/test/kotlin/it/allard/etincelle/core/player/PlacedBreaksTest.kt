@@ -102,6 +102,20 @@ class PlacedBreaksTest {
     }
 
     @Test
+    fun `a live break by the blacks ends where its pictures show the programme back`() {
+        // Blacks that run on into the programme end the break where it is back.
+        val kept = pictures("P".repeat(50) + "A".repeat(36) + "P".repeat(64))
+        assertEquals(340_000L, PlacedBreaks.liveEnd(blacks(232, 468, 216), kept, 4_000L, true))
+        assertEquals(396_000L, PlacedBreaks.liveEnd(blacks(232, 368, 216), plain, 4_000L, true))
+        assertEquals(388_000L, PlacedBreaks.liveEnd(blacks(232, 368, 216), plain, 4_000L, false))
+        // The programme not back in the pictures read, or the logo away from too little of it: not told.
+        val ending = pictures("P".repeat(50) + "A".repeat(100))
+        assertNull(PlacedBreaks.liveEnd(blacks(232, 560, 216), ending, 4_000L, true))
+        val few = pictures("P".repeat(55) + "A".repeat(4) + "P".repeat(91))
+        assertNull(PlacedBreaks.liveEnd(blacks(232, 388, 216), few, 4_000L, true))
+    }
+
+    @Test
     fun `the logo away from too little of it is no break`() {
         val few = pictures("P".repeat(55) + "A".repeat(4) + "P".repeat(91))
         assertEquals(emptyList<LongRange>(), placed(blacks(232, 388, 216), few))

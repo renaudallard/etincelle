@@ -76,6 +76,11 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
         breaks.separated = found
     }
 
+    /** The pictures of the live channel being played read about the playhead (see [LiveBreaks]). */
+    internal fun livePictures(found: LogoTrack.Shares?) {
+        breaks.livePictures = found
+    }
+
     /** The seek just made was the screen's own, not the viewer's. */
     fun ownSeek() {
         rewound = false

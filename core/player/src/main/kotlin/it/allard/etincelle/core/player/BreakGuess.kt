@@ -518,9 +518,14 @@ internal class Logo(
     val lower: Logo? = null,
     /** In an upper corner: the channel's, which stays from one programme to the next. */
     val channel: Boolean = false,
+    /** How strongly its corner stood out where it was learnt. */
+    private val strength: Double = 0.0,
 ) {
     /** This one alone, without the show's beside it, which changes with the programme. */
-    fun alone() = if (lower == null) this else Logo(width, points, pattern, usual, null, channel)
+    fun alone() = if (lower == null) this else Logo(width, points, pattern, usual, null, channel, strength)
+
+    /** The channel's, [PlacedBreaks.STRONG_LOGO] strong at least: where it is gone tells where a programme stops. */
+    val strong: Boolean get() = channel && strength >= PlacedBreaks.STRONG_LOGO
 
     /** Whether [pictures], as luma row by row, show it often enough for it to be theirs still. */
     fun seenIn(pictures: List<ByteArray>, share: Double) = pictures.count { score(it) >= BreakGuess.GONE * usual } >= share * pictures.size
@@ -644,7 +649,7 @@ internal class LogoTrack(private val pictures: Int, private val width: Int, priv
         val points = IntArray(mask.size) { k -> (top + mask[k] / edgesWide) * width + left + mask[k] % edgesWide }
         return Logo(
             width, points, IntArray(mask.size) { learnt.corner.median[mask[it]] }, learnt.usual, learnt.lower?.let(::logo),
-            channel = learnt.corner.index < UPPER,
+            channel = learnt.corner.index < UPPER, strength = learnt.corner.strength,
         )
     }
 
@@ -670,7 +675,7 @@ internal class LogoTrack(private val pictures: Int, private val width: Int, priv
             val atMs = firstMs + i * pictureMs
             if (given[i]) Picture(atMs, learnt.score[i] / learnt.usual, show?.let { it.score[i] / it.usual }, gone[i]) else Picture(atMs, null, null, false)
         }
-        return Shares(learnt.corner.index < UPPER && learnt.corner.strength >= PlacedBreaks.STRONG_LOGO, each)
+        return Shares(logo(learnt).strong, each)
     }
 
     /** The [pictures] of a track, and whether its logo is [strong] (see [LogoTrack.pictures]). */

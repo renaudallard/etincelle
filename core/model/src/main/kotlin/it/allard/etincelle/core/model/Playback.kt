@@ -84,12 +84,12 @@ data class PlaybackSource(
         get() = isLive && originChannelId in SEPARATED_CHANNELS
 
     /**
-     * Whether this recording's breaks by the blacks between its adverts are placed by its pictures,
-     * from where the programme stops to where it comes back: only on the channels where every edge
-     * so placed was checked.
+     * Whether the breaks by the blacks between the adverts are placed by the pictures, only on the
+     * channels where every edge so placed was checked: a recording's from where the programme stops
+     * to where it comes back, a live channel's to where it comes back.
      */
     val placedBreaks: Boolean
-        get() = originRecordingAssetId != null && recordingChannelId in PLACED_CHANNELS
+        get() = if (isLive) separatedBreaks && originChannelId in PLACED_CHANNELS else originRecordingAssetId != null && recordingChannelId in PLACED_CHANNELS
 }
 
 // TF1, TMC, TFX, TF1 Séries Films, LCI, France 2, 3 and 5: their streams mark their breaks.

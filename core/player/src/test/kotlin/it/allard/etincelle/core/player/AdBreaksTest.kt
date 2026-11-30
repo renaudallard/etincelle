@@ -6,6 +6,7 @@ package it.allard.etincelle.core.player
 import it.allard.etincelle.core.player.AdBreaks.Mark
 import it.allard.etincelle.core.player.AdBreaks.Stretch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -215,6 +216,27 @@ class AdBreaksTest {
         // The logo's end not yet two seconds behind the live point: no further than the blacks.
         val near = AdBreaks.guessedBreak(at(19, 4, 0), start, at(19, 7, 21), listOf(logo), listOf(blacks))!!
         assertEquals(at(19, 6, 36), near.askedEndMs)
+    }
+
+    @Test
+    fun `live, where the pictures place a break by the blacks, it ends where the programme comes back, sure only then`() {
+        val start = t(18, 0, 0)
+        fun at(h: Int, m: Int, s: Int) = t(h, m, s) - start
+        val live = at(19, 30, 0)
+        // Its blacks run on into the programme, back at 19:06:10 by the pictures.
+        val placed = blacks.copy(placed = blacks.range.first..t(19, 6, 10))
+        val within = AdBreaks.guessedBreak(at(19, 4, 0), start, live, listOf(logo), listOf(placed), place = true)!!
+        assertTrue(within.separated && within.sure && within.skippable)
+        assertEquals(at(19, 3, 14), within.startMs)
+        assertEquals(at(19, 6, 10), within.endMs)
+        assertEquals(at(19, 6, 10), within.askedEndMs)
+        assertNull(AdBreaks.guessedBreak(at(19, 6, 20), start, live, emptyList(), listOf(placed), place = true))
+        // Not placed yet where it is asked for: offered, not skipped unasked.
+        val waiting = AdBreaks.guessedBreak(at(19, 4, 0), start, live, listOf(logo), listOf(blacks), place = true)!!
+        assertFalse(waiting.sure)
+        assertEquals(at(19, 6, 36), waiting.endMs)
+        // Elsewhere as before.
+        assertTrue(AdBreaks.guessedBreak(at(19, 4, 0), start, live, listOf(logo), listOf(blacks))!!.sure)
     }
 
     @Test

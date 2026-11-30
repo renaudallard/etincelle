@@ -70,23 +70,29 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
     private var found: List<Guess> = emptyList()
 
     /**
+     * What a look found: the breaks around the playhead by the logo, and the pictures read about it
+     * as [PlacedBreaks] takes them, null before a logo is learnt.
+     */
+    class Looked(val guesses: List<Guess>, val pictures: LogoTrack.Shares?)
+
+    /**
      * The breaks around the playhead, at [atMs] with the live point at [liveMs] (ms since 1970), as
      * far as they are known, in the same time. Reads the pictures it still needs: for an IO thread.
      */
-    suspend fun around(atMs: Long, liveMs: Long): List<Guess> =
-        lock.withLock { look(atMs, liveMs).also { found = it } }
+    suspend fun around(atMs: Long, liveMs: Long): Looked =
+        lock.withLock { look(atMs, liveMs).also { found = it.guesses } }
 
-    private suspend fun look(atMs: Long, liveMs: Long): List<Guess> {
+    private suspend fun look(atMs: Long, liveMs: Long): Looked {
         val at = atMs / 1000 / step * step
         // The last pictures are not there yet.
         val last = (liveMs / 1000 - NOT_YET_S) / step * step
-        if (at > last) return emptyList()
+        if (at > last) return Looked(emptyList(), null)
         // Not learnt again in a break: all that is known of it would be read again with the new logo,
         // and the break be lost the while. Once out of it, as late as a break may last.
         val since = abs(at - learntAt)
         val held = found.any { at * 1000 in it.range } && since <= LEARN_AGAIN_S + BreakGuess.LOGO_MAX_MS / 1000
         if (since > LEARN_AGAIN_S && !held) learn(at, last)
-        val logo = logo ?: return emptyList()
+        val logo = logo ?: return Looked(emptyList(), null)
         read(logo, at - BACK_S, minOf(last, at + AHEAD_S))
         // A stretch without the logo is followed to where the programme is back, or was before it.
         for (more in 0 until MORE_TIMES) {
@@ -117,11 +123,22 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
         // Anchored edges only with the channel's logo: a show's own alone does not tell a weather
         // forecast between two blocks of adverts from them.
         val seen = if (logo.channel) Array(gone.size) { glances[first + it * step] } else null
+        // Those that could not be had are not read, for a break's edges.
+        val lower = logo.lower
+        val pictures = List(gone.size) { i ->
+            val time = first + i * step
+            val score = scores[time]
+            if (score == null || time in missed) {
+                Picture(time * 1000, null, null, false)
+            } else {
+                Picture(time * 1000, score / logo.usual, lower?.let { show -> lowerScores[time]?.let { it / show.usual } }, gone[i])
+            }
+        }
         scores.headMap(at - KEPT_S).clear()
         lowerScores.headMap(at - KEPT_S).clear()
         glances.headMap(at - KEPT_S).clear()
         missed.keys.removeAll { it < at - KEPT_S }
-        return BreakGuess.logoBreaks(gone, first * 1000, step * 1000, lowerGone, seen, logo.channel)
+        return Looked(BreakGuess.logoBreaks(gone, first * 1000, step * 1000, lowerGone, seen, logo.channel), LogoTrack.Shares(logo.strong, pictures))
     }
 
     // The pictures read, without a gap, around [at]: the time of the first, and whether each is
@@ -142,7 +159,7 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
         val wanted = (from..to step step).filter { it !in scores || (missed[it] ?: TRIES) < TRIES }
         if (wanted.isEmpty()) return
         val lower = logo.lower
-        val got = each(wanted) { time -> luma(time)?.let { Picture(logo.score(it), lower?.score(it), BreakGuess.glance(it, width, height)) } }
+        val got = each(wanted) { time -> luma(time)?.let { Read(logo.score(it), lower?.score(it), BreakGuess.glance(it, width, height)) } }
         wanted.forEachIndexed { i, time ->
             val picture = got[i]
             if (picture == null) missed[time] = (missed[time] ?: 0) + 1 else missed.remove(time)
@@ -153,7 +170,7 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
     }
 
     // What a picture read has of the logo, of the show's beside it, and its glance.
-    private class Picture(val score: Double, val lower: Double?, val glance: ByteArray)
+    private class Read(val score: Double, val lower: Double?, val glance: ByteArray)
 
     private suspend fun learn(at: Long, last: Long) {
         val times = (at - LEARN_SPAN_S..minOf(last, at + LEARN_SPAN_S) step LEARN_EVERY_S).toList()
@@ -328,7 +345,9 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
 // How far behind the live point a break is looked for: at it there is nowhere to skip to.
 private const val BEHIND_MS = 60_000L
 private const val LOOK_EVERY_MS = 4_000L
-private const val PICTURE_EVERY_S = 4
+
+// How far apart the pictures the service keeps of a live channel are, which the rule counts in.
+internal const val PICTURE_EVERY_S = 4
 
 /**
  * Has this skipper follow the live channel [player] plays, whose pictures are at [thumbnails]: while
@@ -343,7 +362,11 @@ suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, win
     while (true) {
         val at = LivePlayback.playheadEpochMs(player, window)
         val behind = LivePlayback.behindLiveEdgeMs(player, window)
-        if (at != null && behind > BEHIND_MS) guessed(withContext(Dispatchers.IO) { breaks.around(at, at + behind) })
+        if (at != null && behind > BEHIND_MS) {
+            val looked = withContext(Dispatchers.IO) { breaks.around(at, at + behind) }
+            guessed(looked.guesses)
+            livePictures(looked.pictures)
+        }
         delay(LOOK_EVERY_MS)
     }
 }

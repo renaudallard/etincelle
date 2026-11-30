@@ -132,15 +132,35 @@ internal object PlacedBreaks {
         separated.mapNotNull { s ->
             val p = if (place && pictures != null) placed(s, pictures) else null
             val fromMs = p?.let { if (strong) it.fromMs ?: s.range.first else s.range.first }
-            val toMs = p?.toMs?.let { it - if (strong) 0 else WEAK_EARLY * stepMs }
-            val away = p?.awayMs
+            val toMs = p?.let { back(it, stepMs, strong) }
             when {
-                pictures != null && p != null && p.seen > 0 && p.gone >= BREAK_GONE && away != null && away <= AWAY_WITHIN_MS &&
-                    fromMs != null && toMs != null && toMs > fromMs && shownMs(pictures, fromMs..toMs) <= INNER_MS -> s.copy(placed = fromMs..toMs)
+                pictures != null && p != null && agree(p) && fromMs != null && toMs != null && toMs > fromMs &&
+                    shownMs(pictures, fromMs..toMs) <= INNER_MS -> s.copy(placed = fromMs..toMs)
                 confirmed(s, guesses) -> s
                 else -> null
             }
         }
+
+    /**
+     * Where the break [s] of a live channel, by the blacks between its adverts, ends by the
+     * [pictures] of the channel read around it (see [placed]), [stepMs] apart, the logo learnt
+     * [strong] or not: where the programme comes back, [WEAK_EARLY] pictures sooner when the logo is
+     * not strong, where they have it away from [BREAK_GONE] of those in it, within [AWAY_WITHIN_MS]
+     * of its second black; null where they do not tell, as before the programme is back. Not where it
+     * begins: before its second black, the end of a programme and its credits can pass for its start.
+     */
+    fun liveEnd(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, strong: Boolean): Long? {
+        val p = placed(s, pictures)
+        return back(p, stepMs, strong)?.takeIf { agree(p) && it > s.range.first }
+    }
+
+    // Whether the pictures of a break have the logo away from enough of them, the first soon enough
+    // after its second black, for its blacks to be a break's.
+    private fun agree(p: Place): Boolean = p.seen > 0 && p.gone >= BREAK_GONE && p.awayMs != null && p.awayMs <= AWAY_WITHIN_MS
+
+    // Where a break placed so ends: where the programme comes back, WEAK_EARLY pictures sooner
+    // without a strong logo; null where the pictures do not tell.
+    private fun back(p: Place, stepMs: Long, strong: Boolean): Long? = p.toMs?.let { it - if (strong) 0 else WEAK_EARLY * stepMs }
 
     /**
      * Whether the break [s] lies within one of [guesses], a recording's breaks by its pictures and
