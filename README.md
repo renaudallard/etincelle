@@ -103,16 +103,18 @@ Les coupures sont trouvées de quatre façons :
   La coupure va du deuxième noir à l'avant-dernier ; passée avec le bouton, elle va jusqu'où mène
   celle du logo qui l'entoure, si c'est plus loin (carton de la chaîne, bandes-annonces et
   parrainage après la dernière publicité). Sur Paris Première et M6, elle va jusqu'au retour de
-  l'émission d'après les vignettes, deux vignettes plus tôt quand le logo se voit mal, si le logo ne
-  s'y montre pas plus de 32 s d'affilée, et n'est passée sans le demander qu'une fois ce retour vu :
-  les noirs continuent parfois dans l'émission.
+  l'émission d'après les vignettes, deux vignettes plus tôt quand le logo se voit mal, et n'est
+  passée sans le demander qu'une fois ce retour vu : les noirs continuent parfois dans l'émission. Si
+  le logo s'y montre plus de 32 s d'affilée, ce n'est pas une coupure : les noirs ont réuni deux blocs
+  de publicités autour d'un morceau d'émission, comme une météo.
 - **Logo de la chaîne**, dans les vignettes que le service garde de chaque chaîne (les autres chaînes,
   sauf Arte, qui n'a pas de publicité) : une estimation, proposée dès le départ du logo, ou dès le
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces
   viennent souvent avant), qui s'arrête une demi-minute avant le retour du logo, 24 secondes pour une
   coupure presque sûre, mais jamais au milieu des publicités entre les noirs : elle va alors jusqu'à
-  l'avant-dernier, ou sur Paris Première et M6 jusqu'au retour de l'émission une fois ces noirs placés
-  d'après les vignettes. Mieux vaut voir les dernières publicités que perdre le début de l'émission.
+  l'avant-dernier ; sur Paris Première et M6, elle ne va dans ces noirs qu'une fois placés d'après les
+  vignettes, et alors jusqu'au retour de l'émission. Mieux vaut voir les dernières publicités que
+  perdre le début de l'émission.
 
 Au direct, il n'y a nulle part où sauter. Dans un **enregistrement**, les coupures sont cherchées à
 l'ouverture d'après ses vignettes (pour un enregistrement ancien qui n'en a pas dans son flux, d'après
