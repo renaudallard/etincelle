@@ -111,7 +111,8 @@ Les coupures sont trouvées de quatre façons :
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces
   viennent souvent avant), qui s'arrête une demi-minute avant le retour du logo, 24 secondes pour une
   coupure presque sûre, mais jamais au milieu des publicités entre les noirs : elle va alors jusqu'à
-  l'avant-dernier. Mieux vaut voir les dernières publicités que perdre le début de l'émission.
+  l'avant-dernier, ou sur Paris Première et M6 jusqu'au retour de l'émission une fois ces noirs placés
+  d'après les vignettes. Mieux vaut voir les dernières publicités que perdre le début de l'émission.
 
 Au direct, il n'y a nulle part où sauter. Dans un **enregistrement**, les coupures sont cherchées à
 l'ouverture d'après ses vignettes (pour un enregistrement ancien qui n'en a pas dans son flux, d'après
