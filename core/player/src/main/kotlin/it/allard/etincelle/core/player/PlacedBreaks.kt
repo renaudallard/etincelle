@@ -146,18 +146,25 @@ internal object PlacedBreaks {
         }
 
     /**
-     * Where the break [s] of a live channel, by the blacks between its adverts, ends by the
-     * [pictures] of the channel read around it (see [placed]), [stepMs] apart, the logo learnt
-     * [strong] or not: where the programme comes back, [WEAK_EARLY] pictures sooner when the logo is
-     * not strong, where they have it away from [BREAK_GONE] of those in it, within [AWAY_WITHIN_MS]
-     * of its second black, and show it no longer than [INNER_MS] in a row up to there; null where
-     * they do not tell, as before the programme is back. Not where it begins: before its second
-     * black, the end of a programme and its credits can pass for its start.
+     * The break [s] of a live channel, by the blacks between its adverts, as the [pictures] of the
+     * channel read around it place it (see [placed]), [stepMs] apart, the logo learnt [strong] or
+     * not: ending where the programme comes back, [WEAK_EARLY] pictures sooner when the logo is not
+     * strong, where they have it away from [BREAK_GONE] of those in it, within [AWAY_WITHIN_MS] of
+     * its second black (see [SeparatedBreak.placed]); null where they show the logo longer than
+     * [INNER_MS] in a row up to there, a piece of the programme the blacks joined to the adverts on
+     * both sides, which is then no break by them; [s] itself where they do not tell yet, as before
+     * the programme is back. Not where it begins: before its second black, the end of a programme
+     * and its credits can pass for its start.
      */
-    fun liveEnd(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, strong: Boolean): Long? {
+    fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, strong: Boolean): SeparatedBreak? {
         val p = placed(s, pictures)
-        return back(p, stepMs, strong)?.takeIf { agree(p) && it > s.range.first && shownMs(pictures, s.range.first..it) <= INNER_MS }
+        val to = back(p, stepMs, strong)
+        if (to == null || !agree(p) || to <= s.range.first) return s
+        return if (shownMs(pictures, s.range.first..to) <= INNER_MS) s.copy(placed = s.range.first..to) else null
     }
+
+    /** Where [live] ends the break [s], or null where it does not place it. */
+    fun liveEnd(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, strong: Boolean): Long? = live(s, pictures, stepMs, strong)?.placed?.last
 
     // Whether the pictures of a break have the logo away from enough of them, the first soon enough
     // after its second black, for its blacks to be a break's.

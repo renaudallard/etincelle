@@ -145,13 +145,13 @@ class AdBreaks {
                 ?.let { return liveBreak(at, live, it.first + shift, it.last + shift, zero + it.first, guessed = false) }
         }
         // Where its pictures place them (see PlaybackSource.placedBreaks), the blacks' breaks end where
-        // the programme comes back.
+        // the programme comes back, and those they show hold some of it are none.
         val place = (player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource)?.placedBreaks == true
         val pictures = livePictures
         val spans = if (!place || pictures == null) {
             separated
         } else {
-            separated.map { s -> PlacedBreaks.liveEnd(s, pictures.pictures, PICTURE_EVERY_S * 1000L, pictures.strong)?.let { s.copy(placed = s.range.first..it) } ?: s }
+            separated.mapNotNull { s -> PlacedBreaks.live(s, pictures.pictures, PICTURE_EVERY_S * 1000L, pictures.strong) }
         }
         return guessedBreak(at, start, live, guessed, spans, place)
     }

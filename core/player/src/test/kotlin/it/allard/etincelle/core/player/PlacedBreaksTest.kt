@@ -138,6 +138,17 @@ class PlacedBreaksTest {
     }
 
     @Test
+    fun `a live break by the blacks is placed, left as it is until its pictures tell, or none`() {
+        assertEquals(232_000L..396_000L, PlacedBreaks.live(blacks(232, 368, 216), plain, 4_000L, true)?.placed)
+        // The programme not back yet in the pictures read: as it was.
+        val ending = pictures("P".repeat(50) + "A".repeat(100))
+        assertEquals(blacks(232, 560, 216), PlacedBreaks.live(blacks(232, 560, 216), ending, 4_000L, true))
+        // A piece of the programme between two blocks of adverts the blacks joined: no break by them.
+        val forecast = pictures("P".repeat(50) + "A".repeat(14) + "P".repeat(15) + "A".repeat(14) + "P".repeat(57))
+        assertNull(PlacedBreaks.live(blacks(204, 364, 200), forecast, 4_000L, true))
+    }
+
+    @Test
     fun `the logo away from too little of it is no break`() {
         val few = pictures("P".repeat(55) + "A".repeat(4) + "P".repeat(91))
         assertEquals(emptyList<LongRange>(), placed(blacks(232, 388, 216), few))
