@@ -100,6 +100,10 @@ class PlacedBreaksTest {
         assertEquals(emptyList<LongRange>(), placed(blacks(204, 364, 200), forecast))
         // Nor counted within a guess around it: its pictures tell the programme is in it.
         assertEquals(emptyList<LongRange>(), placed(blacks(204, 364, 200), forecast, guesses = listOf(Guess(100_000L..500_000L))))
+        // A picture not read in the forecast does not part it.
+        val missed = pictures("P".repeat(50) + "A".repeat(14) + "P".repeat(7) + "U" + "P".repeat(7) + "A".repeat(14) + "P".repeat(57))
+        assertEquals(emptyList<LongRange>(), placed(blacks(204, 364, 200), missed))
+        assertNull(PlacedBreaks.liveEnd(blacks(204, 364, 200), missed, 4_000L, true))
         // Adverts with a brand in the logo's corner show it up to 36 s in a row.
         val corner = pictures("P".repeat(50) + "A".repeat(20) + "L".repeat(9) + "A".repeat(21) + "P".repeat(50))
         assertEquals(listOf(200_000L..396_000L), placed(blacks(232, 368, 216), corner))

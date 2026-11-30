@@ -106,8 +106,9 @@ internal object PlacedBreaks {
         var first = -1L
         var most = 0L
         for (p in pictures) {
-            if (p.atMs !in range) continue
-            if (p.logo != null && !p.gone) {
+            // One not read tells nothing: it neither ends a run nor begins one.
+            if (p.atMs !in range || p.logo == null) continue
+            if (!p.gone) {
                 if (first < 0) first = p.atMs
                 most = maxOf(most, p.atMs - first)
             } else {
