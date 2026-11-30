@@ -225,7 +225,7 @@ class AdBreaks {
             // the blacks' own end may lie in the programme.
             val reach = if (place) spans.filter { it.placed != null }.map { it.range } else ranges
             spans.firstOrNull { at >= it.range.first - start && at < it.range.last - start }?.let { s ->
-                val asked = (if (s.placed != null) s.range.last else askedEnd(s, guessed) { liveEnd(it, ranges) })?.minus(start)?.takeIf { it <= live - LIVE_MARGIN_MS }
+                val asked = (if (s.placed != null) s.range.last else askedEnd(s, guessed) { liveEnd(it, reach) })?.minus(start)?.takeIf { it <= live - LIVE_MARGIN_MS }
                 val sure = !place || s.placed != null
                 return liveBreak(at, live, s.range.first - start, s.range.last - start, s.firstMs - SEPARATED_LEAD_MS, guessed = true, sure = sure, separated = true, askedTo = asked)
             }

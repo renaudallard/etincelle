@@ -250,6 +250,11 @@ class AdBreaksTest {
         assertEquals(at(19, 6, 26), AdBreaks.guessedBreak(at(19, 3, 11), start, live, listOf(sure), listOf(blacks), place = true)!!.endMs)
         // Elsewhere, to the end of the blacks it runs into, as before.
         assertEquals(at(19, 6, 36), AdBreaks.guessedBreak(at(19, 3, 11), start, live, listOf(sure), listOf(blacks))!!.endMs)
+        // Asked in blacks not placed, as far as the logo's break but not into other blacks not placed:
+        // two in a logo break from 80 to 420 s, asked in the first.
+        val two = listOf(SeparatedBreak(100_000L..200_000L, 90_000L), SeparatedBreak(260_000L..400_000L, 250_000L))
+        assertEquals(388_000L, AdBreaks.guessedBreak(150_000L, 0L, 10_000_000L, listOf(Guess(80_000L..420_000L)), two, place = true)!!.askedEndMs)
+        assertEquals(400_000L, AdBreaks.guessedBreak(150_000L, 0L, 10_000_000L, listOf(Guess(80_000L..420_000L)), two)!!.askedEndMs)
     }
 
     @Test
