@@ -103,8 +103,9 @@ Les coupures sont trouvées de quatre façons :
   La coupure va du deuxième noir à l'avant-dernier ; passée avec le bouton, elle va jusqu'où mène
   celle du logo qui l'entoure, si c'est plus loin (carton de la chaîne, bandes-annonces et
   parrainage après la dernière publicité). Sur Paris Première et M6, elle va jusqu'au retour de
-  l'émission d'après les vignettes, deux vignettes plus tôt quand le logo se voit mal, et n'est
-  passée sans le demander qu'une fois ce retour vu : les noirs continuent parfois dans l'émission.
+  l'émission d'après les vignettes, deux vignettes plus tôt quand le logo se voit mal, si le logo ne
+  s'y montre pas plus de 32 s d'affilée, et n'est passée sans le demander qu'une fois ce retour vu :
+  les noirs continuent parfois dans l'émission.
 - **Logo de la chaîne**, dans les vignettes que le service garde de chaque chaîne (les autres chaînes,
   sauf Arte, qui n'a pas de publicité) : une estimation, proposée dès le départ du logo, ou dès le
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces
