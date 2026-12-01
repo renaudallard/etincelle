@@ -44,8 +44,10 @@ internal object PlacedBreaks {
     private const val AWAY_WITHIN_MS = 24_000L
 
     // How many pictures in a row without the logo the walk back to where the programme comes back
-    // steps over, within the blacks only: past them, stepping over even one moved 5 of the 84
-    // landings checked by eye 8 to 35 s early.
+    // steps over when the logo shows again before them: a dark picture or two of the programme where
+    // the blacks run on into it, or a logo that flickers over a busy opening (on Gulli in December
+    // 2026, a break was placed to 44 s into a cartoon's opening without). Of the landings checked by
+    // eye, it moved 8 of 84 in recordings and 15 of 70 live 8 to 56 s earlier in the break.
     private const val DARK = 2
 
     // A break placed by its pictures shows the logo no longer than this in a row, from the first
@@ -59,11 +61,11 @@ internal object PlacedBreaks {
      * How the break [s] stands against the [pictures] of its recording (in order, none outside the
      * recording): [fromMs] the picture after the last of the programme before it, [toMs] the
      * picture before the first of the programme after it, walked back over those with either logo,
-     * and over [DARK] or fewer without it within its blacks, but not past the first after its second
-     * black, as its blacks may run on into the programme's; each null where the pictures do not
-     * tell, as at the end of a recording. [gone] is the share of its [seen] pictures without the
-     * logo, and [awayMs] how long after its second black the first of them without it comes, null
-     * when none.
+     * and over [DARK] or fewer without it where one with it comes before them, but not past the first
+     * after its second black, as its blacks may run on into the programme's; each null where the
+     * pictures do not tell, as at the end of a recording. [gone] is the share of its [seen] pictures
+     * without the logo, and [awayMs] how long after its second black the first of them without it
+     * comes, null when none.
      */
     class Place(val fromMs: Long?, val toMs: Long?, val gone: Double, val seen: Int, val awayMs: Long?)
 
@@ -89,10 +91,10 @@ internal object PlacedBreaks {
                     k--
                     continue
                 }
-                // Where the blacks run on into the programme, a dark picture or two of it does not end
-                // the walk when the logo shows again before them.
+                // A dark picture or two of the programme, or of its logo flickering, does not end the
+                // walk when the logo shows again before them.
                 k -= (2..DARK + 1).firstOrNull { d ->
-                    k - d > floor && pictures[k - 1].atMs <= s.range.last && (1..d).all { pictures[k - it].logo != null } &&
+                    k - d > floor && (1..d).all { pictures[k - it].logo != null } &&
                         either(pictures[k - d]) >= BreakGuess.GONE
                 } ?: break
             }

@@ -58,9 +58,18 @@ class PlacedBreaksTest {
         assertEquals(listOf(200_000L..340_000L), placed(blacks(232, 468, 216), one))
         val two = pictures("P".repeat(50) + "A".repeat(36) + "P".repeat(10) + "DD" + "P".repeat(52))
         assertEquals(listOf(200_000L..340_000L), placed(blacks(232, 468, 216), two))
-        // Past the blacks, a picture without the logo before the programme is where the break ends.
+        // A picture without the logo between the adverts and the programme is where the break ends.
         val after = pictures("P".repeat(50) + "A".repeat(50) + "D" + "P".repeat(49))
         assertEquals(listOf(200_000L..400_000L), placed(blacks(232, 368, 216), after))
+    }
+
+    @Test
+    fun `a logo that flickers over the programme's opening does not hold back its return`() {
+        // Past the blacks, the logo shows at every third picture over a busy opening and steadily
+        // only 36 s into it: the break ends before the opening.
+        val opening = pictures("P".repeat(50) + "A".repeat(40) + "PDD".repeat(4) + "P".repeat(48))
+        assertEquals(listOf(200_000L..356_000L), placed(blacks(232, 340, 216), opening))
+        assertEquals(232_000L..348_000L, live(blacks(232, 340, 216), opening)?.placed)
     }
 
     @Test

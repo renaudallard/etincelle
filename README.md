@@ -106,7 +106,9 @@ Les coupures sont trouvées de quatre façons :
   s'arrête deux vignettes (8 s) avant le retour de l'émission d'après les vignettes, une émission
   pouvant commencer avant que son logo se montre, et seulement d'après le logo de la chaîne, celui
   d'une émission pouvant revenir après elle ; elle n'est passée sans le demander qu'une fois ce retour
-  vu : les noirs continuent parfois dans l'émission. Si le logo s'y montre plus de 32 s d'affilée, ce
+  vu : les noirs continuent parfois dans l'émission. Pour trouver ce retour, une ou deux vignettes
+  sans logo ne comptent pas quand il se montre juste avant, comme au générique d'un dessin animé où
+  il clignote. Si le logo s'y montre plus de 32 s d'affilée, ce
   n'est pas une coupure : les noirs ont réuni deux blocs de publicités autour d'un morceau d'émission,
   comme une météo. Sur Toute l'Histoire, dont les documentaires s'ouvrent sur un logo caché par une animation,
   et sur Automoto, rien ne vérifie encore où la coupure finit : elle n'est proposée que par le bouton.
