@@ -86,12 +86,11 @@ class MapperTest {
         assertTrue(source.copy(originRecordingAssetId = "LIVE_1").placedBreaks)
         assertFalse(source.placedBreaks)
         assertFalse(recording(asServed, mapOf("id" to "600040")).copy(originRecordingAssetId = "LIVE_1").placedBreaks)
-        // Live, on those of them with blacks between their adverts: Paris Première and M6, not Gulli.
+        // Live, on the channels with blacks between their adverts checked live: Paris Première, M6,
+        // Gulli, Canal J, TIJI and AB 1; not Toute l'Histoire or Automoto, nor T18, which has none.
         val live = source.copy(isLive = true, recordingChannelId = null)
-        assertTrue(live.copy(originChannelId = "600021").placedBreaks)
-        assertTrue(live.copy(originChannelId = "600045").placedBreaks)
-        assertFalse(live.copy(originChannelId = "600058").placedBreaks)
-        assertFalse(live.copy(originChannelId = "602425").placedBreaks)
+        for (id in listOf("600021", "600045", "600058", "600137", "600138", "600006")) assertTrue(id, live.copy(originChannelId = id).placedBreaks)
+        for (id in listOf("600052", "600027", "602425")) assertFalse(id, live.copy(originChannelId = id).placedBreaks)
         assertEquals("600045", recording(asServed, mapOf("id" to 600045.0)).recordingChannelId)
         // Not for a live channel, nor over plain http, nor of another layout or shape.
         assertNull(recording(asServed, type = "live").recordingSheets)

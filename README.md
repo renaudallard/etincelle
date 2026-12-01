@@ -85,7 +85,7 @@ rien demander, sauf dans une coupure où l'on est revenu en arrière :
 |---|---|
 | **Non** (par défaut) | rien : le bouton est toujours proposé |
 | **Coupures signalées** | les coupures que la chaîne signale : groupes TF1 et France Télévisions exactement, groupe RMC et BFMTV d'après la forme de leurs coupures, ou d'après les publicités que le service place lui-même dans une coupure diffusée pendant qu'on regarde |
-| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, et sur Paris Première, M6 et T18 celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes |
+| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, et celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI et AB 1, et dans les enregistrements de T18 |
 
 Les coupures sont trouvées de quatre façons :
 
@@ -102,22 +102,22 @@ Les coupures sont trouvées de quatre façons :
   deux minutes avant : trois fois moins de données.
   La coupure va du deuxième noir à l'avant-dernier ; passée avec le bouton, elle va jusqu'où mène
   celle du logo qui l'entoure, si c'est plus loin (carton de la chaîne, bandes-annonces et
-  parrainage après la dernière publicité). Sur Paris Première et M6, elle s'arrête deux vignettes
-  (8 s) avant le retour de l'émission d'après les vignettes, une émission pouvant commencer avant que
-  son logo se montre, et seulement d'après le logo de la chaîne, celui d'une émission pouvant revenir
-  après elle ; elle n'est passée sans le demander qu'une fois ce retour vu : les noirs continuent
-  parfois dans l'émission. Si le logo s'y montre plus de 32 s d'affilée, ce n'est pas une
-  coupure : les noirs ont réuni deux blocs de publicités autour d'un morceau d'émission, comme une
-  météo. Sur les autres chaînes, rien ne vérifie encore où la coupure finit : elle n'est proposée
-  que par le bouton.
+  parrainage après la dernière publicité). Sur Paris Première, M6, Gulli, Canal J, TIJI et AB 1, elle
+  s'arrête deux vignettes (8 s) avant le retour de l'émission d'après les vignettes, une émission
+  pouvant commencer avant que son logo se montre, et seulement d'après le logo de la chaîne, celui
+  d'une émission pouvant revenir après elle ; elle n'est passée sans le demander qu'une fois ce retour
+  vu : les noirs continuent parfois dans l'émission. Si le logo s'y montre plus de 32 s d'affilée, ce
+  n'est pas une coupure : les noirs ont réuni deux blocs de publicités autour d'un morceau d'émission,
+  comme une météo. Sur Toute l'Histoire, dont les documentaires s'ouvrent sur un logo caché par une animation,
+  et sur Automoto, rien ne vérifie encore où la coupure finit : elle n'est proposée que par le bouton.
 - **Logo de la chaîne**, dans les vignettes que le service garde de chaque chaîne (les autres chaînes,
   sauf Arte, qui n'a pas de publicité) : une estimation, proposée dès le départ du logo, ou dès le
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces
   viennent souvent avant), qui s'arrête une demi-minute avant le retour du logo, 24 secondes pour une
   coupure presque sûre. Si elle s'arrête au milieu des publicités entre les noirs, elle ne va plus
-  loin que sur Paris Première et M6, une fois ces noirs placés d'après les vignettes, et alors jusqu'à
-  deux vignettes avant le retour de l'émission : ailleurs, la fin des noirs peut tomber dans
-  l'émission. Mieux vaut voir les dernières publicités que perdre le début de l'émission.
+  loin que sur Paris Première, M6, Gulli, Canal J, TIJI et AB 1, une fois ces noirs placés d'après les
+  vignettes, et alors jusqu'à deux vignettes avant le retour de l'émission : ailleurs, la fin des noirs
+  peut tomber dans l'émission. Mieux vaut voir les dernières publicités que perdre le début de l'émission.
 
 Au direct, il n'y a nulle part où sauter. Dans un **enregistrement**, les coupures sont cherchées à
 l'ouverture d'après ses vignettes (pour un enregistrement ancien qui n'en a pas dans son flux, d'après
