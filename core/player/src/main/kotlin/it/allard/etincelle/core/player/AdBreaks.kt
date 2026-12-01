@@ -153,7 +153,7 @@ class AdBreaks {
         } else {
             separated.mapNotNull { s -> PlacedBreaks.live(s, pictures.pictures, PICTURE_EVERY_S * 1000L, pictures.strong) }
         }
-        return guessedBreak(at, start, live, guessed, spans, place)
+        return guessedBreak(at, start, live, guessed, spans)
     }
 
     /**
@@ -190,21 +190,21 @@ class AdBreaks {
          * yet, or null. By [separated], the blacks between its adverts that count (see
          * [PlacedBreaks.counted]), first: both ends are in the adverts, and as on a live stream the
          * break may have begun up to SEPARATED_LEAD_MS before its first black; or, placed by its
-         * pictures, from where the programme stops to where it comes back. Then by [guesses], to some
-         * seconds before where they end, or to the end of such a break they run into (see [reach]), but
-         * not past the end of one its pictures place.
+         * pictures, from where the programme stops to where it comes back, and sure only so: its blacks
+         * can run on into the programme. Then by [guesses], to some seconds before where they end, or
+         * to the end of such a break so placed they run into (see [reach]), but not past it.
          */
         fun recordingBreak(at: Long, guesses: List<Guess>, separated: List<SeparatedBreak>): AdBreak? {
             val spans = separated.map { s -> s.placed?.let { s.copy(range = it) } ?: s }
-            val ranges = spans.map { it.range }
+            val placed = spans.filter { it.placed != null }.map { it.range }
             fun capped(guess: Guess, end: Long) = spans.filter { it.placed != null && it.range.first < end && it.range.last > guess.range.first }.fold(end) { to, s -> minOf(to, s.range.last) }
             spans.firstOrNull { at >= it.range.first && at < it.range.last }?.let { s ->
-                val asked = if (s.placed != null) s.range.last else askedEnd(s, guesses) { capped(it, reach(it.range.last - GUESS_EARLY_MS, ranges)) } ?: s.range.last
+                val asked = if (s.placed != null) s.range.last else askedEnd(s, guesses) { capped(it, reach(it.range.last - GUESS_EARLY_MS, placed)) } ?: s.range.last
                 val id = if (s.placed != null) s.range.first else s.firstMs - SEPARATED_LEAD_MS
-                return AdBreak(s.range.first, s.range.last, id, skippable = at < s.range.last - LAST_MOMENT_MS, guessed = true, sure = true, separated = true, askedEndMs = asked)
+                return AdBreak(s.range.first, s.range.last, id, skippable = at < s.range.last - LAST_MOMENT_MS, guessed = true, sure = s.placed != null, separated = true, askedEndMs = asked)
             }
             return guesses.firstOrNull { at >= offeredFrom(it, spans) && at < capped(it, it.range.last - GUESS_EARLY_MS) }?.let {
-                val end = capped(it, reach(it.range.last - GUESS_EARLY_MS, ranges))
+                val end = capped(it, reach(it.range.last - GUESS_EARLY_MS, placed))
                 AdBreak(offeredFrom(it, spans), end, it.range.first, skippable = at < end - LAST_MOMENT_MS, guessed = true, sure = it.sure)
             }
         }
@@ -212,25 +212,23 @@ class AdBreaks {
         /**
          * The break of a live stream that [at], a position in its window, is in by [separated], the
          * blacks between its adverts, or by [guessed], its logo, whether or not it can be skipped yet,
-         * or null. [start] is the time of day the window begins at, [live] the live point in it. Where
-         * [place], a break by the blacks ends where its pictures show the programme back, as
-         * [SeparatedBreak.placed] says, and is sure only so: its blacks can run on into the programme.
+         * or null. [start] is the time of day the window begins at, [live] the live point in it. A
+         * break by the blacks is sure only once its pictures place it, ending where the programme
+         * comes back, as [SeparatedBreak.placed] says: its blacks can run on into the programme.
          */
-        fun guessedBreak(at: Long, start: Long, live: Long, guessed: List<Guess>, separated: List<SeparatedBreak>, place: Boolean = false): AdBreak? {
+        fun guessedBreak(at: Long, start: Long, live: Long, guessed: List<Guess>, separated: List<SeparatedBreak>): AdBreak? {
             // The blacks between the adverts, whose ends are in them, and as the break began up to
             // SEPARATED_LEAD_MS before its first black, one gone back into there was gone back into.
             val spans = separated.map { s -> s.placed?.let { s.copy(range = it) } ?: s }
-            val ranges = spans.map { it.range }
-            // Where they are placed, a break by the logo runs into one by the blacks only once placed:
-            // the blacks' own end may lie in the programme.
-            val reach = if (place) spans.filter { it.placed != null }.map { it.range } else ranges
+            // A break by the logo runs into one by the blacks only once placed: the blacks' own end
+            // may lie in the programme.
+            val placed = spans.filter { it.placed != null }.map { it.range }
             spans.firstOrNull { at >= it.range.first - start && at < it.range.last - start }?.let { s ->
-                val asked = (if (s.placed != null) s.range.last else askedEnd(s, guessed) { liveEnd(it, reach) })?.minus(start)?.takeIf { it <= live - LIVE_MARGIN_MS }
-                val sure = !place || s.placed != null
-                return liveBreak(at, live, s.range.first - start, s.range.last - start, s.firstMs - SEPARATED_LEAD_MS, guessed = true, sure = sure, separated = true, askedTo = asked)
+                val asked = (if (s.placed != null) s.range.last else askedEnd(s, guessed) { liveEnd(it, placed) })?.minus(start)?.takeIf { it <= live - LIVE_MARGIN_MS }
+                return liveBreak(at, live, s.range.first - start, s.range.last - start, s.firstMs - SEPARATED_LEAD_MS, guessed = true, sure = s.placed != null, separated = true, askedTo = asked)
             }
             return guessed.firstOrNull { at >= offeredFrom(it, spans) - start && at < liveEnd(it) - start }
-                ?.let { liveBreak(at, live, offeredFrom(it, spans) - start, liveEnd(it, reach) - start, it.range.first, guessed = true, sure = it.sure) }
+                ?.let { liveBreak(at, live, offeredFrom(it, spans) - start, liveEnd(it, placed) - start, it.range.first, guessed = true, sure = it.sure) }
         }
 
         // A break of a live stream from [from] to [to], positions in its window, with playback at [at]

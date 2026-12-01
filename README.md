@@ -85,7 +85,7 @@ rien demander, sauf dans une coupure où l'on est revenu en arrière :
 |---|---|
 | **Non** (par défaut) | rien : le bouton est toujours proposé |
 | **Coupures signalées** | les coupures que la chaîne signale : groupes TF1 et France Télévisions exactement, groupe RMC et BFMTV d'après la forme de leurs coupures, ou d'après les publicités que le service place lui-même dans une coupure diffusée pendant qu'on regarde |
-| **Signalées et presque sûres** | en plus, les coupures trouvées par les noirs entre les publicités, et celles que le logo de la chaîne désigne sans doute possible |
+| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, et sur Paris Première, M6 et T18 celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes |
 
 Les coupures sont trouvées de quatre façons :
 
@@ -106,7 +106,8 @@ Les coupures sont trouvées de quatre façons :
   l'émission d'après les vignettes, deux vignettes plus tôt quand le logo se voit mal, et n'est
   passée sans le demander qu'une fois ce retour vu : les noirs continuent parfois dans l'émission. Si
   le logo s'y montre plus de 32 s d'affilée, ce n'est pas une coupure : les noirs ont réuni deux blocs
-  de publicités autour d'un morceau d'émission, comme une météo.
+  de publicités autour d'un morceau d'émission, comme une météo. Sur les autres chaînes, rien ne
+  vérifie encore où la coupure finit : elle n'est proposée que par le bouton.
 - **Logo de la chaîne**, dans les vignettes que le service garde de chaque chaîne (les autres chaînes,
   sauf Arte, qui n'a pas de publicité) : une estimation, proposée dès le départ du logo, ou dès le
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces
@@ -121,7 +122,8 @@ l'ouverture d'après ses vignettes (pour un enregistrement ancien qui n'en a pas
 les planches de vignettes que le service en garde, plus espacées : une coupure qu'elles devinent
 s'arrête d'autant plus tôt) et ses sous-titres, et d'après les noirs entre les publicités sur les
 chaînes qui en mettent : une coupure ainsi trouvée à l'intérieur d'une coupure des vignettes ou des
-sous-titres est sûre. Sur Paris Première, M6 et T18, une coupure trouvée dans les noirs compte dès
+sous-titres compte, mais n'est proposée que par le bouton, rien n'y vérifiant où elle finit. Sur
+Paris Première, M6 et T18, une coupure trouvée dans les noirs est sûre et compte dès
 que le logo manque à au moins un quart de ses vignettes sans s'y montrer plus de 32 s d'affilée,
 même sans coupure des vignettes autour, et elle va de là où l'émission s'arrête à là où elle
 reprend : le bouton apparaît sur le carton
