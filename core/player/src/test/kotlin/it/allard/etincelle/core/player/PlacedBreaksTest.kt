@@ -5,6 +5,7 @@ package it.allard.etincelle.core.player
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class PlacedBreaksTest {
@@ -29,6 +30,8 @@ class PlacedBreaksTest {
 
     private fun placed(s: SeparatedBreak, pictures: List<Picture>, strong: Boolean = true, guesses: List<Guess> = emptyList(), place: Boolean = true) =
         PlacedBreaks.counted(listOf(s), guesses, pictures, 4_000L, strong, place).map { it.placed ?: it.range }
+
+    private fun live(s: SeparatedBreak, pictures: List<Picture>, strong: Boolean = true) = PlacedBreaks.live(s, pictures, 4_000L, strong)
 
     private val plain = pictures("P".repeat(50) + "A".repeat(50) + "P".repeat(50))
 
@@ -103,7 +106,7 @@ class PlacedBreaksTest {
         // A picture not read in the forecast does not part it.
         val missed = pictures("P".repeat(50) + "A".repeat(14) + "P".repeat(7) + "U" + "P".repeat(7) + "A".repeat(14) + "P".repeat(57))
         assertEquals(emptyList<LongRange>(), placed(blacks(204, 364, 200), missed))
-        assertNull(PlacedBreaks.liveEnd(blacks(204, 364, 200), missed, 4_000L, true))
+        assertNull(live(blacks(204, 364, 200), missed))
         // Adverts with a brand in the logo's corner show it up to 36 s in a row.
         val corner = pictures("P".repeat(50) + "A".repeat(20) + "L".repeat(9) + "A".repeat(21) + "P".repeat(50))
         assertEquals(listOf(200_000L..396_000L), placed(blacks(232, 368, 216), corner))
@@ -116,7 +119,7 @@ class PlacedBreaksTest {
         // Another programme follows the adverts, with the channel's logo only, a dark picture, and
         // further on a corner that scores half the show's logo learnt before the break.
         val next = pictures("S".repeat(50) + "A".repeat(50) + "N".repeat(20) + "D" + "N".repeat(5) + "Q".repeat(24))
-        assertEquals(396_000L, PlacedBreaks.liveEnd(blacks(232, 368, 216), next, 4_000L, true))
+        assertEquals(232_000L..396_000L, live(blacks(232, 368, 216), next)?.placed)
         assertEquals(listOf(200_000L..396_000L), placed(blacks(232, 368, 216), next))
     }
 
@@ -124,17 +127,19 @@ class PlacedBreaksTest {
     fun `a live break by the blacks ends where its pictures show the programme back`() {
         // Blacks that run on into the programme end the break where it is back.
         val kept = pictures("P".repeat(50) + "A".repeat(36) + "P".repeat(64))
-        assertEquals(340_000L, PlacedBreaks.liveEnd(blacks(232, 468, 216), kept, 4_000L, true))
-        assertEquals(396_000L, PlacedBreaks.liveEnd(blacks(232, 368, 216), plain, 4_000L, true))
-        assertEquals(388_000L, PlacedBreaks.liveEnd(blacks(232, 368, 216), plain, 4_000L, false))
+        assertEquals(232_000L..340_000L, live(blacks(232, 468, 216), kept)?.placed)
+        assertEquals(232_000L..396_000L, live(blacks(232, 368, 216), plain)?.placed)
+        assertEquals(232_000L..388_000L, live(blacks(232, 368, 216), plain, strong = false)?.placed)
         // The programme not back in the pictures read, or the logo away from too little of it: not told.
         val ending = pictures("P".repeat(50) + "A".repeat(100))
-        assertNull(PlacedBreaks.liveEnd(blacks(232, 560, 216), ending, 4_000L, true))
+        val open = blacks(232, 560, 216)
+        assertSame(open, live(open, ending))
         val few = pictures("P".repeat(55) + "A".repeat(4) + "P".repeat(91))
-        assertNull(PlacedBreaks.liveEnd(blacks(232, 388, 216), few, 4_000L, true))
+        val faint = blacks(232, 388, 216)
+        assertSame(faint, live(faint, few))
         // Nor blacks that join two blocks of adverts around a piece of the programme.
         val forecast = pictures("P".repeat(50) + "A".repeat(14) + "P".repeat(15) + "A".repeat(14) + "P".repeat(57))
-        assertNull(PlacedBreaks.liveEnd(blacks(204, 364, 200), forecast, 4_000L, true))
+        assertNull(live(blacks(204, 364, 200), forecast))
     }
 
     @Test

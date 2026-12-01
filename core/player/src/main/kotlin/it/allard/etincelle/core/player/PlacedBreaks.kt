@@ -163,9 +163,6 @@ internal object PlacedBreaks {
         return if (shownMs(pictures, s.range.first..to) <= INNER_MS) s.copy(placed = s.range.first..to) else null
     }
 
-    /** Where [live] ends the break [s], or null where it does not place it. */
-    fun liveEnd(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, strong: Boolean): Long? = live(s, pictures, stepMs, strong)?.placed?.last
-
     // Whether the pictures of a break have the logo away from enough of them, the first soon enough
     // after its second black, for its blacks to be a break's.
     private fun agree(p: Place): Boolean = p.seen > 0 && p.gone >= BREAK_GONE && p.awayMs != null && p.awayMs <= AWAY_WITHIN_MS
