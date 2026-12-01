@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
  * separator to the one before its last, and [firstMs] where its first one ends (ms since 1970, or the
  * position in a recording), for where the break began. [placed] where its pictures place it (see
  * [PlacedBreaks]): in a recording from where the programme stops, live from its second separator,
- * to where the programme comes back.
+ * to where the programme comes back, two pictures sooner live or with a faint logo.
  */
 data class SeparatedBreak(val range: LongRange, val firstMs: Long, val placed: LongRange? = null)
 

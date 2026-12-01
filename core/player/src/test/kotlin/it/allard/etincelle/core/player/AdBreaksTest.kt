@@ -282,8 +282,8 @@ class AdBreaksTest {
         assertEquals(1_706_900L, first.askedEndMs)
         assertEquals(1_704_300L, AdBreaks.recordingBreak(1_420_000L, guesses, separated)!!.endMs)
         // A logo break with two by the blacks, the second running past where the logo's is taken to
-        // end: asked in the first, as far as where the logo's is taken to end; unasked, the first's
-        // end.
+        // end: asked in the first, as far as where the logo's is taken to end; the break itself ends
+        // with the first.
         val two = listOf(SeparatedBreak(1_100_000L..1_250_000L, 1_080_000L), SeparatedBreak(1_400_000L..1_590_000L, 1_380_000L))
         val inFirst = AdBreaks.recordingBreak(1_200_000L, listOf(Guess(1_000_000L..1_600_000L)), two)!!
         assertEquals(1_250_000L, inFirst.endMs)

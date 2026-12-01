@@ -19,8 +19,8 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * is one, as in a recording (see [RecordingBreaks]) or by a live channel's pictures (see
  * [LiveBreaks]): for a button to offer, and to skip unasked only when [sure] and the settings
  * allow it (see [SkipAds]). [separated] when found by the blacks between its adverts (see
- * [Separators]): both its ends are then in the adverts, or where a recording's pictures place them,
- * where the programme stops and comes back (see [PlacedBreaks]), and it is sure from its start. A
+ * [Separators]): both its ends are then in the adverts, or where its pictures place them (see
+ * [PlacedBreaks]), and it is sure only once so placed. A
  * skip asked for goes to [askedEndMs], which is [endMs] but where such a break lies in one by the
  * logo that is taken to end later (see [AdBreaks.askedEnd]).
  */
@@ -144,8 +144,9 @@ class AdBreaks {
             found.firstOrNull { at >= it.first + shift && at < it.last + shift }
                 ?.let { return liveBreak(at, live, it.first + shift, it.last + shift, zero + it.first, guessed = false) }
         }
-        // Where its pictures place them (see PlaybackSource.placedBreaks), the blacks' breaks end where
-        // the programme comes back, and those they show hold some of it are none.
+        // Where its pictures place them (see PlaybackSource.placedBreaks), the blacks' breaks end just
+        // before the programme comes back by the channel's logo (see PlacedBreaks.live), and those they
+        // show hold some of it are none.
         val place = (player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource)?.placedBreaks == true
         val pictures = livePictures
         val spans = if (!place || pictures == null) {
@@ -213,8 +214,9 @@ class AdBreaks {
          * The break of a live stream that [at], a position in its window, is in by [separated], the
          * blacks between its adverts, or by [guessed], its logo, whether or not it can be skipped yet,
          * or null. [start] is the time of day the window begins at, [live] the live point in it. A
-         * break by the blacks is sure only once its pictures place it, ending where the programme
-         * comes back, as [SeparatedBreak.placed] says: its blacks can run on into the programme.
+         * break by the blacks is sure only once its pictures place it, ending just before the
+         * programme comes back, as [SeparatedBreak.placed] says: its blacks can run on into the
+         * programme.
          */
         fun guessedBreak(at: Long, start: Long, live: Long, guessed: List<Guess>, separated: List<SeparatedBreak>): AdBreak? {
             // The blacks between the adverts, whose ends are in them, and as the break began up to
@@ -249,8 +251,8 @@ class AdBreaks {
          * Where a skip asked for in the break [s] by the blacks between its adverts goes beyond its end:
          * where one of [guesses] by the logo that it lies in is taken to end, [end], when later, as the
          * cards and trailers after the last advert go too; null when none goes further. Pressed earlier
-         * in the logo's break, a skip goes there already. One unasked stays at the blacks' end, which is
-         * sure.
+         * in the logo's break, a skip goes there already. Only a break not placed is asked so, and one
+         * is never skipped unasked.
          */
         fun askedEnd(s: SeparatedBreak, guesses: List<Guess>, end: (Guess) -> Long): Long? =
             guesses.filter { it.range.first < s.range.last }.map(end).filter { it > s.range.last }.maxOrNull()
@@ -263,8 +265,8 @@ class AdBreaks {
 
         /**
          * Where a break by the logo taken to end at [end] ends when the blacks between its adverts are
-         * known: a break of [separated] begun before [end] is the same one, and its end is in the
-         * adverts, so it is skipped to when further.
+         * known: a break of [separated], placed by its pictures, begun before [end] is the same one,
+         * and ends before the programme comes back, so it is skipped to when further.
          */
         fun reach(end: Long, separated: List<LongRange>): Long =
             separated.firstOrNull { it.first < end && it.last > end }?.last ?: end

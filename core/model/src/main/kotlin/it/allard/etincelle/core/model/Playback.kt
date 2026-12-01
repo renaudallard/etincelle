@@ -86,7 +86,8 @@ data class PlaybackSource(
     /**
      * Whether the breaks by the blacks between the adverts are placed by the pictures, only on the
      * channels where every edge so placed was checked: a recording's from where the programme stops
-     * to where it comes back, a live channel's to where it comes back.
+     * to where it comes back, a live channel's to two pictures before it comes back, by the channel's
+     * logo only.
      */
     val placedBreaks: Boolean
         get() = if (isLive) separatedBreaks && originChannelId in PLACED_CHANNELS else originRecordingAssetId != null && recordingChannelId in PLACED_CHANNELS
