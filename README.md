@@ -104,11 +104,12 @@ Les coupures sont trouvées de quatre façons :
   celle du logo qui l'entoure, si c'est plus loin (carton de la chaîne, bandes-annonces et
   parrainage après la dernière publicité). Sur Paris Première et M6, elle s'arrête deux vignettes
   (8 s) avant le retour de l'émission d'après les vignettes, une émission pouvant commencer avant que
-  son logo se montre, et n'est passée sans le demander qu'une fois ce retour vu : les noirs
-  continuent parfois dans l'émission. Si le logo s'y montre plus de 32 s d'affilée, ce n'est pas une
+  son logo se montre, et seulement d'après le logo de la chaîne, celui d'une émission pouvant revenir
+  après elle ; elle n'est passée sans le demander qu'une fois ce retour vu : les noirs continuent
+  parfois dans l'émission. Si le logo s'y montre plus de 32 s d'affilée, ce n'est pas une
   coupure : les noirs ont réuni deux blocs de publicités autour d'un morceau d'émission, comme une
-  météo. Sur les autres chaînes, rien ne
-  vérifie encore où la coupure finit : elle n'est proposée que par le bouton.
+  météo. Sur les autres chaînes, rien ne vérifie encore où la coupure finit : elle n'est proposée
+  que par le bouton.
 - **Logo de la chaîne**, dans les vignettes que le service garde de chaque chaîne (les autres chaînes,
   sauf Arte, qui n'a pas de publicité) : une estimation, proposée dès le départ du logo, ou dès le
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces

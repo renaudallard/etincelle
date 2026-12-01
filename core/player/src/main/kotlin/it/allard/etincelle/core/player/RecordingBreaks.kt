@@ -349,7 +349,7 @@ object RecordingBreaks {
         val guesses = logo.breaks(strips[0].timeMs, stepMs).orEmpty().mapNotNull { g ->
             (g.range.first..g.range.last - lateMs).takeIf { it.last > it.first }?.let { Guess(it, g.sure && lateMs == 0L) }
         }
-        return Found(guesses, seen.pictures.filter { it.atMs in 0..lengthMs }, stepMs, seen.strong)
+        return Found(guesses, seen.pictures.filter { it.atMs in 0..lengthMs }, stepMs, seen.logo.strong)
     }
 
     // A strip of [across] by [down] pictures, each PICTURE_WIDTH by PICTURE_HEIGHT.

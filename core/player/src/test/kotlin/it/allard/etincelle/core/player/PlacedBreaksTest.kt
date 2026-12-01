@@ -31,7 +31,7 @@ class PlacedBreaksTest {
     private fun placed(s: SeparatedBreak, pictures: List<Picture>, strong: Boolean = true, guesses: List<Guess> = emptyList(), place: Boolean = true) =
         PlacedBreaks.counted(listOf(s), guesses, pictures, 4_000L, strong, place).map { it.placed ?: it.range }
 
-    private fun live(s: SeparatedBreak, pictures: List<Picture>) = PlacedBreaks.live(s, pictures, 4_000L)
+    private fun live(s: SeparatedBreak, pictures: List<Picture>, channel: Boolean = true) = PlacedBreaks.live(s, pictures, 4_000L, channel)
 
     private val plain = pictures("P".repeat(50) + "A".repeat(50) + "P".repeat(50))
 
@@ -130,6 +130,9 @@ class PlacedBreaksTest {
         assertEquals(232_000L..332_000L, live(blacks(232, 468, 216), kept)?.placed)
         // Two pictures before it is back, whatever the logo's strength: a programme can begin before it shows.
         assertEquals(232_000L..388_000L, live(blacks(232, 368, 216), plain)?.placed)
+        // Read by a show's own logo, which may come back after its programme: not told.
+        val shows = blacks(232, 368, 216)
+        assertSame(shows, live(shows, plain, channel = false))
         // The programme not back in the pictures read, or the logo away from too little of it: not told.
         val ending = pictures("P".repeat(50) + "A".repeat(100))
         val open = blacks(232, 560, 216)

@@ -28,7 +28,8 @@ data class Picture(val atMs: Long, val logo: Double?, val show: Double?, val gon
  * so placed was checked on the pictures: on the cards before and after the adverts, or a picture
  * late before them and early after them, once a dark picture before them (4 s). On TFX the
  * programme comes back with no logo for 12 to 20 s, hence only the channels checked. A live
- * channel's break ends [WEAK_EARLY] pictures sooner with any logo (see [live]).
+ * channel's break ends [WEAK_EARLY] pictures sooner with any logo, and only by the channel's (see
+ * [live]).
  */
 internal object PlacedBreaks {
     const val BREAK_GONE = 0.25
@@ -155,10 +156,13 @@ internal object PlacedBreaks {
      * in it, within [AWAY_WITHIN_MS] of its second black (see [SeparatedBreak.placed]); null where
      * they show the logo longer than [INNER_MS] in a row up to there, a piece of the programme the
      * blacks joined to the adverts on both sides, which is then no break by them; [s] itself where
-     * they do not tell yet, as before the programme is back. Not where it begins: before its second
-     * black, the end of a programme and its credits can pass for its start.
+     * they do not tell yet, as before the programme is back, or where the logo they were read by is
+     * not the channel's, learnt in an upper corner ([channel]), but a show's own: that may come back
+     * after its programme does (on M6 in December 2026, 12 s after it). Not where it begins: before
+     * its second black, the end of a programme and its credits can pass for its start.
      */
-    fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long): SeparatedBreak? {
+    fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean): SeparatedBreak? {
+        if (!channel) return s
         val p = placed(s, pictures)
         val to = back(p, stepMs, strong = false)
         if (to == null || !agree(p) || to <= s.range.first) return s
