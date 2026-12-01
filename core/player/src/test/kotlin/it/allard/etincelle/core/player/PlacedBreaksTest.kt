@@ -31,7 +31,7 @@ class PlacedBreaksTest {
     private fun placed(s: SeparatedBreak, pictures: List<Picture>, strong: Boolean = true, guesses: List<Guess> = emptyList(), place: Boolean = true) =
         PlacedBreaks.counted(listOf(s), guesses, pictures, 4_000L, strong, place).map { it.placed ?: it.range }
 
-    private fun live(s: SeparatedBreak, pictures: List<Picture>, strong: Boolean = true) = PlacedBreaks.live(s, pictures, 4_000L, strong)
+    private fun live(s: SeparatedBreak, pictures: List<Picture>) = PlacedBreaks.live(s, pictures, 4_000L)
 
     private val plain = pictures("P".repeat(50) + "A".repeat(50) + "P".repeat(50))
 
@@ -119,7 +119,7 @@ class PlacedBreaksTest {
         // Another programme follows the adverts, with the channel's logo only, a dark picture, and
         // further on a corner that scores half the show's logo learnt before the break.
         val next = pictures("S".repeat(50) + "A".repeat(50) + "N".repeat(20) + "D" + "N".repeat(5) + "Q".repeat(24))
-        assertEquals(232_000L..396_000L, live(blacks(232, 368, 216), next)?.placed)
+        assertEquals(232_000L..388_000L, live(blacks(232, 368, 216), next)?.placed)
         assertEquals(listOf(200_000L..396_000L), placed(blacks(232, 368, 216), next))
     }
 
@@ -127,9 +127,9 @@ class PlacedBreaksTest {
     fun `a live break by the blacks ends where its pictures show the programme back`() {
         // Blacks that run on into the programme end the break where it is back.
         val kept = pictures("P".repeat(50) + "A".repeat(36) + "P".repeat(64))
-        assertEquals(232_000L..340_000L, live(blacks(232, 468, 216), kept)?.placed)
-        assertEquals(232_000L..396_000L, live(blacks(232, 368, 216), plain)?.placed)
-        assertEquals(232_000L..388_000L, live(blacks(232, 368, 216), plain, strong = false)?.placed)
+        assertEquals(232_000L..332_000L, live(blacks(232, 468, 216), kept)?.placed)
+        // Two pictures before it is back, whatever the logo's strength: a programme can begin before it shows.
+        assertEquals(232_000L..388_000L, live(blacks(232, 368, 216), plain)?.placed)
         // The programme not back in the pictures read, or the logo away from too little of it: not told.
         val ending = pictures("P".repeat(50) + "A".repeat(100))
         val open = blacks(232, 560, 216)
@@ -144,13 +144,13 @@ class PlacedBreaksTest {
 
     @Test
     fun `a live break by the blacks is placed, left as it is until its pictures tell, or none`() {
-        assertEquals(232_000L..396_000L, PlacedBreaks.live(blacks(232, 368, 216), plain, 4_000L, true)?.placed)
+        assertEquals(232_000L..388_000L, live(blacks(232, 368, 216), plain)?.placed)
         // The programme not back yet in the pictures read: as it was.
         val ending = pictures("P".repeat(50) + "A".repeat(100))
-        assertEquals(blacks(232, 560, 216), PlacedBreaks.live(blacks(232, 560, 216), ending, 4_000L, true))
+        assertEquals(blacks(232, 560, 216), live(blacks(232, 560, 216), ending))
         // A piece of the programme between two blocks of adverts the blacks joined: no break by them.
         val forecast = pictures("P".repeat(50) + "A".repeat(14) + "P".repeat(15) + "A".repeat(14) + "P".repeat(57))
-        assertNull(PlacedBreaks.live(blacks(204, 364, 200), forecast, 4_000L, true))
+        assertNull(live(blacks(204, 364, 200), forecast))
     }
 
     @Test

@@ -151,7 +151,7 @@ class AdBreaks {
         val spans = if (!place || pictures == null) {
             separated
         } else {
-            separated.mapNotNull { s -> PlacedBreaks.live(s, pictures.pictures, PICTURE_EVERY_S * 1000L, pictures.strong) }
+            separated.mapNotNull { s -> PlacedBreaks.live(s, pictures.pictures, PICTURE_EVERY_S * 1000L) }
         }
         return guessedBreak(at, start, live, guessed, spans)
     }

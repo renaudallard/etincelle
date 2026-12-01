@@ -27,7 +27,8 @@ data class Picture(val atMs: Long, val logo: Double?, val show: Double?, val gon
  * one, which flickers: on M6, 6 of 25 skips landed up to 8 s into the programme without. Every edge
  * so placed was checked on the pictures: on the cards before and after the adverts, or a picture
  * late before them and early after them, once a dark picture before them (4 s). On TFX the
- * programme comes back with no logo for 12 to 20 s, hence only the channels checked.
+ * programme comes back with no logo for 12 to 20 s, hence only the channels checked. A live
+ * channel's break ends [WEAK_EARLY] pictures sooner with any logo (see [live]).
  */
 internal object PlacedBreaks {
     const val BREAK_GONE = 0.25
@@ -147,18 +148,19 @@ internal object PlacedBreaks {
 
     /**
      * The break [s] of a live channel, by the blacks between its adverts, as the [pictures] of the
-     * channel read around it place it (see [placed]), [stepMs] apart, the logo learnt [strong] or
-     * not: ending where the programme comes back, [WEAK_EARLY] pictures sooner when the logo is not
-     * strong, where they have it away from [BREAK_GONE] of those in it, within [AWAY_WITHIN_MS] of
-     * its second black (see [SeparatedBreak.placed]); null where they show the logo longer than
-     * [INNER_MS] in a row up to there, a piece of the programme the blacks joined to the adverts on
-     * both sides, which is then no break by them; [s] itself where they do not tell yet, as before
-     * the programme is back. Not where it begins: before its second black, the end of a programme
-     * and its credits can pass for its start.
+     * channel read around it place it (see [placed]), [stepMs] apart: ending [WEAK_EARLY] pictures
+     * before the programme comes back, whatever the logo's strength, as a programme can begin before
+     * its logo shows (its opening dark, or the logo drawn otherwise: on Gulli and TIJI in December
+     * 2026, up to 4 s of it with a strong logo), where they have it away from [BREAK_GONE] of those
+     * in it, within [AWAY_WITHIN_MS] of its second black (see [SeparatedBreak.placed]); null where
+     * they show the logo longer than [INNER_MS] in a row up to there, a piece of the programme the
+     * blacks joined to the adverts on both sides, which is then no break by them; [s] itself where
+     * they do not tell yet, as before the programme is back. Not where it begins: before its second
+     * black, the end of a programme and its credits can pass for its start.
      */
-    fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, strong: Boolean): SeparatedBreak? {
+    fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long): SeparatedBreak? {
         val p = placed(s, pictures)
-        val to = back(p, stepMs, strong)
+        val to = back(p, stepMs, strong = false)
         if (to == null || !agree(p) || to <= s.range.first) return s
         return if (shownMs(pictures, s.range.first..to) <= INNER_MS) s.copy(placed = s.range.first..to) else null
     }
