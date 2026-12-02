@@ -268,13 +268,18 @@ class AdBreaks {
          * stream marks (times of day, in order), whether or not it can be skipped yet, or null. [start]
          * is the time of day the window begins at, [live] the live point in it. Each goes on to where
          * [tail] has its tail end (see [PlacedBreaks.tail]), from where its mark does, and to the end of
-         * another mark that holds that; to its mark's end where it has none.
+         * another mark that holds that; to its mark's end where it has none. Within such a tail, a later
+         * mark playback is in is the break, as far as that tail goes: it is skipped to its own end where
+         * only marked breaks are, and gone back into only from its own start.
          */
         fun markedBreak(at: Long, start: Long, live: Long, marks: List<LongRange>, tail: (Long) -> Long?): AdBreak? {
             for (mark in marks) {
                 if (at < mark.first - start) return null
                 val end = tail(mark.last)?.let { reach(it, marks) } ?: mark.last
-                if (at < end - start) return liveBreak(at, live, mark.first - start, end - start, mark.first, guessed = false, markedTo = mark.last - start)
+                if (at < end - start) {
+                    val now = marks.lastOrNull { it.first - start <= at } ?: mark
+                    return liveBreak(at, live, now.first - start, end - start, now.first, guessed = false, markedTo = now.last - start)
+                }
             }
             return null
         }

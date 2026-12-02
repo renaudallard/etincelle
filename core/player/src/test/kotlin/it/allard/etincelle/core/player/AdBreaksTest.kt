@@ -271,6 +271,16 @@ class AdBreaksTest {
         val into = AdBreaks.markedBreak(at(19, 1, 0), start, live, two, tail)!!
         assertEquals(at(19, 6, 0), into.endMs)
         assertEquals(at(19, 3, 0), into.markedEndMs)
+        // Between the two, the first mark's tail; in the second, that one, skipped to its own end where
+        // only marked breaks are, and gone back into only from its own start.
+        val between = AdBreaks.markedBreak(at(19, 3, 30), start, live, two, tail)!!
+        assertEquals(t(19, 0, 0), between.id)
+        assertEquals(at(19, 3, 0), between.markedEndMs)
+        val second = AdBreaks.markedBreak(at(19, 4, 30), start, live, two, tail)!!
+        assertEquals(t(19, 4, 0), second.id)
+        assertEquals(at(19, 4, 0), second.startMs)
+        assertEquals(at(19, 6, 0), second.endMs)
+        assertEquals(at(19, 6, 0), second.markedEndMs)
     }
 
     @Test
