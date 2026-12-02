@@ -240,6 +240,40 @@ class AdBreaksTest {
     }
 
     @Test
+    fun `live, a marked break goes on over its tail where its pictures show one`() {
+        val start = t(18, 0, 0)
+        fun at(h: Int, m: Int, s: Int) = t(h, m, s) - start
+        val live = at(19, 30, 0)
+        // Marked from 19:00:00 to 19:03:00, its tail ending at 19:05:00 by the pictures.
+        val marks = listOf(t(19, 0, 0)..t(19, 3, 0))
+        val tail = { end: Long -> if (end == t(19, 3, 0)) t(19, 5, 0) else null }
+        val inMark = AdBreaks.markedBreak(at(19, 1, 0), start, live, marks, tail)!!
+        assertFalse(inMark.guessed)
+        assertTrue(inMark.skippable)
+        assertEquals(t(19, 0, 0), inMark.id)
+        assertEquals(at(19, 0, 0), inMark.startMs)
+        assertEquals(at(19, 5, 0), inMark.endMs)
+        assertEquals(at(19, 5, 0), inMark.askedEndMs)
+        assertEquals(at(19, 3, 0), inMark.markedEndMs)
+        // Past the mark, in its tail: the same break.
+        val inTail = AdBreaks.markedBreak(at(19, 4, 0), start, live, marks, tail)!!
+        assertEquals(at(19, 5, 0), inTail.endMs)
+        assertEquals(at(19, 3, 0), inTail.markedEndMs)
+        assertNull(AdBreaks.markedBreak(at(19, 5, 10), start, live, marks, tail))
+        // None shown: to the mark's end.
+        val none = AdBreaks.markedBreak(at(19, 1, 0), start, live, marks) { null }!!
+        assertEquals(at(19, 3, 0), none.endMs)
+        assertEquals(at(19, 3, 0), none.markedEndMs)
+        assertNull(AdBreaks.markedBreak(at(19, 4, 0), start, live, marks) { null })
+        assertNull(AdBreaks.markedBreak(at(18, 59, 0), start, live, marks, tail))
+        // A tail that ends in the next mark goes on to that one's end.
+        val two = listOf(t(19, 0, 0)..t(19, 3, 0), t(19, 4, 0)..t(19, 6, 0))
+        val into = AdBreaks.markedBreak(at(19, 1, 0), start, live, two, tail)!!
+        assertEquals(at(19, 6, 0), into.endMs)
+        assertEquals(at(19, 3, 0), into.markedEndMs)
+    }
+
+    @Test
     fun `live, a sure break by the logo reaches into blacks only once they are placed`() {
         val start = t(18, 0, 0)
         fun at(h: Int, m: Int, s: Int) = t(h, m, s) - start

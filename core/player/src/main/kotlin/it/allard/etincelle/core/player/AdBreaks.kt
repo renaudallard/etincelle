@@ -22,7 +22,9 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * [Separators]): both its ends are then in the adverts, or where its pictures place them (see
  * [PlacedBreaks]), and it is sure only once so placed. A
  * skip asked for goes to [askedEndMs], which is [endMs] but where such a break lies in one by the
- * logo that is taken to end later (see [AdBreaks.askedEnd]).
+ * logo that is taken to end later (see [AdBreaks.askedEnd]). [markedEndMs] is where the stream's mark
+ * ends: a marked break's [endMs] lies further on where its pictures show its tail does (see
+ * [PlacedBreaks.tail]), which is skipped unasked only where the sure ones are.
  */
 data class AdBreak(
     val startMs: Long,
@@ -33,6 +35,7 @@ data class AdBreak(
     val sure: Boolean = false,
     val separated: Boolean = false,
     val askedEndMs: Long = endMs,
+    val markedEndMs: Long = endMs,
 )
 
 /**
@@ -57,12 +60,15 @@ data class AdBreak(
  * guessed from what it carries (see [RecordingBreaks]). So is a live stream, with [guessed], on the
  * channels that mark nothing or too little: the M6 channels' breaks, and those the RMC periods miss;
  * and on M6 and Gulli, with [separated], by the blacks between their adverts.
- * A channel that marks its breaks is told nothing more: see PlaybackSource.breakPictures.
+ * A channel that marks its breaks is told nothing more (see PlaybackSource.breakPictures), but on a
+ * few the tail after each, where its pictures show the programme is not back yet at the mark's end
+ * (see PlaybackSource.tailPictures).
  *
  * One instance per player screen: the breaks are worked out again only when the manifest changes.
  */
 class AdBreaks {
     private var manifest: Any? = null
+    // The breaks it marks, as times of day (ms since 1970), in order.
     private var found: List<LongRange> = emptyList()
 
     // What each event of the last reading says (see [opens]), by its content: each reading of a live
@@ -91,8 +97,9 @@ class AdBreaks {
     var separated: List<SeparatedBreak> = emptyList()
 
     /**
-     * The pictures of the live channel being played, read about the playhead (see [LiveBreaks]), as
-     * [PlacedBreaks] takes them; null when none were read.
+     * The pictures of the live channel being played, read about the playhead, or about the end of a
+     * marked break on a channel whose tails are followed (see [LiveBreaks]), as [PlacedBreaks] takes
+     * them; null when none were read.
      */
     internal var livePictures: LogoTrack.Shares? = null
 
@@ -122,39 +129,56 @@ class AdBreaks {
         val start = window.windowStartTimeMs
         if (start == C.TIME_UNSET) return null
         val live = window.defaultPositionMs
-        // What the stream marks is exact, and comes first.
-        val dash = player.currentManifest as? DashManifest
-        val zero = dash?.availabilityStartTimeMs ?: C.TIME_UNSET
-        if (dash != null && zero != C.TIME_UNSET) {
-            if (dash !== manifest) {
-                manifest = dash
-                val now = HashMap<String, Boolean?>()
-                found = breaks(
-                    stretches(dash) { data ->
-                        val key = String(data, Charsets.ISO_8859_1)
-                        val opens = if (key in said) said[key] else opens(data)
-                        now[key] = opens
-                        opens
-                    },
-                )
-                said = now
-            }
-            // From the manifest's own time to a position in the window.
-            val shift = zero - start
-            found.firstOrNull { at >= it.first + shift && at < it.last + shift }
-                ?.let { return liveBreak(at, live, it.first + shift, it.last + shift, zero + it.first, guessed = false) }
+        val source = player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource
+        val pictures = livePictures
+        // What the stream marks is exact, and comes first, with its tail where the pictures read about
+        // its end show one (see PlaybackSource.tailPictures).
+        val tails = pictures?.takeIf { source?.tailPictures != null }
+        marked(player)?.let { marks ->
+            markedBreak(at, start, live, marks) { end -> tails?.let { PlacedBreaks.tail(end, it.pictures, it.logo.channel) } }?.let { return it }
         }
         // Where its pictures place them (see PlaybackSource.placedBreaks), the blacks' breaks end just
         // before the programme comes back by the channel's logo (see PlacedBreaks.live), and those they
         // show hold some of it are none.
-        val place = (player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource)?.placedBreaks == true
-        val pictures = livePictures
-        val spans = if (!place || pictures == null) {
+        val spans = if (source?.placedBreaks != true || pictures == null) {
             separated
         } else {
             separated.mapNotNull { s -> PlacedBreaks.live(s, pictures.pictures, PICTURE_EVERY_S * 1000L, pictures.logo.channel) }
         }
         return guessedBreak(at, start, live, guessed, spans)
+    }
+
+    /**
+     * The end (ms since 1970) of the break the stream [player] plays marks that playback is in, comes
+     * to within [TAIL_AHEAD_MS], or left less than [TAIL_AFTER_MS] ago, for the pictures about it to
+     * be read (see followLive); null when there is none. [window] as for [current].
+     */
+    fun markEnd(player: Player, window: Timeline.Window): Long? {
+        val at = timeOf(player, window) ?: return null
+        val marks = marked(player) ?: return null
+        return marks.lastOrNull { it.first <= at + TAIL_AHEAD_MS }?.last?.takeIf { at < it + TAIL_AFTER_MS }
+    }
+
+    // The breaks the manifest of the stream [player] plays marks, as times of day (ms since 1970), in
+    // order; null when it gives no time of day.
+    private fun marked(player: Player): List<LongRange>? {
+        val dash = player.currentManifest as? DashManifest ?: return null
+        val zero = dash.availabilityStartTimeMs
+        if (zero == C.TIME_UNSET) return null
+        if (dash !== manifest) {
+            manifest = dash
+            val now = HashMap<String, Boolean?>()
+            found = breaks(
+                stretches(dash) { data ->
+                    val key = String(data, Charsets.ISO_8859_1)
+                    val opens = if (key in said) said[key] else opens(data)
+                    now[key] = opens
+                    opens
+                },
+            ).map { zero + it.first..zero + it.last }
+            said = now
+        }
+        return found
     }
 
     /**
@@ -185,6 +209,12 @@ class AdBreaks {
         // How long before the first black between its adverts a break begins, at the most: the card
         // that opens it and the first advert, 8 to 45 s on M6 and Gulli in November 2026.
         private const val SEPARATED_LEAD_MS = 45_000L
+
+        // The pictures about a marked break's end are read from this long before playback comes to
+        // it, for its tail to be known by then, a learn of the logo included, and for as long after it
+        // as a break may last, while playback may be in its tail.
+        private const val TAIL_AHEAD_MS = 60_000L
+        private const val TAIL_AFTER_MS = BreakGuess.LOGO_MAX_MS
 
         /**
          * The break of a recording that [at], a position in it, is in, whether or not it can be skipped
@@ -233,10 +263,26 @@ class AdBreaks {
                 ?.let { liveBreak(at, live, offeredFrom(it, spans) - start, liveEnd(it, placed) - start, it.range.first, guessed = true, sure = it.sure) }
         }
 
+        /**
+         * The break of a live stream that [at], a position in its window, is in by [marks], those its
+         * stream marks (times of day, in order), whether or not it can be skipped yet, or null. [start]
+         * is the time of day the window begins at, [live] the live point in it. Each goes on to where
+         * [tail] has its tail end (see [PlacedBreaks.tail]), from where its mark does, and to the end of
+         * another mark that holds that; to its mark's end where it has none.
+         */
+        fun markedBreak(at: Long, start: Long, live: Long, marks: List<LongRange>, tail: (Long) -> Long?): AdBreak? {
+            for (mark in marks) {
+                if (at < mark.first - start) return null
+                val end = tail(mark.last)?.let { reach(it, marks) } ?: mark.last
+                if (at < end - start) return liveBreak(at, live, mark.first - start, end - start, mark.first, guessed = false, markedTo = mark.last - start)
+            }
+            return null
+        }
+
         // A break of a live stream from [from] to [to], positions in its window, with playback at [at]
         // and the live point at [live].
-        private fun liveBreak(at: Long, live: Long, from: Long, to: Long, id: Long, guessed: Boolean, sure: Boolean = false, separated: Boolean = false, askedTo: Long? = null) =
-            AdBreak(from, to, id, skippable = at < to - LAST_MOMENT_MS && to <= live - LIVE_MARGIN_MS, guessed = guessed, sure = sure, separated = separated, askedEndMs = askedTo ?: to)
+        private fun liveBreak(at: Long, live: Long, from: Long, to: Long, id: Long, guessed: Boolean, sure: Boolean = false, separated: Boolean = false, askedTo: Long? = null, markedTo: Long = to) =
+            AdBreak(from, to, id, skippable = at < to - LAST_MOMENT_MS && to <= live - LIVE_MARGIN_MS, guessed = guessed, sure = sure, separated = separated, askedEndMs = askedTo ?: to, markedEndMs = markedTo)
 
         /**
          * Where the break [guess] by the logo is offered from: the first black of a break of

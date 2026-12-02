@@ -64,6 +64,11 @@ internal object PlacedBreaks {
     // apart.
     private const val INNER_MS = 32_000L
 
+    // A marked break's tail ends this long before the programme comes back by the channel's logo: on
+    // the TF1 channels a programme comes back under a banner of its title that hides the logo for 12
+    // to 16 s. Each of the 38 tails checked by eye in December 2026 so ended 12 s or more before it.
+    private const val TAIL_EARLY_MS = 24_000L
+
     /**
      * How the break [s] stands against the [pictures] of its recording (in order, none outside the
      * recording): [fromMs] the picture after the last of the programme before it, [toMs] the
@@ -176,6 +181,20 @@ internal object PlacedBreaks {
         val to = back(p, stepMs, strong = false)
         if (to == null || !agree(p) || to <= s.range.first) return s
         return if (shownMs(pictures, s.range.first..to) <= INNER_MS) s.copy(placed = s.range.first..to) else null
+    }
+
+    /**
+     * Where the break the stream marks to end at [endMs] ends with its tail, by the [pictures] read
+     * about there: [TAIL_EARLY_MS] before the programme comes back after it (see [placed]), where
+     * that is later than [endMs]; null where they do not tell, the logo they were read by is not the
+     * channel's ([channel]), or the programme is back by then. On TF1, TMC, TFX, TF1 Séries Films and
+     * LCI in December 2026, the channel's own adverts, trailers and sponsors' cards followed those the
+     * stream marks, which the service puts in, for 10 s to 8 minutes.
+     */
+    fun tail(endMs: Long, pictures: List<Picture>, channel: Boolean): Long? {
+        if (!channel) return null
+        val to = placed(SeparatedBreak(endMs..endMs, endMs), pictures).toMs ?: return null
+        return (to - TAIL_EARLY_MS).takeIf { it > endMs }
     }
 
     // Whether the pictures of a break have the logo away from enough of them, the first soon enough

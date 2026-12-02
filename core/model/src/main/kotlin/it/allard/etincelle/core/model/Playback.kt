@@ -79,6 +79,14 @@ data class PlaybackSource(
     val breakPictures: LiveThumbnails?
         get() = liveThumbnails?.takeIf { isLive && originChannelId !in NO_GUESS_CHANNELS }
 
+    /**
+     * The pictures to follow the tail of this live channel's marked breaks in, where its marks miss
+     * the channel's own adverts, trailers and sponsors' cards after those the service puts in, and
+     * every such tail was checked; null elsewhere. Read only about each mark's end.
+     */
+    val tailPictures: LiveThumbnails?
+        get() = liveThumbnails?.takeIf { isLive && originChannelId in TAIL_CHANNELS }
+
     /** Whether this live channel puts the blacks between its adverts that give its breaks away. */
     val separatedBreaks: Boolean
         get() = isLive && originChannelId in SEPARATED_CHANNELS
@@ -97,6 +105,11 @@ data class PlaybackSource(
 // France 4, franceinfo and Arte: no advert break was ever seen on them, and what a guess offered
 // there was trailers, the weather or a short programme.
 private val NO_GUESS_CHANNELS = setOf("600046", "600036", "600040", "600067", "600005", "600019", "600049", "600018", "600042", "600136", "600034")
+
+// TF1, TMC, TFX, TF1 Séries Films and LCI: the tails of 38 marked breaks over 1 and 2 December 2026,
+// 10 s to 8 minutes long, all ended in the adverts by the channel's logo, by eye. Not France 2, 3 and
+// 5, which show their number after a break, sometimes for minutes, before the logo that was learnt.
+private val TAIL_CHANNELS = setOf("600046", "600036", "600040", "600067", "600005")
 
 // M6, Gulli, Canal J, TIJI, Paris Première, Automoto, Toute l'Histoire and AB 1: 0.48 s of black
 // between two adverts, every break of two samples of each found by them and skipped within the

@@ -1090,12 +1090,14 @@ private fun PlayerSurface(
         }
     }
     // The ad breaks of a live channel that marks none, or too few, are looked for in the pictures the
-    // service keeps of it, while it is watched behind the live point.
+    // service keeps of it, while it is watched behind the live point; on a few that mark theirs, the
+    // tail after each mark (see PlaybackSource.tailPictures).
     LaunchedEffect(currentPlayer, source, lifecycle) {
         // The phone's own player only: what a cast says of its place is not exact enough.
         if (currentPlayer !is ExoPlayer) return@LaunchedEffect
-        val thumbnails = source.breakPictures ?: return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followLive(currentPlayer, thumbnails, Timeline.Window()) }
+        val thumbnails = source.breakPictures ?: source.tailPictures ?: return@LaunchedEffect
+        val tails = source.breakPictures == null
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followLive(currentPlayer, thumbnails, Timeline.Window(), tails) }
     }
     // And on the channels that have them, in the blacks between their adverts.
     LaunchedEffect(currentPlayer, source, lifecycle) {

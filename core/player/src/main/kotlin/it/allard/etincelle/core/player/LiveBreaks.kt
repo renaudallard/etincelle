@@ -31,8 +31,9 @@ import kotlinx.coroutines.withContext
  * Finds the ad breaks of a live channel watched behind the live point, from the pictures the service
  * keeps of it ([LiveThumbnails]), by the logo that is in a corner through the programme and gone
  * during the adverts (see [BreakGuess]). It finds the whole interruption, trailers and sponsors'
- * words included, and is for the channels whose stream marks nothing, or too little: it is not
- * used on one that marks its breaks, where what it adds around them can run into the programme.
+ * words included, and is for the channels whose stream marks nothing, or too little: on one that
+ * marks its breaks, where what it adds around them can run into the programme, it only reads the
+ * pictures about the end of a marked break, for its tail (see [PlacedBreaks.tail]).
  * An advert with something of its own in a logo's corner can pass for the programme: the break then
  * ends early, in the adverts, or is not found.
  *
@@ -78,11 +79,13 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
     /**
      * The breaks around the playhead, at [atMs] with the live point at [liveMs] (ms since 1970), as
      * far as they are known, in the same time. Reads the pictures it still needs: for an IO thread.
+     * Without [back], a break [atMs] is in is not followed back to where it began, as where a marked
+     * break ends only what comes after matters (see followLive).
      */
-    suspend fun around(atMs: Long, liveMs: Long): Looked =
-        lock.withLock { look(atMs, liveMs).also { found = it.guesses } }
+    suspend fun around(atMs: Long, liveMs: Long, back: Boolean = true): Looked =
+        lock.withLock { look(atMs, liveMs, back).also { found = it.guesses } }
 
-    private suspend fun look(atMs: Long, liveMs: Long): Looked {
+    private suspend fun look(atMs: Long, liveMs: Long, back: Boolean): Looked {
         val at = atMs / 1000 / step * step
         // The last pictures are not there yet.
         val last = (liveMs / 1000 - NOT_YET_S) / step * step
@@ -109,7 +112,7 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
             val begun = runs.any { it.first < BreakGuess.AROUND && it.last >= here && (it.last + 1) * step <= FAR_S }
             if (open && until <= last) {
                 read(logo, until, minOf(last, until + MORE_S))
-            } else if (begun && first > at - FAR_S) {
+            } else if (back && begun && first > at - FAR_S) {
                 // No further back than a break the playhead is in can have begun: what is read
                 // beyond is of no use, and is forgotten below only to be read again.
                 read(logo, first - MORE_S, first - step)
@@ -352,19 +355,22 @@ internal const val PICTURE_EVERY_S = 4
 /**
  * Has this skipper follow the live channel [player] plays, whose pictures are at [thumbnails]: while
  * it is watched behind the live point, the breaks around the playhead are looked for (see
- * [LiveBreaks]) and kept up to date, for [AdSkipper.tick] to offer. Never returns; to be cancelled
- * with the screen.
+ * [LiveBreaks]) and kept up to date, for [AdSkipper.tick] to offer. With [tails], on a channel that
+ * marks its breaks, only the pictures about the end of the one playback is in, nears or has just left
+ * are read, for where its tail ends (see [AdBreaks.markEnd]), and nothing is guessed. Never returns;
+ * to be cancelled with the screen.
  */
-suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, window: Timeline.Window) {
+suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, window: Timeline.Window, tails: Boolean = false) {
     // The rule counts in pictures four seconds apart, as the service keeps them.
     if (thumbnails.intervalSec != PICTURE_EVERY_S) return
     val breaks = LiveBreaks.of(thumbnails)
     while (true) {
-        val at = LivePlayback.playheadEpochMs(player, window)
+        val playhead = LivePlayback.playheadEpochMs(player, window)
         val behind = LivePlayback.behindLiveEdgeMs(player, window)
-        if (at != null && behind > BEHIND_MS) {
-            val looked = withContext(Dispatchers.IO) { breaks.around(at, at + behind) }
-            guessed(looked.guesses)
+        val at = if (tails) markEnd(player, window) else playhead
+        if (playhead != null && at != null && behind > BEHIND_MS) {
+            val looked = withContext(Dispatchers.IO) { breaks.around(at, playhead + behind, back = !tails) }
+            if (!tails) guessed(looked.guesses)
             livePictures(looked.pictures)
         }
         delay(LOOK_EVERY_MS)

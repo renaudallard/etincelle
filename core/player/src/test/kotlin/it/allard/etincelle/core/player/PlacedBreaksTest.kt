@@ -197,6 +197,19 @@ class PlacedBreaksTest {
     }
 
     @Test
+    fun `a marked break's tail ends 24 s before the programme comes back`() {
+        // The mark ends at 300 s, in the adverts, the programme back at 400 s.
+        assertEquals(372_000L, PlacedBreaks.tail(300_000L, plain, true))
+        // Back at the mark's end, or within 24 s of it: no tail.
+        assertNull(PlacedBreaks.tail(400_000L, plain, true))
+        assertNull(PlacedBreaks.tail(388_000L, plain, true))
+        // Read by a show's own logo, or the programme not back in the pictures read: not told.
+        assertNull(PlacedBreaks.tail(300_000L, plain, false))
+        assertNull(PlacedBreaks.tail(300_000L, pictures("P".repeat(50) + "A".repeat(100)), true))
+        assertNull(PlacedBreaks.tail(300_000L, pictures("P".repeat(50) + "A".repeat(48) + "U" + "A" + "P".repeat(50)), true))
+    }
+
+    @Test
     fun `the stretches without the logo, two pictures or more`() {
         assertEquals(listOf(20_000L..28_000L, 40_000L..44_000L), PlacedBreaks.away(pictures("PPAPPAAAPPAAPU"), 2))
     }

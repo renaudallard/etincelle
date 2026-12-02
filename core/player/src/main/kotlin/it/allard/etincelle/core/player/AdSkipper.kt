@@ -19,8 +19,10 @@ private const val SURE_AFTER_MS = 12_000L
 /**
  * What a player screen does about the ad break playback is in (see [AdBreaks]): as the settings ask
  * ([skip]), a break is skipped to its end once there is somewhere to skip to, a guessed one only
- * once playback is some seconds into it, unless found by the blacks between its adverts; otherwise, and for a break gone back into, for as long as
- * playback stays in it, it is handed to the screen to offer with a button.
+ * once playback is some seconds into it, unless found by the blacks between its adverts, and a
+ * marked one past its mark's end, over its tail, only where the sure ones are; otherwise, and for a
+ * break gone back into, for as long as playback stays in it, it is handed to the screen to offer
+ * with a button.
  *
  * Gone back into is told from a seek backwards, which this hears as a listener of the player: someone
  * who rewinds into the ads, or within them, wants to see them, or to get past them backwards, and
@@ -76,10 +78,16 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
         breaks.separated = found
     }
 
-    /** The pictures of the live channel being played read about the playhead (see [LiveBreaks]). */
+    /**
+     * The pictures of the live channel being played read about the playhead, or about the end of a
+     * marked break (see [LiveBreaks]).
+     */
     internal fun livePictures(found: LogoTrack.Shares?) {
         breaks.livePictures = found
     }
+
+    /** Where the marked break whose tail is looked for ends (see [AdBreaks.markEnd]). */
+    internal fun markEnd(player: Player, window: Timeline.Window): Long? = breaks.markEnd(player, window)
 
     /** The seek just made was the screen's own, not the viewer's. */
     fun ownSeek() {
@@ -104,7 +112,10 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
         val auto = if (ad.guessed) skip == SkipAds.SURE && ad.sure else skip != SkipAds.OFF
         if (!auto || (ad.id <= backTo && player.isCurrentMediaItemLive == backToLive)) return ad
         if (ad.guessed && !ad.separated && player.currentPosition < ad.startMs + SURE_AFTER_MS) return ad
-        player.seekTo(ad.endMs)
+        // A marked break's tail is skipped unasked only with the sure ones, and offered once past its mark.
+        val to = if (skip == SkipAds.SURE) ad.endMs else ad.markedEndMs
+        if (player.currentPosition >= to) return ad
+        player.seekTo(to)
         return null
     }
 

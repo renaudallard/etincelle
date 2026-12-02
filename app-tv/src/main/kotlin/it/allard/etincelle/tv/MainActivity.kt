@@ -1225,10 +1225,12 @@ private fun TvPlayerSurface(
         }
     }
     // The ad breaks of a live channel that marks none, or too few, are looked for in the pictures the
-    // service keeps of it, while it is watched behind the live point.
+    // service keeps of it, while it is watched behind the live point; on a few that mark theirs, the
+    // tail after each mark (see PlaybackSource.tailPictures).
     LaunchedEffect(source, lifecycle) {
-        val thumbnails = source.breakPictures ?: return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followLive(player, thumbnails, Timeline.Window()) }
+        val thumbnails = source.breakPictures ?: source.tailPictures ?: return@LaunchedEffect
+        val tails = source.breakPictures == null
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followLive(player, thumbnails, Timeline.Window(), tails) }
     }
     // And on the channels that have them, in the blacks between their adverts.
     LaunchedEffect(source, lifecycle) {

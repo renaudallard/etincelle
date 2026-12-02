@@ -85,13 +85,19 @@ rien demander, sauf dans une coupure où l'on est revenu en arrière :
 |---|---|
 | **Non** (par défaut) | rien : le bouton est toujours proposé |
 | **Coupures signalées** | les coupures que la chaîne signale : groupes TF1 et France Télévisions exactement, groupe RMC et BFMTV d'après la forme de leurs coupures, ou d'après les publicités que le service place lui-même dans une coupure diffusée pendant qu'on regarde |
-| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, et celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI et AB 1, et dans les enregistrements de T18 |
+| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI et AB 1, et dans les enregistrements de T18, et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo |
 
 Les coupures sont trouvées de quatre façons :
 
-- **Signalées dans le flux** (groupes TF1 et France Télévisions, LCI) : exactes. Rien d'autre n'est
-  proposé sur ces chaînes, dont les bandes-annonces et parrainages ne se distinguent pas sûrement du
-  début de l'émission.
+- **Signalées dans le flux** (groupes TF1 et France Télévisions, LCI) : exactes, mais seulement pour
+  les publicités que le service y met. En direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, sur le
+  téléphone et le téléviseur, les publicités, bandes-annonces et parrainages de la chaîne qui suivent
+  (de 10 s à 8 minutes) sont lus
+  sur les vignettes, autour de la fin de chaque coupure seulement : la coupure va alors jusqu'à 24 s
+  avant le retour du logo de la chaîne, l'émission pouvant revenir sous un bandeau de son titre qui le
+  cache jusqu'à 16 s, et cette suite n'est passée sans le demander qu'avec **Signalées et presque
+  sûres**. Rien d'autre n'est proposé sur ces chaînes, ni cette suite sur France 2, 3 et 5, qui
+  montrent leur numéro après une coupure, parfois plusieurs minutes, à la place de leur logo.
 - **Forme du flux** (groupe RMC, BFMTV, longues coupures de la nuit et coupures d'un seul bloc du
   matin comprises) : exactes.
 - **Noirs entre les publicités** (M6, Gulli, Canal J, TIJI, Paris Première, Automoto, Toute
