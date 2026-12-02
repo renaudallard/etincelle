@@ -114,7 +114,8 @@ Les coupures sont trouvées de quatre façons :
   vu : les noirs continuent parfois dans l'émission. Pour trouver ce retour, une vignette où le logo
   se voit à peine (0,4 de sa part habituelle) compte comme l'émission, comme au générique en noir et
   blanc d'un documentaire, et une ou deux vignettes sans logo ne comptent pas quand il se montre juste
-  avant, comme au générique d'un dessin animé où il clignote. Si le logo s'y montre plus de 32 s
+  avant, ni trois quand la vignette d'avant le montre aussi nettement que l'émission, comme au
+  générique d'un dessin animé où il clignote. Si le logo s'y montre plus de 32 s
   d'affilée, ce n'est pas une coupure : les noirs ont réuni deux blocs de publicités autour d'un
   morceau d'émission,
   comme une météo. En direct sur ces six chaînes, là où le logo de la chaîne disparaît de 90 s à 20

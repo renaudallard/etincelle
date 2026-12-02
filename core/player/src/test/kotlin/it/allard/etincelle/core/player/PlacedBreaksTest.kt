@@ -10,9 +10,10 @@ import org.junit.Test
 
 class PlacedBreaksTest {
     // Pictures 4 s apart from 0: P the programme, A an advert, L an advert with a brand in the logo's
-    // corner, D a dark picture of the programme, F one where its logo is faint, U a picture not read;
-    // with a show's own logo learnt beside the channel's, S its programme, N another programme
-    // without it, Q one whose corner scores half of it. As the cast receiver's own tests have them.
+    // corner, D a dark picture of the programme, F one where its logo is faint, H one where it has
+    // more than half of it but less than the programme's, U a picture not read; with a show's own
+    // logo learnt beside the channel's, S its programme, N another programme without it, Q one whose
+    // corner scores half of it. As the cast receiver's own tests have them.
     private fun pictures(text: String) = text.mapIndexed { i, c ->
         when (c) {
             'P' -> Picture(i * 4_000L, 1.0, null, false)
@@ -20,6 +21,7 @@ class PlacedBreaksTest {
             'L' -> Picture(i * 4_000L, 0.9, null, false)
             'D' -> Picture(i * 4_000L, 0.3, null, false)
             'F' -> Picture(i * 4_000L, 0.45, null, true)
+            'H' -> Picture(i * 4_000L, 0.6, null, false)
             'S' -> Picture(i * 4_000L, 1.0, 1.0, false)
             'N' -> Picture(i * 4_000L, 1.0, 0.1, false)
             'Q' -> Picture(i * 4_000L, 1.0, 0.5, false)
@@ -80,6 +82,20 @@ class PlacedBreaksTest {
         val opening = pictures("P".repeat(50) + "A".repeat(40) + "PP" + "FFFF" + "P".repeat(54))
         assertEquals(listOf(200_000L..356_000L), placed(blacks(232, 340, 216), opening))
         assertEquals(232_000L..348_000L, live(blacks(232, 340, 216), opening)?.placed)
+    }
+
+    @Test
+    fun `three dark pictures of an opening do not hold back its return after the logo as through the programme`() {
+        // Past the blacks, the logo scores 0.44, 0.44 and 0.29 over a busy opening after a picture
+        // that has it as the programme does: the break ends before the opening.
+        val opening = pictures("P".repeat(50) + "A".repeat(40) + "PFP" + "FFD" + "FF" + "P".repeat(52))
+        assertEquals(listOf(200_000L..356_000L), placed(blacks(232, 340, 216), opening))
+        assertEquals(232_000L..348_000L, live(blacks(232, 340, 216), opening)?.placed)
+        // After one with only more than half of it they do, and four always do.
+        val half = pictures("P".repeat(50) + "A".repeat(40) + "PFH" + "FFD" + "FF" + "P".repeat(52))
+        assertEquals(listOf(200_000L..380_000L), placed(blacks(232, 340, 216), half))
+        val four = pictures("P".repeat(50) + "A".repeat(40) + "PFP" + "DDDD" + "FF" + "P".repeat(51))
+        assertEquals(listOf(200_000L..384_000L), placed(blacks(232, 340, 216), four))
     }
 
     @Test
