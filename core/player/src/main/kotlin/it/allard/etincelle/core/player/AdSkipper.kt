@@ -112,9 +112,10 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
         val auto = if (ad.guessed) skip == SkipAds.SURE && ad.sure else skip != SkipAds.OFF
         if (!auto || (ad.id <= backTo && player.isCurrentMediaItemLive == backToLive)) return ad
         if (ad.guessed && !ad.separated && player.currentPosition < ad.startMs + SURE_AFTER_MS) return ad
-        // A marked break's tail is skipped unasked only with the sure ones, and offered once past its mark.
+        // A marked break's tail is skipped unasked only with the sure ones, and offered once past its mark,
+        // or on its last second, as a break is.
         val to = if (skip == SkipAds.SURE) ad.endMs else ad.markedEndMs
-        if (player.currentPosition >= to) return ad
+        if (player.currentPosition >= to - AdBreaks.LAST_MOMENT_MS) return ad
         player.seekTo(to)
         return null
     }

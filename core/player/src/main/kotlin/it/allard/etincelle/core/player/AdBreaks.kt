@@ -193,7 +193,7 @@ class AdBreaks {
     internal companion object {
         // A break on its last second is left to end by itself, and one that reaches the live point,
         // or nearly, is still being broadcast: there is nowhere to skip to.
-        private const val LAST_MOMENT_MS = 1_000L
+        const val LAST_MOMENT_MS = 1_000L
         private const val LIVE_MARGIN_MS = 2_000L
 
         // A guessed break is taken to end this long before the logo is back: channels put their
