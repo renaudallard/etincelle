@@ -90,13 +90,12 @@ rien demander, sauf dans une coupure où l'on est revenu en arrière :
 Les coupures sont trouvées de quatre façons :
 
 - **Signalées dans le flux** (groupes TF1 et France Télévisions, LCI) : exactes, mais seulement pour
-  les publicités que le service y met. En direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, sur le
-  téléphone et le téléviseur, les publicités, bandes-annonces et parrainages de la chaîne qui suivent
-  (de 10 s à 8 minutes) sont lus
+  les publicités que le service y met. En direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, les
+  publicités, bandes-annonces et parrainages de la chaîne qui suivent (de 10 s à 8 minutes) sont lus
   sur les vignettes, autour de la fin de chaque coupure seulement : la coupure va alors jusqu'à 24 s
   avant le retour du logo de la chaîne, l'émission pouvant revenir sous un bandeau de son titre qui le
   cache jusqu'à 16 s, et cette suite n'est passée sans le demander qu'avec **Signalées et presque
-  sûres**. Rien d'autre n'est proposé sur ces chaînes, ni cette suite sur France 2, 3 et 5, qui
+  sûres** (sur un Chromecast, le récepteur la propose avec la coupure). Rien d'autre n'est proposé sur ces chaînes, ni cette suite sur France 2, 3 et 5, qui
   montrent leur numéro après une coupure, parfois plusieurs minutes, à la place de leur logo.
 - **Forme du flux** (groupe RMC, BFMTV, longues coupures de la nuit et coupures d'un seul bloc du
   matin comprises) : exactes.

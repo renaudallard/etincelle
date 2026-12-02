@@ -89,6 +89,12 @@ internal object CastLoadData {
             source?.breakPictures?.takeIf { it.intervalSec == LIVE_PICTURE_EVERY_S }?.let {
                 put("live_thumbnails_url", it.baseUrl)
             }
+            // On a channel whose marked breaks' tails are followed, those pictures under a name of their
+            // own: the receiver reads them about each mark's end only, as this app does
+            // (PlaybackSource.tailPictures), and one that does not know the name keeps to the marks.
+            source?.tailPictures?.takeIf { it.intervalSec == LIVE_PICTURE_EVERY_S }?.let {
+                put("tail_thumbnails_url", it.baseUrl)
+            }
             // M6, Gulli and a few others: the receiver also finds their breaks by the blacks between adverts, in the
             // frame sizes, as this app does (Separators).
             if (source?.separatedBreaks == true) put("separated_breaks", true)
