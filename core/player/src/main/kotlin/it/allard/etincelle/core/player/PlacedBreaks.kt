@@ -64,6 +64,24 @@ internal object PlacedBreaks {
     // apart.
     private const val INNER_MS = 32_000L
 
+    // A live channel's stretch without the logo for AWAY_SPAN_MS or more, and no longer than a break
+    // by it (BreakGuess.LOGO_MAX_MS), over AWAY_OVER or fewer pictures in a row with it or not read,
+    // is a break by its blacks too where AWAY_BLACKS of them or more are in it, none more than
+    // AWAY_GAP_MS from the next, too few for Separators.found or too far apart, and none of those lies
+    // over it (see [awaySeparated]); only once the pictures place it, as they alone make it one (see
+    // AdBreaks.liveSeparated). Over 29 hours of M6, Gulli, Canal J, TIJI, Paris Première and AB 1 in
+    // December 2026, each of the 15 so placed was a break on the pictures and landed 4 to 16 s before
+    // the programme. Three blacks leave nothing to place it by, from the second to the one before the
+    // last; one of the 15 had 171 s between two, adverts and two of the channel's cards with none found
+    // there. Its blacks are those after the picture before it, as a programme's end credits on black
+    // can have some just before its adverts (on Automoto, two 15 s before them), to AWAY_AROUND_MS past
+    // it: where the programme comes back is told by the pictures.
+    private const val AWAY_SPAN_MS = 90_000L
+    private const val AWAY_OVER = 2
+    private const val AWAY_BLACKS = 4
+    private const val AWAY_GAP_MS = 180_000L
+    private const val AWAY_AROUND_MS = 20_000L
+
     // A marked break's tail ends this long before the programme comes back by the channel's logo: on
     // the TF1 channels a programme comes back under a banner of its title that hides the logo for 12
     // to 16 s. Each of the 38 tails checked by eye in December 2026 so ended 12 s or more before it.
@@ -182,6 +200,52 @@ internal object PlacedBreaks {
         if (to == null || !agree(p) || to <= s.range.first) return s
         return if (shownMs(pictures, s.range.first..to) <= INNER_MS) s.copy(placed = s.range.first..to) else null
     }
+
+    /**
+     * The breaks the separators ending at [ends] make where the [pictures] of a live channel, [stepMs]
+     * apart, have the logo away [AWAY_SPAN_MS] to [BreakGuess.LOGO_MAX_MS], from the first picture
+     * without it to the last, over [AWAY_OVER] or fewer in a row with it or not read: [AWAY_BLACKS] or
+     * more of them, each counted once, none more than [AWAY_GAP_MS] from the next, after the picture
+     * before the first and up to [AWAY_AROUND_MS] after the last, as [Separators.found] gives a break;
+     * none that lies over one of [separated], as it gives them, or over another so found. To be kept
+     * once placed (see AdBreaks.liveSeparated).
+     */
+    fun awaySeparated(ends: List<Long>, pictures: List<Picture>, stepMs: Long, separated: List<SeparatedBreak>): List<SeparatedBreak> {
+        val stretches = ArrayList<LongRange>()
+        var from = -1L
+        var to = -1L
+        var showing = 0
+        for (p in pictures) {
+            if (p.logo != null && p.gone) {
+                if (from < 0) from = p.atMs
+                to = p.atMs
+                showing = 0
+            } else if (from >= 0 && ++showing > AWAY_OVER) {
+                stretches += from..to
+                from = -1L
+                showing = 0
+            }
+        }
+        if (from >= 0) stretches += from..to
+        val sorted = ends.sorted()
+        val out = ArrayList<SeparatedBreak>()
+        for (stretch in stretches) {
+            if (stretch.last - stretch.first !in AWAY_SPAN_MS..BreakGuess.LOGO_MAX_MS) continue
+            val inside = ArrayList<Long>()
+            for (end in sorted) {
+                if (end <= stretch.first - stepMs || end > stretch.last + AWAY_AROUND_MS) continue
+                if (inside.isEmpty() || end - inside.last() > Separators.SAME_MS) inside += end
+            }
+            if (inside.size < AWAY_BLACKS || inside.zipWithNext().any { (a, b) -> b - a > AWAY_GAP_MS }) continue
+            val s = SeparatedBreak(inside[1]..inside[inside.size - 2], inside[0])
+            if (separated.none { overlap(s, it) } && out.none { overlap(s, it) }) out += s
+        }
+        return out
+    }
+
+    // Whether two breaks by the blacks lie over each other, each from its first black to the one
+    // before its last.
+    private fun overlap(a: SeparatedBreak, b: SeparatedBreak): Boolean = a.firstMs < b.range.last && a.range.last > b.firstMs
 
     /**
      * Where the break the stream marks to end at [endMs] ends with its tail, by the [pictures] read

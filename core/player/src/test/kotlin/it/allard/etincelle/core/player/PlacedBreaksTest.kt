@@ -213,4 +213,60 @@ class PlacedBreaksTest {
     fun `the stretches without the logo, two pictures or more`() {
         assertEquals(listOf(20_000L..28_000L, 40_000L..44_000L), PlacedBreaks.away(pictures("PPAPPAAAPPAAPU"), 2))
     }
+
+    // Live, blacks too few or too far apart for a break by them alone, at these seconds.
+    private fun away(ends: List<Double>, pictures: List<Picture>, separated: List<SeparatedBreak> = emptyList()) =
+        PlacedBreaks.awaySeparated(ends.map { (it * 1000).toLong() }, pictures, 4_000L, separated)
+
+    private val four = listOf(216.0, 250.0, 300.0, 350.0)
+
+    @Test
+    fun `blacks where the logo is away a while are a break, from the second to the one before the last`() {
+        // The logo away from 200 to 396 s in plain.
+        assertEquals(listOf(blacks(250, 300, 216)), away(four, plain))
+        // Three leave nothing between the second and the one before the last.
+        assertEquals(emptyList<SeparatedBreak>(), away(listOf(216.0, 250.0, 300.0), plain))
+    }
+
+    @Test
+    fun `not where the logo is away less than 90 s, nor longer than a break by it may last`() {
+        val ends = listOf(216.0, 250.0, 270.0, 286.0)
+        assertEquals(emptyList<SeparatedBreak>(), away(ends, pictures("P".repeat(50) + "A".repeat(23) + "P".repeat(77))))
+        assertEquals(listOf(blacks(250, 270, 216)), away(ends, pictures("P".repeat(50) + "A".repeat(24) + "P".repeat(76))))
+        val spread = listOf(216.0, 380.0, 540.0, 700.0)
+        assertEquals(emptyList<SeparatedBreak>(), away(spread, pictures("P".repeat(50) + "A".repeat(302) + "P".repeat(50))))
+        assertEquals(listOf(blacks(380, 540, 216)), away(spread, pictures("P".repeat(50) + "A".repeat(301) + "P".repeat(50))))
+    }
+
+    @Test
+    fun `not with more than 180 s between two blacks`() {
+        val longer = pictures("P".repeat(50) + "A".repeat(100) + "P".repeat(50))
+        assertEquals(emptyList<SeparatedBreak>(), away(listOf(216.0, 230.0, 420.0, 440.0), longer))
+        assertEquals(listOf(blacks(230, 410, 216)), away(listOf(216.0, 230.0, 410.0, 440.0), longer))
+    }
+
+    @Test
+    fun `two pictures in a row with the logo or not read do not end the stretch, three do`() {
+        assertEquals(listOf(blacks(250, 300, 216)), away(four, pictures("P".repeat(50) + "A".repeat(20) + "LL" + "A".repeat(20) + "P".repeat(58))))
+        assertEquals(listOf(blacks(250, 300, 216)), away(four, pictures("P".repeat(50) + "A".repeat(20) + "LU" + "A".repeat(20) + "P".repeat(58))))
+        assertEquals(emptyList<SeparatedBreak>(), away(four, pictures("P".repeat(50) + "A".repeat(20) + "LLL" + "A".repeat(20) + "P".repeat(57))))
+        assertEquals(emptyList<SeparatedBreak>(), away(four, pictures("P".repeat(50) + "A".repeat(20) + "UUU" + "A".repeat(20) + "P".repeat(57))))
+    }
+
+    @Test
+    fun `its blacks are those after the picture before it to 20 s past it, each once`() {
+        assertEquals(listOf(blacks(250, 300, 198)), away(listOf(196.0, 198.0, 250.0, 300.0, 416.0, 417.0), plain))
+        // One found in two renditions.
+        assertEquals(emptyList<SeparatedBreak>(), away(listOf(216.0, 216.1, 250.0, 300.0), plain))
+        assertEquals(listOf(blacks(250, 300, 216)), away(listOf(216.0, 216.1, 250.0, 300.0, 350.0), plain))
+    }
+
+    @Test
+    fun `none over a break the blacks make alone, and placed as one`() {
+        val ends = listOf(216.0, 232.0, 300.0, 368.0, 380.0)
+        assertEquals(emptyList<SeparatedBreak>(), away(ends, plain, listOf(blacks(232, 368, 216))))
+        val found = away(ends, plain, listOf(blacks(500, 560, 480)))
+        assertEquals(listOf(blacks(232, 368, 216)), found)
+        assertEquals(232_000L..388_000L, live(found.single(), plain)?.placed)
+    }
 }

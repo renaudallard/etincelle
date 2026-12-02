@@ -101,7 +101,7 @@ internal object Separators {
     private val BLACK = 10..20
 
     // Two separators this close are the same one, found in two renditions.
-    private const val SAME_MS = 200L
+    const val SAME_MS = 200L
 
     // The separators of a break, at the least, how long they span at the least, and the most apart
     // two of them are: the longest advert seen between two was 55 s. Two runs of PART or more are one
@@ -290,15 +290,18 @@ internal class SeparatorBreaks {
     /** A segment that could not be read: asked for [times] times, the last at [atMs] (elapsed ms). */
     internal class Miss(val times: Int, val atMs: Long)
 
+    /** The [breaks] around the playhead, and where each separator read there [ends], all renditions. */
+    class Known(val breaks: List<SeparatedBreak>, val ends: List<Long>)
+
     /**
      * The breaks around the playhead of the stream [dash] describes, at [atMs] with the live point
      * at [liveMs] and its newest media ending at [newestMs] by now (ms since 1970, null when unknown),
-     * as far as they are known, in the same time. Reads the segments it still needs, behind the
-     * playhead where it comes and about the separators the player found in what it downloaded,
-     * [played], or all about the playhead while what it read does not hold it (see [planned]): for an
-     * IO thread.
+     * as far as they are known, in the same time, with the separators they were found by. Reads the
+     * segments it still needs, behind the playhead where it comes and about the separators the
+     * player found in what it downloaded, [played], or all about the playhead while what it read does
+     * not hold it (see [planned]): for an IO thread.
      */
-    suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, newestMs: Long?, played: PlayedSeparators.Heard?): List<SeparatedBreak> = lock.withLock {
+    suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, newestMs: Long?, played: PlayedSeparators.Heard?): Known = lock.withLock {
         val untilMs = minOf(liveMs - NOT_YET_MS, atMs + FAR_MS, if (newestMs != null) newestMs - FRESH_MS else Long.MAX_VALUE)
         val reach = (atMs - FAR_MS)..untilMs
         val now = SystemClock.elapsedRealtime()
@@ -327,7 +330,8 @@ internal class SeparatorBreaks {
             of.read.headMap(atMs - KEPT_MS).clear()
             of.missed.keys.removeAll { it < atMs - KEPT_MS }
         }
-        Separators.found(renditions.values.flatMap { of -> of.read.values.flatMap { it.asList() } })
+        val ends = renditions.values.flatMap { of -> of.read.values.flatMap { it.asList() } }
+        Known(Separators.found(ends), ends)
     }
 
     // Reads the separators of [wanted] and keeps them. One that cannot be read has none, which ends a
@@ -595,7 +599,8 @@ suspend fun AdSkipper.followSeparators(player: Player, window: Timeline.Window, 
         // What the player read is taken at the live point too, for a rewind from there.
         val heard = at?.let { played?.around(it) }
         if (dash != null && at != null && behind > BEHIND_MS) {
-            separated(withContext(Dispatchers.IO) { breaks.around(dash, at, at + behind, newest, heard) })
+            val known = withContext(Dispatchers.IO) { breaks.around(dash, at, at + behind, newest, heard) }
+            separated(known.breaks, known.ends)
         }
         delay(LOOK_EVERY_MS)
     }

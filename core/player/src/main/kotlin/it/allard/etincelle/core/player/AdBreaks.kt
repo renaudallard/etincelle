@@ -97,6 +97,12 @@ class AdBreaks {
     var separated: List<SeparatedBreak> = emptyList()
 
     /**
+     * Where the blacks those were found from end, all that were read (see [Separators]), for the
+     * breaks the pictures show besides (see [PlacedBreaks.awaySeparated]).
+     */
+    var separatorEnds: List<Long> = emptyList()
+
+    /**
      * The pictures of the live channel being played, read about the playhead, or about the end of a
      * marked break on a channel whose tails are followed (see [LiveBreaks]), as [PlacedBreaks] takes
      * them; null when none were read.
@@ -137,15 +143,8 @@ class AdBreaks {
         marked(player)?.let { marks ->
             markedBreak(at, start, live, marks) { end -> tails?.let { PlacedBreaks.tail(end, it.pictures, it.logo.channel) } }?.let { return it }
         }
-        // Where its pictures place them (see PlaybackSource.placedBreaks), the blacks' breaks end just
-        // before the programme comes back by the channel's logo (see PlacedBreaks.live), and those they
-        // show hold some of it are none.
-        val spans = if (source?.placedBreaks != true || pictures == null) {
-            separated
-        } else {
-            separated.mapNotNull { s -> PlacedBreaks.live(s, pictures.pictures, PICTURE_EVERY_S * 1000L, pictures.logo.channel) }
-        }
-        return guessedBreak(at, start, live, guessed, spans)
+        val place = source?.placedBreaks == true
+        return guessedBreak(at, start, live, guessed, liveSeparated(separated, separatorEnds, pictures?.pictures, pictures?.logo?.channel == true, place))
     }
 
     /**
@@ -238,6 +237,26 @@ class AdBreaks {
                 val end = capped(it, reach(it.range.last - GUESS_EARLY_MS, placed))
                 AdBreak(offeredFrom(it, spans), end, it.range.first, skippable = at < end - LAST_MOMENT_MS, guessed = true, sure = it.sure)
             }
+        }
+
+        /**
+         * The breaks of a live channel by the blacks between its adverts, [separated], as the
+         * [pictures] read about the playhead place them on a channel where they are checked to
+         * ([place], see PlaybackSource.placedBreaks): ending just before the programme comes back by
+         * the channel's logo (see [PlacedBreaks.live]), those they show hold some of it none; with
+         * those the blacks ending at [ends] make where the logo, the channel's ([channel]), is away a
+         * while (see [PlacedBreaks.awaySeparated]), only once placed, as the pictures alone make them
+         * breaks. As [separated] elsewhere, or without pictures.
+         */
+        fun liveSeparated(separated: List<SeparatedBreak>, ends: List<Long>, pictures: List<Picture>?, channel: Boolean, place: Boolean): List<SeparatedBreak> {
+            if (!place || pictures == null) return separated
+            val stepMs = PICTURE_EVERY_S * 1000L
+            val away = if (channel) {
+                PlacedBreaks.awaySeparated(ends, pictures, stepMs, separated).mapNotNull { s -> PlacedBreaks.live(s, pictures, stepMs, true)?.takeIf { it.placed != null } }
+            } else {
+                emptyList()
+            }
+            return separated.mapNotNull { PlacedBreaks.live(it, pictures, stepMs, channel) } + away
         }
 
         /**

@@ -73,9 +73,14 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
         breaks.guessed = found
     }
 
-    /** The breaks of the live channel being played that the blacks between its adverts give away (see [Separators]). */
-    fun separated(found: List<SeparatedBreak>) {
+    /**
+     * The breaks of the live channel being played that the blacks between its adverts give away (see
+     * [Separators]), and where all the blacks read end, for those its pictures show besides (see
+     * [PlacedBreaks.awaySeparated]).
+     */
+    fun separated(found: List<SeparatedBreak>, ends: List<Long>) {
         breaks.separated = found
+        breaks.separatorEnds = ends
     }
 
     /**
