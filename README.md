@@ -118,7 +118,7 @@ Les coupures sont trouvées de quatre façons :
   générique d'un dessin animé où il clignote. Si le logo s'y montre plus de 32 s
   d'affilée, ce n'est pas une coupure : les noirs ont réuni deux blocs de publicités autour d'un
   morceau d'émission,
-  comme une météo. En direct sur ces six chaînes, là où le logo de la chaîne, vu juste avant,
+  comme une météo ; ni si l'émission y revient dès son deuxième noir. En direct sur ces six chaînes, là où le logo de la chaîne, vu juste avant,
   disparaît de 90 s à 20 minutes (une ou deux vignettes où il se montre, ou qui n'ont pu être lues,
   ne l'interrompent pas)
   autour d'au moins quatre noirs à moins de trois minutes l'un de l'autre, trop peu ou trop espacés
@@ -147,7 +147,9 @@ même sans coupure des vignettes autour, et elle va de là où l'émission s'arr
 reprend : le bouton apparaît sur le carton
 « Publicité » et le saut s'arrête sur celui qui annonce le retour de l'émission. Quand le logo se voit
 mal, comme souvent sur M6, le bouton n'apparaît qu'au deuxième noir et le saut s'arrête deux vignettes
-plus tôt. Toutes les vignettes sont alors lues, et les noirs aussi là où le logo disparaît. Sur un **Chromecast**, c'est le récepteur qui les cherche, de la même façon, et affiche
+plus tôt. Toutes les vignettes sont alors lues, et les noirs aussi là où le logo disparaît, et une
+coupure trouvée dans les noirs ne compte pas, même dans une coupure des vignettes ou des sous-titres,
+quand les vignettes montrent l'émission revenue dès son début. Sur un **Chromecast**, c'est le récepteur qui les cherche, de la même façon, et affiche
 **Passer la pub : OK**.
 
 ### Fiches, séries et épisodes

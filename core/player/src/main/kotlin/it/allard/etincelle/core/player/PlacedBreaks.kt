@@ -167,8 +167,7 @@ internal object PlacedBreaks {
      * is strong, else from its second black, to where it comes back, [WEAK_EARLY] pictures sooner
      * when the logo is not strong. Otherwise where it lies within one of [guesses] by the captions
      * and pictures: its blacks may run on into those of the programme, and only its pictures can
-     * tell where it ends. Not where they have the programme back by its start and show the logo
-     * longer than [INNER_MS] in a row in it.
+     * tell where it ends. Not where they have the programme back by its start.
      */
     fun counted(separated: List<SeparatedBreak>, guesses: List<Guess>, pictures: List<Picture>?, stepMs: Long, strong: Boolean, place: Boolean): List<SeparatedBreak> =
         separated.mapNotNull { s ->
@@ -179,9 +178,8 @@ internal object PlacedBreaks {
                 // Showing the logo too long: a piece of the programme the blacks joined to the adverts on
                 // both sides, which no guess around it makes a break.
                 if (shownMs(pictures, fromMs..toMs) <= INNER_MS) s.copy(placed = fromMs..toMs) else null
-            } else if (pictures != null && p != null && agree(p) && toMs != null && shownMs(pictures, s.range) > INNER_MS) {
-                // The same piece, the walk back from the programme's return having gone over it to the
-                // break's start.
+            } else if (p != null && agree(p) && toMs != null) {
+                // The programme back by its start: a skip by its blacks would only go over some of it.
                 null
             } else if (confirmed(s, guesses)) {
                 s
@@ -197,13 +195,13 @@ internal object PlacedBreaks {
      * its logo shows (its opening dark, or the logo drawn otherwise: on Gulli and TIJI in December
      * 2026, up to 4 s of it with a strong logo), where they have it away from [BREAK_GONE] of those
      * in it, within [AWAY_WITHIN_MS] of its second black (see [SeparatedBreak.placed]); null where
-     * they show the logo longer than [INNER_MS] in a row up to there, or in it where they have the
-     * programme back by its second black, a piece of the programme the blacks joined to the adverts
-     * on both sides, which is then no break by them; [s] itself where they have it back that early
-     * otherwise, or do not tell yet, as before the programme is back, or where the logo they were
-     * read by is not the channel's, learnt in an upper corner ([channel]), but a show's own: that
-     * may come back after its programme does (on M6 in December 2026, 12 s after it). Not where it
-     * begins: before its second black, the end of a programme and its credits can pass for its
+     * they show the logo longer than [INNER_MS] in a row up to there, a piece of the programme the
+     * blacks joined to the adverts on both sides, which is then no break by them, or have the
+     * programme back by its second black, where a skip by its blacks would only go over some of it;
+     * [s] itself where they do not tell yet, as before the programme is back, or where the logo they
+     * were read by is not the channel's, learnt in an upper corner ([channel]), but a show's own:
+     * that may come back after its programme does (on M6 in December 2026, 12 s after it). Not where
+     * it begins: before its second black, the end of a programme and its credits can pass for its
      * start.
      */
     fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean): SeparatedBreak? {
@@ -211,7 +209,7 @@ internal object PlacedBreaks {
         val p = placed(s, pictures)
         val to = back(p, stepMs, strong = false)
         if (to == null || !agree(p)) return s
-        if (to <= s.range.first) return if (shownMs(pictures, s.range) <= INNER_MS) s else null
+        if (to <= s.range.first) return null
         return if (shownMs(pictures, s.range.first..to) <= INNER_MS) s.copy(placed = s.range.first..to) else null
     }
 

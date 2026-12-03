@@ -150,7 +150,7 @@ class PlacedBreaksTest {
     }
 
     @Test
-    fun `a piece of the programme the walk back goes over to the second black is no break`() {
+    fun `a break whose pictures have the programme back by its second black is no break`() {
         // A 40 s piece with the logo between two blocks of adverts, three pictures without it after it:
         // the walk back from the programme's return goes over them and over the piece to the break's
         // second black.
@@ -158,11 +158,14 @@ class PlacedBreaksTest {
         assertEquals(204_000L, PlacedBreaks.placed(blacks(202, 259, 150), piece).toMs)
         assertNull(live(blacks(202, 259, 150), piece))
         assertEquals(emptyList<LongRange>(), placed(blacks(202, 259, 150), piece, strong = false, guesses = listOf(Guess(96_000L..270_000L))))
-        // Back that early with the logo shown no longer than a break's pictures can: left as it is.
+        // Nor with the logo shown no longer than a break's pictures can.
         val shorter = pictures("P".repeat(25) + "A".repeat(26) + "FFF" + "L".repeat(9) + "AAA" + "P".repeat(25))
-        val s = blacks(202, 259, 150)
-        assertSame(s, live(s, shorter))
-        assertEquals(listOf(202_000L..259_000L), placed(s, shorter, strong = false, guesses = listOf(Guess(96_000L..270_000L))))
+        assertNull(live(blacks(202, 259, 150), shorter))
+        assertEquals(emptyList<LongRange>(), placed(blacks(202, 259, 150), shorter, strong = false, guesses = listOf(Guess(96_000L..270_000L))))
+        // Blacks in the programme, its logo faint over three pictures after the second.
+        val inside = pictures("P".repeat(90) + "FFF" + "P".repeat(57))
+        assertNull(live(blacks(358, 396, 340), inside))
+        assertEquals(emptyList<LongRange>(), placed(blacks(358, 396, 340), inside, strong = false, guesses = listOf(Guess(300_000L..450_000L))))
     }
 
     @Test
