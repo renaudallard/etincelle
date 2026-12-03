@@ -123,7 +123,7 @@ Les coupures sont trouvées de quatre façons :
   ne l'interrompent pas)
   autour d'au moins quatre noirs à moins de trois minutes l'un de l'autre, trop peu ou trop espacés
   pour une coupure seuls, c'en est une aussi, mais seulement une fois placée d'après les vignettes ;
-  seuls comptent les noirs entre la dernière vignette avec le logo et 20 s après son retour, le
+  seuls comptent les noirs entre la dernière vignette avec le logo et 20 s après la dernière sans lui, le
   générique de fin d'une émission sur fond noir pouvant en avoir juste avant les publicités. Sur Toute l'Histoire, dont les documentaires s'ouvrent sur un logo caché par une animation,
   et sur Automoto, rien ne vérifie encore où la coupure finit : elle n'est proposée que par le bouton.
 - **Logo de la chaîne**, dans les vignettes que le service garde de chaque chaîne (les autres chaînes,
