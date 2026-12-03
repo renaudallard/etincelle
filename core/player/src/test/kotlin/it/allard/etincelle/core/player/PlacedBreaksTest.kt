@@ -150,6 +150,22 @@ class PlacedBreaksTest {
     }
 
     @Test
+    fun `a piece of the programme the walk back goes over to the second black is no break`() {
+        // A 40 s piece with the logo between two blocks of adverts, three pictures without it after it:
+        // the walk back from the programme's return goes over them and over the piece to the break's
+        // second black.
+        val piece = pictures("P".repeat(25) + "A".repeat(26) + "FFF" + "L".repeat(10) + "AAA" + "P".repeat(24))
+        assertEquals(204_000L, PlacedBreaks.placed(blacks(202, 259, 150), piece).toMs)
+        assertNull(live(blacks(202, 259, 150), piece))
+        assertEquals(emptyList<LongRange>(), placed(blacks(202, 259, 150), piece, strong = false, guesses = listOf(Guess(96_000L..270_000L))))
+        // Back that early with the logo shown no longer than a break's pictures can: left as it is.
+        val shorter = pictures("P".repeat(25) + "A".repeat(26) + "FFF" + "L".repeat(9) + "AAA" + "P".repeat(25))
+        val s = blacks(202, 259, 150)
+        assertSame(s, live(s, shorter))
+        assertEquals(listOf(202_000L..259_000L), placed(s, shorter, strong = false, guesses = listOf(Guess(96_000L..270_000L))))
+    }
+
+    @Test
     fun `a programme that comes back without the show's own logo is where the break ends`() {
         // Another programme follows the adverts, with the channel's logo only, a dark picture, and
         // further on a corner that scores half the show's logo learnt before the break.
