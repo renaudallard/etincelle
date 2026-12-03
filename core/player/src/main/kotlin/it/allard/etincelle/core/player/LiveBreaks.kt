@@ -11,6 +11,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.datasource.DataSourceInputStream
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.dash.manifest.DashManifest
 import it.allard.etincelle.core.model.LiveThumbnails
 import java.io.IOException
 import java.util.TreeMap
@@ -33,7 +34,8 @@ import kotlinx.coroutines.withContext
  * during the adverts (see [BreakGuess]). It finds the whole interruption, trailers and sponsors'
  * words included, and is for the channels whose stream marks nothing, or too little: on one that
  * marks its breaks, where what it adds around them can run into the programme, it only reads the
- * pictures about the end of a marked break, for its tail (see [PlacedBreaks.tail]).
+ * pictures about the end of a marked break, for its tail (see [PlacedBreaks.tail]), which the
+ * captions about them tell too (see [LiveCaptions]).
  * An advert with something of its own in a logo's corner can pass for the programme: the break then
  * ends early, in the adverts, or is not found.
  *
@@ -47,6 +49,9 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
     private val http = DefaultHttpDataSource.Factory()
     private val step = thumbnails.intervalSec.toLong()
     private val lock = Mutex()
+
+    /** The reader of the channel's captions, for the tails of its marked breaks: kept as this is. */
+    val captions = LiveCaptions()
 
     private var logo: Logo? = null
     // Whether the earlier pictures were searched for the channel's logo, which is done once (see [kept]).
@@ -361,8 +366,8 @@ internal const val PICTURE_EVERY_S = 4
  * it is watched behind the live point, the breaks around the playhead are looked for (see
  * [LiveBreaks]) and kept up to date, for [AdSkipper.tick] to offer. With [tails], on a channel that
  * marks its breaks, only the pictures about the end of the one playback is in, nears or has just left
- * are read, for where its tail ends (see [AdBreaks.markEnd]), and nothing is guessed. Never returns;
- * to be cancelled with the screen.
+ * are read, with the captions about them (see [LiveCaptions]), for where its tail ends (see
+ * [AdBreaks.markEnd]), and nothing is guessed. Never returns; to be cancelled with the screen.
  */
 suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, window: Timeline.Window, tails: Boolean = false) {
     // The rule counts in pictures four seconds apart, as the service keeps them.
@@ -374,8 +379,18 @@ suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, win
         val at = if (tails) markEnd(player, window) else playhead
         if (playhead != null && at != null && behind > BEHIND_MS) {
             val looked = withContext(Dispatchers.IO) { breaks.around(at, playhead + behind, back = !tails) }
+            // A marked break's tail is told by the captions too (see PlacedBreaks.tail): those about
+            // the same pictures are read first, for the two to be taken together. Not by a show's own
+            // logo, which tells no tail.
+            val pictures = looked.pictures?.takeIf { tails && it.logo.channel }?.pictures
+            val manifest = player.currentManifest as? DashManifest
+            val captions = if (manifest != null && !pictures.isNullOrEmpty()) {
+                withContext(Dispatchers.IO) { breaks.captions.around(manifest, pictures.first().atMs, pictures.last().atMs) }
+            } else {
+                emptyList()
+            }
             if (!tails) guessed(looked.guesses)
-            livePictures(looked.pictures)
+            livePictures(looked.pictures, captions)
         }
         delay(LOOK_EVERY_MS)
     }

@@ -251,14 +251,119 @@ class PlacedBreaksTest {
     @Test
     fun `a marked break's tail ends 24 s before the programme comes back`() {
         // The mark ends at 300 s, in the adverts, the programme back at 400 s.
-        assertEquals(372_000L, PlacedBreaks.tail(300_000L, plain, true))
+        assertEquals(372_000L, PlacedBreaks.tail(300_000L, plain, true, null))
         // Back at the mark's end, or within 24 s of it: no tail.
-        assertNull(PlacedBreaks.tail(400_000L, plain, true))
-        assertNull(PlacedBreaks.tail(388_000L, plain, true))
+        assertNull(PlacedBreaks.tail(400_000L, plain, true, null))
+        assertNull(PlacedBreaks.tail(388_000L, plain, true, null))
         // Read by a show's own logo, or the programme not back in the pictures read: not told.
-        assertNull(PlacedBreaks.tail(300_000L, plain, false))
-        assertNull(PlacedBreaks.tail(300_000L, pictures("P".repeat(50) + "A".repeat(100)), true))
-        assertNull(PlacedBreaks.tail(300_000L, pictures("P".repeat(50) + "A".repeat(48) + "U" + "A" + "P".repeat(50)), true))
+        assertNull(PlacedBreaks.tail(300_000L, plain, false, null))
+        assertNull(PlacedBreaks.tail(300_000L, pictures("P".repeat(50) + "A".repeat(100)), true, null))
+        assertNull(PlacedBreaks.tail(300_000L, pictures("P".repeat(50) + "A".repeat(48) + "U" + "A" + "P".repeat(50)), true, null))
+    }
+
+    // The caption segments about a mark's end: of 4 s, read from fromMs to untilMs, with these cues.
+    private fun read(vararg cues: Pair<Long, String>, fromMs: Long = 0L, untilMs: Long = 600_000L) =
+        (fromMs until untilMs step 4_000L).map { t -> CaptionSegment(t, t + 4_000L, cues.filter { it.first in t until t + 4_000L }.map { Cue(it.first, it.second) }) }
+
+    @Test
+    fun `a marked break's tail ends 24 s before the first line typed live`() {
+        // The mark ends at 300 s and the pictures have the programme back at 396 s. Whole lines, as
+        // adverts and trailers have: by the pictures.
+        assertEquals(372_000L, PlacedBreaks.tail(300_000L, plain, true, read(310_000L to "Une réclame", 330_000L to "Une autre réclame")))
+        // A news programme opens without its logo, its first line typed from 360 s on.
+        val live = read(310_000L to "Une réclame", 360_200L to "Bonsoir à", 361_200L to "Bonsoir à tous,", 362_200L to "Bonsoir à tous, voici")
+        assertEquals(336_200L, PlacedBreaks.tail(300_000L, plain, true, live))
+        // Typed from the mark's end on: the programme is back there, and there is no tail.
+        assertNull(PlacedBreaks.tail(300_000L, plain, true, read(302_000L to "Bonsoir à", 303_000L to "Bonsoir à tous,")))
+        // Typed once the pictures have the programme back, or before the mark's end: by the pictures.
+        assertEquals(372_000L, PlacedBreaks.tail(300_000L, plain, true, read(396_000L to "Bonsoir à", 397_000L to "Bonsoir à tous,")))
+        assertEquals(372_000L, PlacedBreaks.tail(300_000L, plain, true, read(298_000L to "Bonsoir à", 299_000L to "Bonsoir à tous,")))
+    }
+
+    @Test
+    fun `a marked break has no tail where its captions were not read`() {
+        // Not from the mark's end, at 300 s, or not to 3 s past where the pictures have the programme
+        // back, at 396 s.
+        assertNull(PlacedBreaks.tail(300_000L, plain, true, read(fromMs = 304_000L)))
+        assertNull(PlacedBreaks.tail(300_000L, plain, true, read(untilMs = 396_000L)))
+        assertEquals(372_000L, PlacedBreaks.tail(300_000L, plain, true, read(fromMs = 300_000L, untilMs = 400_000L)))
+        // One not read on the way; one before the mark's end does not matter.
+        fun holed(atMs: Long) = read().map { if (it.startMs == atMs) CaptionSegment(it.startMs, it.endMs, null) else it }
+        assertNull(PlacedBreaks.tail(300_000L, plain, true, holed(340_000L)))
+        assertEquals(372_000L, PlacedBreaks.tail(300_000L, plain, true, holed(292_000L)))
+        // None of them at all.
+        assertNull(PlacedBreaks.tail(300_000L, plain, true, emptyList()))
+    }
+
+    @Test
+    fun `a line typed live grows out of the one before it`() {
+        fun cues(vararg lines: Pair<Long, String>) = lines.map { Cue(it.first, it.second) }
+        assertEquals(1_000L, PlacedBreaks.typed(cues(1_000L to "Générique du", 1_700L to "Générique du 13H.", 2_000L to "x")))
+        // Too short a start, too long after it, another line, or the same again: not typed.
+        assertNull(PlacedBreaks.typed(cues(1_000L to "Gén", 1_500L to "Géné")))
+        assertNull(PlacedBreaks.typed(cues(1_000L to "Bonjour.", 4_001L to "Bonjour. Oui.")))
+        assertEquals(1_000L, PlacedBreaks.typed(cues(1_000L to "Bonjour.", 4_000L to "Bonjour. Oui.")))
+        assertNull(PlacedBreaks.typed(cues(1_000L to "Bonjour.", 2_000L to "Au revoir.")))
+        assertNull(PlacedBreaks.typed(cues(1_000L to "Bonjour.", 2_000L to "Bonjour.")))
+        assertNull(PlacedBreaks.typed(emptyList()))
+    }
+
+    private fun cuesOf(ttml: String, originMs: Long = 0L) = PlacedBreaks.cues(ttml.toByteArray(), originMs)
+
+    @Test
+    fun `the cues of a caption segment are its paragraphs with something to read`() {
+        val ttml = "\u0000\u0001junk<tt xmlns=\"x\"><body><div>" +
+            "<p begin=\"498973:46:28.520\" end=\"498973:46:29.760\" region=\"r\">  <span style=\"s\">Je lui trouvais quoi ?</span> </p>" +
+            "<tt:p begin=\"498973:46:30.120\" end=\"x\"><span>*-Faites des<br/>recherches,</span></tt:p>" +
+            "<ttml:p begin=\"498973:46:31\"> </ttml:p><p end=\"1\"> </p></div></body></tt>"
+        assertEquals(listOf(Cue(1_796_305_588_520L, "Je lui trouvais quoi ?"), Cue(1_796_305_590_120L, "*-Faites des recherches,")), cuesOf(ttml))
+        // From where the segment's times count, and a no-break space as any other.
+        assertEquals(listOf(Cue(6_500L, "à côté")), cuesOf("<tt><p begin=\"0:00:01.5\">à\u00a0côté</p></tt>", 5_000L))
+        // A document with nothing in it, as the service has them where nothing is said.
+        assertEquals(emptyList<Cue>(), cuesOf("mdat<?xml version=\"1.0\" encoding=\"utf-8\"?><tt xmlns=\"http://www.w3.org/ns/ttml\" />"))
+        assertEquals(emptyList<Cue>(), cuesOf("<tt/>"))
+        // One closed as it opens has nothing to read; another name, or a closing with a space, is read.
+        assertEquals(listOf(Cue(2_000L, "b")), cuesOf("<tt><p begin=\"0:00:01\"/><px begin=\"0:00:09\">x</px><p\nbegin=\"0:00:02\">b</p ></tt>"))
+        assertEquals(listOf(Cue(3_000L, "c")), cuesOf("<ttml:tt><ttml:p begin=\"0:00:03\">c</ttml:p></ttml:tt>"))
+    }
+
+    @Test
+    fun `what is not understood of a caption segment is not read`() {
+        // No TTML document, as an error page served for one.
+        assertNull(cuesOf("<html><p begin=\"0:00:01\">x</p></html>"))
+        assertNull(cuesOf(""))
+        // A document not whole, or a paragraph left open.
+        assertNull(cuesOf("<tt><p begin=\"0:00:01\">a</p>"))
+        assertNull(cuesOf("<tt><p begin=\"0:00:01\">a</p><p begin=\"0:00:02\">b</tt>"))
+        // A paragraph to read whose begin is not told in hours, minutes and seconds, of the digits 0 to 9.
+        assertNull(cuesOf("<tt><p begin=\"0:00:01\">a</p><p end=\"1\">sans début</p></tt>"))
+        assertNull(cuesOf("<tt><p begin=\"12.5s\">a</p></tt>"))
+        assertNull(cuesOf("<tt><p begin=\"0:00:\u0663\">a</p></tt>"))
+        assertNull(cuesOf("<tt><p begin=\"1234567890:00:01\">a</p></tt>"))
+        // A CDATA section.
+        assertNull(cuesOf("<tt><p begin=\"0:00:01\"><![CDATA[Bonsoir à]]></p></tt>"))
+    }
+
+    @Test
+    fun `captions are read as far as their segments follow each other`() {
+        fun segment(startMs: Long, vararg lines: Pair<Long, String>) = CaptionSegment(startMs, startMs + 4_000L, lines.map { Cue(it.first, it.second) })
+        val unread = CaptionSegment(108_000L, 112_000L, null)
+        val all = PlacedBreaks.captions(listOf(segment(96_000L), segment(100_000L, 101_000L to "b", 100_500L to "a"), segment(104_000L, 104_000L to "cd", 104_000L to "c")), 98_000L)
+        assertEquals(108_000L, all.untilMs)
+        // In order of time, a shorter one first of two at once.
+        assertEquals(listOf(Cue(100_500L, "a"), Cue(101_000L, "b"), Cue(104_000L, "c"), Cue(104_000L, "cd")), all.cues)
+        // To the first not read, or missing.
+        assertEquals(108_000L, PlacedBreaks.captions(listOf(segment(96_000L), segment(100_000L), segment(104_000L), unread, segment(112_000L)), 98_000L).untilMs)
+        assertEquals(104_000L, PlacedBreaks.captions(listOf(segment(96_000L), segment(100_000L), segment(108_000L)), 98_000L).untilMs)
+        // Nor past one with a cue that is not of its own time, as one counted on another clock.
+        assertEquals(100_000L, PlacedBreaks.captions(listOf(segment(96_000L), segment(100_000L, 1_000L to "a"), segment(104_000L)), 98_000L).untilMs)
+        assertEquals(100_000L, PlacedBreaks.captions(listOf(segment(96_000L), segment(100_000L, 104_501L to "a"), segment(104_000L)), 98_000L).untilMs)
+        assertEquals(108_000L, PlacedBreaks.captions(listOf(segment(96_000L), segment(100_000L, 99_500L to "a", 104_500L to "b"), segment(104_000L)), 98_000L).untilMs)
+        // Nor past one of no length.
+        assertEquals(100_000L, PlacedBreaks.captions(listOf(segment(96_000L), CaptionSegment(100_200L, 100_200L, emptyList()), segment(100_200L)), 98_000L).untilMs)
+        // None about where they are asked from: nothing read.
+        assertEquals(98_000L, PlacedBreaks.captions(listOf(segment(100_000L)), 98_000L).untilMs)
+        assertEquals(98_000L, PlacedBreaks.captions(emptyList(), 98_000L).untilMs)
     }
 
     @Test

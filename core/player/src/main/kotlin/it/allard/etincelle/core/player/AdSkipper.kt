@@ -85,10 +85,12 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
 
     /**
      * The pictures of the live channel being played read about the playhead, or about the end of a
-     * marked break (see [LiveBreaks]).
+     * marked break (see [LiveBreaks]), and the caption segments read with them there (see
+     * [LiveCaptions]), none when none were.
      */
-    internal fun livePictures(found: LogoTrack.Shares?) {
+    internal fun livePictures(found: LogoTrack.Shares?, captions: List<CaptionSegment>) {
         breaks.livePictures = found
+        breaks.liveCaptions = captions
     }
 
     /** Where the marked break whose tail is looked for ends (see [AdBreaks.markEnd]). */

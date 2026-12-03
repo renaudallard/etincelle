@@ -10,6 +10,15 @@ package it.allard.etincelle.core.player
  */
 data class Picture(val atMs: Long, val logo: Double?, val show: Double?, val gone: Boolean)
 
+/** A caption cue: when it begins (ms since 1970) and what it says. */
+internal data class Cue(val atMs: Long, val text: String)
+
+/** A caption segment of a live channel, from [startMs] to [endMs]: its [cues], null when it was not read. */
+internal class CaptionSegment(val startMs: Long, val endMs: Long, val cues: List<Cue>?)
+
+/** The captions of a live channel read (see [PlacedBreaks.captions]): [cues] in order of time, as far as [untilMs]. */
+internal class Said(val untilMs: Long, val cues: List<Cue>)
+
 /**
  * Which of a recording's breaks by the blacks between its adverts (see [Separators]) count, and
  * where its pictures put their edges, on the channels where those were checked (see
@@ -98,6 +107,32 @@ internal object PlacedBreaks {
     // the TF1 channels a programme comes back under a banner of its title that hides the logo for 12
     // to 16 s. Each of the 38 tails checked by eye in December 2026 so ended 12 s or more before it.
     private const val TAIL_EARLY_MS = 24_000L
+
+    // Captions typed live, as a programme broadcast live has them, come a few words at a time, each
+    // line growing out of the one before it within seconds, where adverts, trailers and recorded
+    // programmes have whole lines: a line of TYPED_LEAST characters or more that the next begins with
+    // and adds to, within TYPED_WITHIN_MS of it. On TF1 in December 2026, the 13 o'clock news opens
+    // with no logo for 40 s and a tail ended 8 and 12 s into it; its first line is typed 8 s after it
+    // opens. Of 214 tails on the five channels, 12 had such lines, all in a programme, and only that
+    // one before its logo was back. Caption segments follow each other within TYPED_GAP_MS where none
+    // is missing, and a cue begins in its own segment, within TYPED_GAP_MS too (all 243 000 of two
+    // days on the five channels did).
+    private const val TYPED_LEAST = 4
+    private const val TYPED_WITHIN_MS = 3_000L
+    private const val TYPED_GAP_MS = 500L
+
+    // The TTML of a caption segment, in classes that are the same on every platform and as the cast
+    // receiver's: the document's end (its closing, or the opening of one with nothing in it, closed
+    // at once), a paragraph's opening with its attributes, its closing, its begin.
+    private const val PREFIX = "(?:[A-Za-z][A-Za-z0-9_.-]*:)?"
+    private val END = Regex("</${PREFIX}tt[ \\t\\r\\n]*>|<${PREFIX}tt(?:[ \\t\\r\\n][^<>]*)?/>")
+    private val OPEN = Regex("<${PREFIX}p((?:[ \\t\\r\\n][^<>]*)?)>")
+    private val CLOSE = Regex("</${PREFIX}p[ \\t\\r\\n]*>")
+    private val BEGIN = Regex("[ \\t\\r\\n]begin=\"([0-9]{1,9}):([0-9]{1,2}):([0-9]{1,2}(?:\\.[0-9]{1,9})?)\"")
+    private val TAG = Regex("<[^<>]*>")
+
+    // White space as the cast receiver's JavaScript has it, for the two to read the same lines.
+    private val SPACE = Regex("[\\s\\u000b\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+")
 
     /**
      * How the break [s] stands against the [pictures] of its recording (in order, none outside the
@@ -276,17 +311,84 @@ internal object PlacedBreaks {
     private fun overlap(a: SeparatedBreak, b: SeparatedBreak): Boolean = a.firstMs < b.range.last && a.range.last > b.firstMs
 
     /**
+     * The cues of a caption [segment], a TTML document in its container: each paragraph with
+     * something to read, at its begin (hours, minutes and seconds, of so many digits at most) counted
+     * from [originMs], its text without its tags, in the order they come; null when it does not hold
+     * such a document to its end, as an error page served for one, or with a CDATA section, a
+     * paragraph left open, or one to read whose begin is not told so: what is not understood is not
+     * read. Read in one pass.
+     */
+    fun cues(segment: ByteArray, originMs: Long): List<Cue>? {
+        val text = String(segment, Charsets.UTF_8)
+        if (!END.containsMatchIn(text) || "<![CDATA[" in text) return null
+        val out = ArrayList<Cue>()
+        var from = 0
+        while (true) {
+            val open = OPEN.find(text, from) ?: break
+            from = open.range.last + 1
+            // One closed as it opens has nothing to read.
+            if (open.groupValues[1].endsWith('/')) continue
+            val close = CLOSE.find(text, from) ?: return null
+            val words = SPACE.replace(TAG.replace(text.substring(from, close.range.first), " "), " ").trim(' ')
+            if (words.isNotEmpty()) {
+                val (hours, minutes, seconds) = (BEGIN.find(open.groupValues[1]) ?: return null).destructured
+                out += Cue(originMs + hours.toLong() * 3_600_000L + minutes.toLong() * 60_000L + Math.round(seconds.toDouble() * 1000), words)
+            }
+            from = close.range.last + 1
+        }
+        return out
+    }
+
+    /**
+     * The captions read over the caption [segments] listed, in order of time, from [fromMs] on: their
+     * cues in order of time, a shorter one first of two at once, as far as the segments read follow
+     * each other from [fromMs]: to the first not read, missing, of no length, or with a cue that is
+     * not of its own time, as one counted on another clock would be.
+     */
+    fun captions(segments: List<CaptionSegment>, fromMs: Long): Said {
+        var untilMs = fromMs
+        val cues = ArrayList<Cue>()
+        for (s in segments) {
+            if (s.endMs <= untilMs) continue
+            if (s.cues == null || s.endMs <= s.startMs || s.startMs > untilMs + TYPED_GAP_MS) break
+            if (s.cues.any { it.atMs < s.startMs - TYPED_GAP_MS || it.atMs > s.endMs + TYPED_GAP_MS }) break
+            cues += s.cues
+            untilMs = s.endMs
+        }
+        return Said(untilMs, cues.sortedWith(compareBy<Cue> { it.atMs }.thenBy { it.text.length }))
+    }
+
+    /**
+     * The time of the first of [cues], in order of time, that the next grows out of, as a line typed
+     * live does (see [TYPED_LEAST]); null when none does.
+     */
+    fun typed(cues: List<Cue>): Long? =
+        cues.zipWithNext().firstOrNull { (a, b) ->
+            a.text.length >= TYPED_LEAST && b.text.length > a.text.length && b.text.startsWith(a.text) && b.atMs - a.atMs <= TYPED_WITHIN_MS
+        }?.first?.atMs
+
+    /**
      * Where the break the stream marks to end at [endMs] ends with its tail, by the [pictures] read
      * about there: [TAIL_EARLY_MS] before the programme comes back after it (see [placed]), where
      * that is later than [endMs]; null where they do not tell, the logo they were read by is not the
      * channel's ([channel]), or the programme is back by then. On TF1, TMC, TFX, TF1 Séries Films and
      * LCI in December 2026, the channel's own adverts, trailers and sponsors' cards followed those the
-     * stream marks, which the service puts in, for 10 s to 8 minutes.
+     * stream marks, which the service puts in, for 10 s to 8 minutes. With the caption segments read
+     * about there ([read], as [captions] takes them), the programme is back by the first line typed
+     * live after [endMs], when that comes before the pictures have it back; null where they were not
+     * read from [endMs] to [TYPED_WITHIN_MS] past there, a line typed then still telling: so with
+     * none of them. With null for them, by the pictures alone, as a test asks.
      */
-    fun tail(endMs: Long, pictures: List<Picture>, channel: Boolean): Long? {
+    fun tail(endMs: Long, pictures: List<Picture>, channel: Boolean, read: List<CaptionSegment>?): Long? {
         if (!channel) return null
         val to = placed(SeparatedBreak(endMs..endMs, endMs), pictures).toMs ?: return null
-        return (to - TAIL_EARLY_MS).takeIf { it > endMs }
+        var back = to
+        if (read != null) {
+            val said = captions(read, endMs)
+            if (said.untilMs < to + TYPED_WITHIN_MS) return null
+            typed(said.cues.filter { it.atMs >= endMs })?.takeIf { it < to }?.let { back = it }
+        }
+        return (back - TAIL_EARLY_MS).takeIf { it > endMs }
     }
 
     // Whether the pictures of a break have the logo away from enough of them, the first soon enough

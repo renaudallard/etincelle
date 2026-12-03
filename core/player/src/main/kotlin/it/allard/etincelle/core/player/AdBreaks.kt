@@ -62,7 +62,7 @@ data class AdBreak(
  * and on M6 and Gulli, with [separated], by the blacks between their adverts.
  * A channel that marks its breaks is told nothing more (see PlaybackSource.breakPictures), but on a
  * few the tail after each, where its pictures show the programme is not back yet at the mark's end
- * (see PlaybackSource.tailPictures).
+ * (see PlaybackSource.tailPictures), nor do its captions, read with them (see [LiveCaptions]).
  *
  * One instance per player screen: the breaks are worked out again only when the manifest changes.
  */
@@ -110,6 +110,13 @@ class AdBreaks {
     internal var livePictures: LogoTrack.Shares? = null
 
     /**
+     * The caption segments read with those pictures about the end of a marked break (see
+     * [LiveCaptions]), as [PlacedBreaks.tail] takes them: none before any were read, which tells no
+     * tail.
+     */
+    internal var liveCaptions: List<CaptionSegment> = emptyList()
+
+    /**
      * Where playback is, in the time of a break's [AdBreak.id]: the time of day on a live stream, the
      * position in a recording; null when not known. [window] as for [current].
      */
@@ -138,10 +145,12 @@ class AdBreaks {
         val source = player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource
         val pictures = livePictures
         // What the stream marks is exact, and comes first, with its tail where the pictures read about
-        // its end show one (see PlaybackSource.tailPictures).
+        // its end show one (see PlaybackSource.tailPictures), and its captions, read with them, do
+        // not have the programme back sooner.
         val tails = pictures?.takeIf { source?.tailPictures != null }
+        val captions = liveCaptions
         marked(player)?.let { marks ->
-            markedBreak(at, start, live, marks) { end -> tails?.let { PlacedBreaks.tail(end, it.pictures, it.logo.channel) } }?.let { return it }
+            markedBreak(at, start, live, marks) { end -> tails?.let { PlacedBreaks.tail(end, it.pictures, it.logo.channel, captions) } }?.let { return it }
         }
         val place = source?.placedBreaks == true
         return guessedBreak(at, start, live, guessed, liveSeparated(separated, separatorEnds, pictures?.pictures, pictures?.logo?.channel == true, place, pictures?.logo?.placing == true))

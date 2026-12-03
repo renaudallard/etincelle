@@ -778,7 +778,7 @@ fun SettingsScreen(
                         "et d'après les noirs qui séparent les publicités, une fois leur fin vue sur les vignettes, " +
                         "sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18, " +
                         "et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée " +
-                        "(publicités et bandes-annonces de la chaîne) d'après les vignettes. " +
+                        "(publicités et bandes-annonces de la chaîne) d'après les vignettes et les sous-titres. " +
                         "Peut couper la fin d'un générique ou quelques secondes d'émission.",
                 ),
                 Triple(
