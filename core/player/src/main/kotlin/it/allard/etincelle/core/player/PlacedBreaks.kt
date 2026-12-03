@@ -221,26 +221,32 @@ internal object PlacedBreaks {
      * without it to the last, over [AWAY_OVER] or fewer in a row with it or not read: [AWAY_BLACKS] or
      * more of them, each counted once, none more than [AWAY_GAP_MS] from the next, after the picture
      * before the first and up to [AWAY_AROUND_MS] after the last, as [Separators.found] gives a break;
-     * none that lies over one of [separated], as it gives them, or over another so found. To be kept
-     * once placed (see AdBreaks.liveSeparated).
+     * none that lies over one of [separated], as it gives them, or over another so found. Only a
+     * stretch that follows a picture read with the logo: one that begins the pictures read, as when
+     * the playback starts in it, or follows one not read, may have begun long before, past
+     * [BreakGuess.LOGO_MAX_MS]. To be kept once placed (see AdBreaks.liveSeparated).
      */
     fun awaySeparated(ends: List<Long>, pictures: List<Picture>, stepMs: Long, separated: List<SeparatedBreak>): List<SeparatedBreak> {
         val stretches = ArrayList<LongRange>()
         var from = -1L
         var to = -1L
         var showing = 0
-        for (p in pictures) {
+        var after = false
+        for ((i, p) in pictures.withIndex()) {
             if (p.logo != null && p.gone) {
-                if (from < 0) from = p.atMs
+                if (from < 0) {
+                    from = p.atMs
+                    after = i > 0 && pictures[i - 1].logo != null && !pictures[i - 1].gone
+                }
                 to = p.atMs
                 showing = 0
             } else if (from >= 0 && ++showing > AWAY_OVER) {
-                stretches += from..to
+                if (after) stretches += from..to
                 from = -1L
                 showing = 0
             }
         }
-        if (from >= 0) stretches += from..to
+        if (from >= 0 && after) stretches += from..to
         val sorted = ends.sorted()
         val out = ArrayList<SeparatedBreak>()
         for (stretch in stretches) {

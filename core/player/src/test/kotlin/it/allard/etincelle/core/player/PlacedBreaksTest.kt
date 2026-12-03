@@ -286,6 +286,15 @@ class PlacedBreaksTest {
     }
 
     @Test
+    fun `not a stretch that begins the pictures read or follows one not read`() {
+        // The playback started in it: how long the logo was away before is not known.
+        assertEquals(emptyList<SeparatedBreak>(), away(four, pictures("A".repeat(100) + "P".repeat(50))))
+        assertEquals(emptyList<SeparatedBreak>(), away(four, pictures("P".repeat(49) + "U" + "A".repeat(50) + "P".repeat(50))))
+        // After the first picture read, with the logo.
+        assertEquals(listOf(blacks(250, 300, 216)), away(four, pictures("P" + "A".repeat(99) + "P".repeat(50))))
+    }
+
+    @Test
     fun `its blacks are those after the picture before it to 20 s past it, each once`() {
         assertEquals(listOf(blacks(250, 300, 198)), away(listOf(196.0, 198.0, 250.0, 300.0, 416.0, 417.0), plain))
         // One found in two renditions.
