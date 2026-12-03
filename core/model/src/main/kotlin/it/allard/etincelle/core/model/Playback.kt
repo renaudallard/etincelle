@@ -121,11 +121,12 @@ private val SEPARATED_CHANNELS = setOf("600045", "600058", "600137", "600138", "
 // without its logo for 12 to 20 s, nor the channels with too few recordings to tell.
 private val PLACED_CHANNELS = setOf("600021", "600045", "602425")
 
-// Live, Paris Première, M6, Gulli, Canal J, TIJI and AB 1: every break of theirs the pictures placed
-// over a morning on 1 December 2026 (6 and 5 on the first two, 51 on the other four) landed before
-// the programme, by eye. Not Toute l'Histoire, whose documentaries open with the logo hidden under an
-// animation (2 of 4 landed 16 s into the opening), nor Automoto (two breaks in twelve hours).
-private val LIVE_PLACED_CHANNELS = setOf("600021", "600045", "600058", "600137", "600138", "600006")
+// Live, Paris Première, M6, Gulli, Canal J, TIJI, AB 1 and Automoto: every break of theirs the
+// pictures placed landed before the programme, by eye: over a morning on 1 December 2026 (6 and 5 on
+// the first two, 51 on the next four), and the 68 of Automoto from 1 to 3 December, 8 to 30 s before
+// it. Not Toute l'Histoire, whose documentaries can open with the logo hidden for 20 s or more under
+// an animation or their credits (one of 27 placed from 1 to 3 December landed 8 s into the opening).
+private val LIVE_PLACED_CHANNELS = setOf("600021", "600045", "600058", "600137", "600138", "600006", "600027")
 
 /**
  * The service's sheets of pictures of a recording, one every [intervalMs], for one whose stream has
