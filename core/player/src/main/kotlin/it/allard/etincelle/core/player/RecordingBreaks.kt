@@ -12,8 +12,6 @@ import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.Util
-import androidx.media3.datasource.DataSourceInputStream
-import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.dash.manifest.DashManifest
 import androidx.media3.exoplayer.dash.manifest.Representation
@@ -25,15 +23,11 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 
 /**
  * Finds the ad breaks of a recording, so that one being watched can be skipped: a recording is one
@@ -226,26 +220,7 @@ object RecordingBreaks {
 
     // Asked twice: one that fails for a moment would otherwise have the whole search made again, and
     // all of it downloaded again.
-    private fun fetch(uri: Uri): ByteArray? = fetchOnce(uri) ?: fetchOnce(uri)
-
-    private fun fetchOnce(uri: Uri): ByteArray? = try {
-        DataSourceInputStream(http.createDataSource(), DataSpec(uri)).use { it.readBytes() }
-    } catch (e: IOException) {
-        null
-    }
-
-    // Runs [work] on each of [items], [atOnce] at a time, on the caller's (IO) threads.
-    private suspend fun <T, R> each(items: List<T>, atOnce: Int, work: (Int, T) -> R): List<R> = coroutineScope {
-        val gate = Semaphore(atOnce)
-        items.mapIndexed { i, item ->
-            async {
-                gate.withPermit {
-                    ensureActive()
-                    work(i, item)
-                }
-            }
-        }.awaitAll()
-    }
+    private fun fetch(uri: Uri): ByteArray? = http.bytes(uri) ?: http.bytes(uri)
 
     // A recording's breaks by its captions, which tell nothing past untilMs.
     private class Captions(val breaks: List<LongRange>, val untilMs: Long)
