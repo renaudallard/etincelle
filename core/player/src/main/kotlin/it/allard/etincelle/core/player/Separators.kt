@@ -35,9 +35,10 @@ import kotlinx.coroutines.withContext
  * separator to the one before its last, and [firstMs] where its first one ends (ms since 1970, or the
  * position in a recording), for where the break began. [placed] where its pictures place it (see
  * [PlacedBreaks]): in a recording from where the programme stops, live from its second separator,
- * to where the programme comes back, two pictures sooner live or with a faint logo.
+ * to where the programme comes back, two pictures sooner live or with a faint logo. [weak] where they
+ * place it by a channel logo learnt too faintly to skip it unasked (see PlacedBreaks.live).
  */
-data class SeparatedBreak(val range: LongRange, val firstMs: Long, val placed: LongRange? = null)
+data class SeparatedBreak(val range: LongRange, val firstMs: Long, val placed: LongRange? = null, val weak: Boolean = false)
 
 /**
  * The ad breaks of M6, Gulli and a few others (see PlaybackSource.separatedBreaks) as their streams

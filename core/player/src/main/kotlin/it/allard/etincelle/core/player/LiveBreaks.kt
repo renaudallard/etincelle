@@ -141,7 +141,11 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
         lowerScores.headMap(at - KEPT_S).clear()
         glances.headMap(at - KEPT_S).clear()
         missed.keys.removeAll { it < at - KEPT_S }
-        return Looked(BreakGuess.logoBreaks(gone, first * 1000, step * 1000, lowerGone, seen, logo.channel), LogoTrack.Shares(logo, pictures))
+        // Sure only by the channel's logo learnt clearly enough (see Logo.placing): a fainter one can
+        // read as gone over the programme with the logo on screen. Its breaks keep the edges their
+        // anchors draw in, which end them sooner.
+        val guesses = BreakGuess.logoBreaks(gone, first * 1000, step * 1000, lowerGone, seen, logo.channel)
+        return Looked(if (logo.placing) guesses else guesses.map { it.copy(sure = false) }, LogoTrack.Shares(logo, pictures))
     }
 
     // The pictures read, without a gap, around [at]: the time of the first, and whether each is

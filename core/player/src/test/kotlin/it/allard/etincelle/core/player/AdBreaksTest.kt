@@ -225,7 +225,7 @@ class AdBreaksTest {
         // Pictures 4 s apart from 0, the logo away from 200 to 396 s, four blacks there.
         val pictures = List(150) { i -> if (i in 50 until 100) Picture(i * 4_000L, 0.05, null, true) else Picture(i * 4_000L, 1.0, null, false) }
         val ends = listOf(216_000L, 250_000L, 300_000L, 350_000L)
-        val found = AdBreaks.liveSeparated(emptyList(), ends, pictures, channel = true, place = true)
+        val found = AdBreaks.liveSeparated(emptyList(), ends, pictures, channel = true, place = true, placing = true)
         assertEquals(listOf(SeparatedBreak(250_000L..300_000L, 216_000L, placed = 250_000L..388_000L)), found)
         val within = AdBreaks.guessedBreak(260_000L, 0L, 10_000_000L, emptyList(), found)!!
         assertTrue(within.separated && within.sure)
@@ -233,16 +233,23 @@ class AdBreaksTest {
         // A break by six blacks is placed as before, and none is found over it.
         val six = SeparatedBreak(232_000L..368_000L, 216_000L)
         val more = listOf(216_000L, 232_000L, 260_000L, 300_000L, 368_000L, 380_000L)
-        assertEquals(listOf(six.copy(placed = 232_000L..388_000L)), AdBreaks.liveSeparated(listOf(six), more, pictures, channel = true, place = true))
+        assertEquals(listOf(six.copy(placed = 232_000L..388_000L)), AdBreaks.liveSeparated(listOf(six), more, pictures, channel = true, place = true, placing = true))
         // Not before the programme is back in the pictures read, while one by more blacks is kept as it is.
         val ending = pictures.take(100)
-        assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), ends, ending, channel = true, place = true))
+        assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), ends, ending, channel = true, place = true, placing = true))
         val open = SeparatedBreak(500_000L..560_000L, 480_000L)
-        assertEquals(listOf(open), AdBreaks.liveSeparated(listOf(open), ends, ending, channel = true, place = true))
+        assertEquals(listOf(open), AdBreaks.liveSeparated(listOf(open), ends, ending, channel = true, place = true, placing = true))
         // None by a show's own logo, nor where breaks are not placed, nor without pictures.
-        assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), ends, pictures, channel = false, place = true))
-        assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), ends, pictures, channel = true, place = false))
-        assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), ends, null, channel = true, place = true))
+        assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), ends, pictures, channel = false, place = true, placing = false))
+        assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), ends, pictures, channel = true, place = false, placing = true))
+        assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), ends, null, channel = true, place = true, placing = true))
+        // By the channel's logo learnt too weakly: placed as by a stronger one, but weak, offered and not sure.
+        assertEquals(listOf(SeparatedBreak(250_000L..300_000L, 216_000L, placed = 250_000L..388_000L, weak = true)), AdBreaks.liveSeparated(emptyList(), ends, pictures, channel = true, place = true, placing = false))
+        val weak = AdBreaks.liveSeparated(listOf(six), more, pictures, channel = true, place = true, placing = false)
+        assertEquals(listOf(six.copy(placed = 232_000L..388_000L, weak = true)), weak)
+        val offered = AdBreaks.guessedBreak(260_000L, 0L, 10_000_000L, emptyList(), weak)!!
+        assertTrue(offered.separated && !offered.sure)
+        assertEquals(388_000L, offered.endMs)
     }
 
     @Test

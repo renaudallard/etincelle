@@ -85,7 +85,7 @@ rien demander, sauf dans une coupure où l'on est revenu en arrière :
 |---|---|
 | **Non** (par défaut) | rien : le bouton est toujours proposé |
 | **Coupures signalées** | les coupures que la chaîne signale : groupes TF1 et France Télévisions exactement, groupe RMC et BFMTV d'après la forme de leurs coupures, ou d'après les publicités que le service place lui-même dans une coupure diffusée pendant qu'on regarde |
-| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18, et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo |
+| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18, et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo |
 
 Les coupures sont trouvées de quatre façons :
 
@@ -111,7 +111,8 @@ Les coupures sont trouvées de quatre façons :
   s'arrête deux vignettes (8 s) avant le retour de l'émission d'après les vignettes, une émission
   pouvant commencer avant que son logo se montre, et seulement d'après le logo de la chaîne, celui
   d'une émission pouvant revenir après elle ; elle n'est passée sans le demander qu'une fois ce retour
-  vu : les noirs continuent parfois dans l'émission. Pour trouver ce retour, une vignette où le logo
+  vu, les noirs continuant parfois dans l'émission, et par un logo de la chaîne appris assez
+  nettement : un logo appris trop faiblement peut sembler absent alors qu'il est à l'image. Pour trouver ce retour, une vignette où le logo
   se voit à peine (0,4 de sa part habituelle) compte comme l'émission, comme au générique en noir et
   blanc d'un documentaire, et une ou deux vignettes sans logo ne comptent pas quand il se montre juste
   avant, ni trois quand la vignette d'avant le montre aussi nettement que l'émission, comme au
@@ -130,7 +131,8 @@ Les coupures sont trouvées de quatre façons :
   sauf Arte, qui n'a pas de publicité) : une estimation, proposée dès le départ du logo, ou dès le
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces
   viennent souvent avant), qui s'arrête une demi-minute avant le retour du logo, 24 secondes pour une
-  coupure presque sûre. Si elle s'arrête au milieu des publicités entre les noirs, elle ne va plus
+  coupure presque sûre, qu'un logo appris trop faiblement ne donne pas. Si elle s'arrête au milieu des
+  publicités entre les noirs, elle ne va plus
   loin que sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 et Automoto, une fois ces noirs placés d'après les
   vignettes, et alors jusqu'à deux vignettes avant le retour de l'émission : ailleurs, la fin des noirs
   peut tomber dans l'émission. Mieux vaut voir les dernières publicités que perdre le début de l'émission.

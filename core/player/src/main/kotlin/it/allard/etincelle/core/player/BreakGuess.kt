@@ -527,6 +527,9 @@ internal class Logo(
     /** The channel's, [PlacedBreaks.STRONG_LOGO] strong at least: where it is gone tells where a programme stops. */
     val strong: Boolean get() = channel && strength >= PlacedBreaks.STRONG_LOGO
 
+    /** The channel's, [PlacedBreaks.PLACING_LOGO] strong at least: the live pictures make breaks sure by it. */
+    val placing: Boolean get() = channel && strength >= PlacedBreaks.PLACING_LOGO
+
     /** Whether [pictures], as luma row by row, show it often enough for it to be theirs still. */
     fun seenIn(pictures: List<ByteArray>, share: Double) = pictures.count { score(it) >= BreakGuess.GONE * usual } >= share * pictures.size
 

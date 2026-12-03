@@ -4,8 +4,10 @@
 package it.allard.etincelle.core.player
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlacedBreaksTest {
@@ -229,6 +231,21 @@ class PlacedBreaksTest {
         val across = SeparatedBreak(3_600_000L..3_800_000L, 3_580_000L)
         assertEquals(listOf(first), PlacedBreaks.counted(listOf(first, programme, across), guesses, null, 4_000L, true, false))
         assertEquals(emptyList<SeparatedBreak>(), PlacedBreaks.counted(listOf(first), emptyList(), null, 4_000L, true, false))
+    }
+
+    @Test
+    fun `the live pictures make breaks sure only by the channel's logo learnt strongly enough`() {
+        fun logo(channel: Boolean, strength: Double) = Logo(1, IntArray(0), IntArray(0), 1.0, null, channel, strength)
+        assertFalse(logo(true, 29.9).placing)
+        assertTrue(logo(true, PlacedBreaks.PLACING_LOGO).placing)
+        assertFalse(logo(false, 80.0).placing)
+        // By one learnt weaker, a break is placed as by a stronger one, but weak; one the pictures drop is
+        // dropped still.
+        assertEquals(blacks(232, 368, 216).copy(placed = 232_000L..388_000L, weak = true), PlacedBreaks.live(blacks(232, 368, 216), plain, 4_000L, channel = true, placing = false))
+        val kept = pictures("P".repeat(50) + "A".repeat(36) + "P".repeat(64))
+        assertEquals(blacks(232, 468, 216).copy(placed = 232_000L..332_000L, weak = true), PlacedBreaks.live(blacks(232, 468, 216), kept, 4_000L, channel = true, placing = false))
+        val forecast = pictures("P".repeat(50) + "A".repeat(14) + "P".repeat(15) + "A".repeat(14) + "P".repeat(57))
+        assertNull(PlacedBreaks.live(blacks(204, 364, 200), forecast, 4_000L, channel = true, placing = false))
     }
 
     @Test

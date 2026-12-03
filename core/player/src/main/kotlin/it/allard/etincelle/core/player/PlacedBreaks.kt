@@ -28,8 +28,8 @@ data class Picture(val atMs: Long, val logo: Double?, val show: Double?, val gon
  * so placed was checked on the pictures: on the cards before and after the adverts, or a picture
  * late before them and early after them, once a dark picture before them (4 s). On TFX the
  * programme comes back with no logo for 12 to 20 s, hence only the channels checked. A live
- * channel's break ends [WEAK_EARLY] pictures sooner with any logo, and only by the channel's (see
- * [live]).
+ * channel's break ends [WEAK_EARLY] pictures sooner with any logo, only by the channel's, and is sure
+ * only by one learnt [PLACING_LOGO] strong at least (see [live]).
  */
 internal object PlacedBreaks {
     const val BREAK_GONE = 0.25
@@ -37,6 +37,14 @@ internal object PlacedBreaks {
     private const val RUN = 5
     const val STRONG_LOGO = 40.0
     private const val WEAK_EARLY = 2
+
+    // The live pictures make a break sure, by the blacks or by the logo, only by the channel's logo
+    // learnt this strong at least: a weaker one can score under half its share over the programme
+    // with the logo on screen. On M6 in December 2026, one learnt at 25 scored 0.21 to 0.44 over a
+    // programme's opening and a break was placed 20 s into it; the 13 other breaks placed by one
+    // under 30, on M6 and Gulli, landed before the programme, most in the adverts. Not a marked
+    // break's tail: the 12 so ended by one under 30 on TF1 and TFX, of 256, ended in the adverts.
+    const val PLACING_LOGO = 30.0
 
     // A break placed by its pictures must have the logo away within this long of its second black:
     // then that black is in the adverts, not one of the programme's that the run of blacks took in.
@@ -199,18 +207,20 @@ internal object PlacedBreaks {
      * blacks joined to the adverts on both sides, which is then no break by them, or have the
      * programme back by its second black, where a skip by its blacks would only go over some of it;
      * [s] itself where they do not tell yet, as before the programme is back, or where the logo they
-     * were read by is not the channel's, learnt in an upper corner ([channel]), but a show's own:
-     * that may come back after its programme does (on M6 in December 2026, 12 s after it). Not where
-     * it begins: before its second black, the end of a programme and its credits can pass for its
-     * start.
+     * were read by is not the channel's, learnt in an upper corner ([channel]), but a show's own: that
+     * may come back after its programme does (on M6 in December 2026, 12 s after it). By the
+     * channel's learnt weaker than [PLACING_LOGO] ([placing]), which scores little over some of the
+     * programme and so can see it back late, placed as by a stronger one but [SeparatedBreak.weak]:
+     * offered, not skipped unasked. Not where it begins: before its second black, the end of a
+     * programme and its credits can pass for its start.
      */
-    fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean): SeparatedBreak? {
+    fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel): SeparatedBreak? {
         if (!channel) return s
         val p = placed(s, pictures)
         val to = back(p, stepMs, strong = false)
         if (to == null || !agree(p)) return s
-        if (to <= s.range.first) return null
-        return if (shownMs(pictures, s.range.first..to) <= INNER_MS) s.copy(placed = s.range.first..to) else null
+        if (to <= s.range.first || shownMs(pictures, s.range.first..to) > INNER_MS) return null
+        return s.copy(placed = s.range.first..to, weak = !placing)
     }
 
     /**
