@@ -36,7 +36,8 @@ import kotlinx.coroutines.withContext
  * position in a recording), for where the break began. [placed] where its pictures place it (see
  * [PlacedBreaks]): in a recording from where the programme stops, live from its second separator,
  * to where the programme comes back, two pictures sooner live or with a faint logo. [weak] where they
- * place it by a channel logo learnt too faintly to skip it unasked (see PlacedBreaks.live).
+ * place it by a channel logo learnt too faintly to skip it unasked as a sure one (see
+ * PlacedBreaks.live).
  */
 data class SeparatedBreak(val range: LongRange, val firstMs: Long, val placed: LongRange? = null, val weak: Boolean = false)
 

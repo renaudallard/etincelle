@@ -19,10 +19,10 @@ private const val SURE_AFTER_MS = 12_000L
 /**
  * What a player screen does about the ad break playback is in (see [AdBreaks]): as the settings ask
  * ([skip]), a break is skipped to its end once there is somewhere to skip to, a guessed one only
- * once playback is some seconds into it, unless found by the blacks between its adverts, and a
- * marked one past its mark's end, over its tail, only where the sure ones are; otherwise, and for a
- * break gone back into, for as long as playback stays in it, it is handed to the screen to offer
- * with a button.
+ * once playback is some seconds into it, unless found by the blacks between its adverts, one not
+ * sure only where every break is and to where the button would go, and a marked one past its mark's
+ * end, over its tail, only where the sure ones, or all, are; otherwise, and for a break gone back
+ * into, for as long as playback stays in it, it is handed to the screen to offer with a button.
  *
  * Gone back into is told from a seek backwards, which this hears as a listener of the player: someone
  * who rewinds into the ads, or within them, wants to see them, or to get past them backwards, and
@@ -113,13 +113,18 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
         }
         val ad = breaks.current(player, window) ?: return null
         if (!ad.skippable) return null
-        // A guessed break is skipped unasked only when sure and asked for: a wrong guess loses programme.
-        val auto = if (ad.guessed) skip == SkipAds.SURE && ad.sure else skip != SkipAds.OFF
+        // A guessed break is skipped unasked only when sure and asked for, or with all asked for: a wrong
+        // guess loses programme.
+        val auto = if (ad.guessed) (skip == SkipAds.SURE && ad.sure) || skip == SkipAds.ALL else skip != SkipAds.OFF
         if (!auto || (ad.id <= backTo && player.isCurrentMediaItemLive == backToLive)) return ad
         if (ad.guessed && !ad.separated && player.currentPosition < ad.startMs + SURE_AFTER_MS) return ad
-        // A marked break's tail is skipped unasked only with the sure ones, and offered once past its mark,
-        // or on its last second, as a break is.
-        val to = if (skip == SkipAds.SURE) ad.endMs else ad.markedEndMs
+        // A marked break's tail is skipped unasked only with the sure ones or all, and offered once past its
+        // mark, or on its last second, as a break is. A guessed one not sure goes where the button would.
+        val to = when {
+            skip == SkipAds.MARKED -> ad.markedEndMs
+            ad.guessed && !ad.sure -> ad.askedEndMs
+            else -> ad.endMs
+        }
         if (player.currentPosition >= to - AdBreaks.LAST_MOMENT_MS) return ad
         player.seekTo(to)
         return null

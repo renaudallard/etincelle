@@ -17,14 +17,14 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * the break began (epoch ms), stays. [skippable] when there is somewhere to skip to: it has ended
  * before the live point, and is not on its last second. [guessed] when the stream does not say it
  * is one, as in a recording (see [RecordingBreaks]) or by a live channel's pictures (see
- * [LiveBreaks]): for a button to offer, and to skip unasked only when [sure] and the settings
- * allow it (see [SkipAds]). [separated] when found by the blacks between its adverts (see
- * [Separators]): both its ends are then in the adverts, or where its pictures place them (see
- * [PlacedBreaks]), and it is sure only once so placed. A
+ * [LiveBreaks]): for a button to offer, and to skip unasked when [sure] and the settings allow it,
+ * or when they ask for every one (see [SkipAds]). [separated] when found by the blacks between its
+ * adverts (see [Separators]): both its ends are then in the adverts, or where its pictures place
+ * them (see [PlacedBreaks]), and it is sure only once so placed. A
  * skip asked for goes to [askedEndMs], which is [endMs] but where such a break lies in one by the
  * logo that is taken to end later (see [AdBreaks.askedEnd]). [markedEndMs] is where the stream's mark
  * ends: a marked break's [endMs] lies further on where its pictures show its tail does (see
- * [PlacedBreaks.tail]), which is skipped unasked only where the sure ones are.
+ * [PlacedBreaks.tail]), which is skipped unasked only where the sure ones, or all, are.
  */
 data class AdBreak(
     val startMs: Long,
@@ -323,7 +323,7 @@ class AdBreaks {
          * where one of [guesses] by the logo that it lies in is taken to end, [end], when later, as the
          * cards and trailers after the last advert go too; null when none goes further. Pressed earlier
          * in the logo's break, a skip goes there already. Only a break not placed is asked so, and one
-         * is never skipped unasked.
+         * is skipped unasked only where every break is (see [SkipAds.ALL]), to there.
          */
         fun askedEnd(s: SeparatedBreak, guesses: List<Guess>, end: (Guess) -> Long): Long? =
             guesses.filter { it.range.first < s.range.last }.map(end).filter { it > s.range.last }.maxOrNull()

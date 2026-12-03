@@ -605,8 +605,8 @@ fun TvSettingsScreen(
                 Text(if (autoUpdate) "Mises à jour automatiques : oui" else "Mises à jour automatiques : non")
             }
         }
-        // In time shift, which ad breaks are skipped without asking: none, those the stream marks, or
-        // those and the sure guessed ones. The others are offered with a pill and OK. OK goes round.
+        // In time shift, which ad breaks are skipped without asking: none, those the stream marks, those
+        // and the sure guessed ones, or all. The others are offered with a pill and OK. OK goes round.
         var skipAds by remember { mutableStateOf(TvPrefs.skipAds(context)) }
         TvButton(
             onClick = {
@@ -620,6 +620,7 @@ fun TvSettingsScreen(
                     SkipAds.OFF -> "non"
                     SkipAds.MARKED -> "coupures signalées"
                     SkipAds.SURE -> "signalées et presque sûres"
+                    SkipAds.ALL -> "toutes"
                 },
             )
         }

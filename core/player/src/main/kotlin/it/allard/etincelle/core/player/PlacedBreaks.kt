@@ -211,8 +211,8 @@ internal object PlacedBreaks {
      * may come back after its programme does (on M6 in December 2026, 12 s after it). By the
      * channel's learnt weaker than [PLACING_LOGO] ([placing]), which scores little over some of the
      * programme and so can see it back late, placed as by a stronger one but [SeparatedBreak.weak]:
-     * offered, not skipped unasked. Not where it begins: before its second black, the end of a
-     * programme and its credits can pass for its start.
+     * offered, skipped unasked only where every break is. Not where it begins: before its second
+     * black, the end of a programme and its credits can pass for its start.
      */
     fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel): SeparatedBreak? {
         if (!channel) return s

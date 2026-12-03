@@ -781,6 +781,11 @@ fun SettingsScreen(
                         "(publicités et bandes-annonces de la chaîne) d'après les vignettes. " +
                         "Peut couper la fin d'un générique ou quelques secondes d'émission.",
                 ),
+                Triple(
+                    SkipAds.ALL,
+                    "Toutes",
+                    "Aussi toutes celles que le bouton propose, là où il mène. Peut couper le début d'une émission.",
+                ),
             ),
             selected = skipAds,
             onSelect = {
