@@ -98,7 +98,8 @@ class AdBreaks {
 
     /**
      * Where the blacks those were found from end, all that were read (see [Separators]), for the
-     * breaks the pictures show besides (see [PlacedBreaks.awaySeparated]).
+     * breaks the pictures show besides (see [PlacedBreaks.awaySeparated]) and the advertisers' marks
+     * they tell from a piece of the programme (see [PlacedBreaks.live]).
      */
     var separatorEnds: List<Long> = emptyList()
 
@@ -255,18 +256,20 @@ class AdBreaks {
          * the channel's logo ([channel], see [PlacedBreaks.live]), weak when it was learnt weaker than
          * [PlacedBreaks.PLACING_LOGO] ([placing]), those they show hold some of it none; with those the
          * blacks ending at [ends] make where that logo is away a while (see
-         * [PlacedBreaks.awaySeparated]), only once placed, as the pictures alone make them breaks. As
+         * [PlacedBreaks.awaySeparated]), only once placed, as the pictures alone make them breaks;
+         * those blacks also tell advertisers' marks in the logo's corner from a piece of the
+         * programme. As
          * [separated] elsewhere, or without pictures.
          */
         fun liveSeparated(separated: List<SeparatedBreak>, ends: List<Long>, pictures: List<Picture>?, channel: Boolean, place: Boolean, placing: Boolean): List<SeparatedBreak> {
             if (!place || pictures == null) return separated
             val stepMs = PICTURE_EVERY_S * 1000L
             val away = if (channel) {
-                PlacedBreaks.awaySeparated(ends, pictures, stepMs, separated).mapNotNull { s -> PlacedBreaks.live(s, pictures, stepMs, true, placing)?.takeIf { it.placed != null } }
+                PlacedBreaks.awaySeparated(ends, pictures, stepMs, separated).mapNotNull { s -> PlacedBreaks.live(s, pictures, stepMs, true, placing, ends)?.takeIf { it.placed != null } }
             } else {
                 emptyList()
             }
-            return separated.mapNotNull { PlacedBreaks.live(it, pictures, stepMs, channel, placing) } + away
+            return separated.mapNotNull { PlacedBreaks.live(it, pictures, stepMs, channel, placing, ends) } + away
         }
 
         /**

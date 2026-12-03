@@ -124,7 +124,12 @@ Les coupures sont trouvées de quatre façons :
   générique d'un dessin animé où il clignote. Si le logo s'y montre plus de 32 s
   d'affilée, ce n'est pas une coupure : les noirs ont réuni deux blocs de publicités autour d'un
   morceau d'émission,
-  comme une météo ; ni si l'émission y revient dès son deuxième noir. En direct sur ces sept chaînes, là où le logo de la chaîne, vu juste avant,
+  comme une météo, sauf, en direct, quand ce sont des publicités qui portent une marque au coin du
+  logo : les noirs qui les entourent, dont un au moins parmi elles, sont alors ceux de publicités,
+  chacun à un multiple de 5 s, 30 s au plus, plus le noir lui-même, du précédent, ou à deux fois
+  cela quand un noir entre deux publicités n'a pas été trouvé (un fondu ou une image figée de
+  l'émission tombe n'importe où), et le logo manque ensuite pendant une minute ou plus, avec au
+  moins deux noirs ; ni si l'émission y revient dès son deuxième noir. En direct sur ces sept chaînes, là où le logo de la chaîne, vu juste avant,
   disparaît de 90 s à 20 minutes (une ou deux vignettes où il se montre, ou qui n'ont pu être lues,
   ne l'interrompent pas)
   autour d'au moins quatre noirs à moins de trois minutes l'un de l'autre, trop peu ou trop espacés

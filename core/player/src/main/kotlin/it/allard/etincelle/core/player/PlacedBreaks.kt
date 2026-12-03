@@ -85,6 +85,37 @@ internal object PlacedBreaks {
     // apart.
     private const val INNER_MS = 32_000L
 
+    // A run of pictures with the logo inside a break by the blacks is advertisers' marks in the logo's
+    // corner, not a piece of the programme, where the blacks about it are those of adverts, and after
+    // it the pictures have the logo away in a row up to MARKS_AFTER_MS or more past its last, with
+    // MARKS_BLACKS of the blacks or more in them, more adverts, before the break ends. An advert
+    // lasts a multiple of SLOT_MS and a black of 12 or 13 frames follows it: from one black's end to
+    // the next there is one advert's slot, a multiple of SLOT_MS, of INNER_MS at the most, plus
+    // SLOT_BLACK_MS, or two where the black between them was not found, no more than SLOT_SHORT_MS
+    // shorter or SLOT_LONG_MS longer; a fade or a held picture of the programme, which reads as a
+    // black, falls anywhere. Of the 5036 gaps between the blacks of the live breaks kept in December
+    // 2026, 3952 were one slot, 60 or 20 ms short or 20 ms long, and 322 two, 80 ms short to 40 ms
+    // long; of the others the nearest was 100 ms long. The two bounds lie between what a gap can be,
+    // a frame being 40 ms. Of 19 live breaks dropped in 53 hours of eight channels in December 2026
+    // for the logo showing longer than INNER_MS, 17 were adverts with a brand in the logo's corner
+    // (two in a row, or one beside a card of the channel's) and 2 the programme back while the blacks
+    // ran on into it: the blacks about those were 87 and 172 s apart and the logo away 8 s at the
+    // most after them, where those about the 6 this takes for marks were 15.48 to 45.96 s apart,
+    // each a slot, and the logo away 64 s or more after them. On a live channel only, where those
+    // were: a recording's breaks are as before.
+    private const val MARKS_AFTER_MS = 60_000L
+    private const val MARKS_BLACKS = 2
+    private const val SLOT_MS = 5_000L
+    private const val SLOT_BLACK_MS = 500L
+    private const val SLOT_SHORT_MS = 90L
+    private const val SLOT_LONG_MS = 50L
+
+    // A picture shows what is on some seconds after its time, the same on a channel and other on
+    // another: 1.9 to 8.3 s on the eight measured in December 2026, by the pictures that fell on a
+    // black between two adverts. Between LATE_LEAST_MS and LATE_MOST_MS here.
+    private const val LATE_LEAST_MS = 1_000L
+    private const val LATE_MOST_MS = 10_000L
+
     // A live channel's stretch without the logo for AWAY_SPAN_MS or more, and no longer than a break
     // by it (BreakGuess.LOGO_MAX_MS), over AWAY_OVER or fewer pictures in a row with it or not read,
     // is a break by its blacks too where AWAY_BLACKS of them or more are in it, none more than
@@ -184,21 +215,72 @@ internal object PlacedBreaks {
     }
 
     // How long the longest run of pictures with the logo in range lasts, from its first picture to its
-    // last.
-    private fun shownMs(pictures: List<Picture>, range: LongRange): Long {
-        var first = -1L
+    // last, not counting one that is advertisers' marks by the blacks ending at ends (see marks):
+    // with none of them told, no run is.
+    private fun shownMs(pictures: List<Picture>, range: LongRange, ends: List<Long>): Long {
+        val inside = pictures.filter { it.atMs in range }
+        val blacks = once(ends)
         var most = 0L
-        for (p in pictures) {
+        var first = -1
+        var last = -1
+        fun close() {
+            if (first >= 0 && inside[last].atMs - inside[first].atMs > most && !marks(inside, first, last, blacks)) most = inside[last].atMs - inside[first].atMs
+            first = -1
+        }
+        inside.forEachIndexed { k, p ->
             // One not read tells nothing: it neither ends a run nor begins one.
-            if (p.atMs !in range || p.logo == null) continue
-            if (!p.gone) {
-                if (first < 0) first = p.atMs
-                most = maxOf(most, p.atMs - first)
+            if (p.logo == null) return@forEachIndexed
+            if (p.gone) {
+                close()
             } else {
-                first = -1L
+                if (first < 0) first = k
+                last = k
             }
         }
+        close()
         return most
+    }
+
+    // The blacks ending at ends, in order, one that several renditions found counted once (see
+    // Separators.SAME_MS).
+    private fun once(ends: List<Long>): List<Long> {
+        val out = ArrayList<Long>()
+        for (end in ends.sorted()) if (out.isEmpty() || end - out.last() > Separators.SAME_MS) out += end
+        return out
+    }
+
+    // Whether from one black's end to the next, gapMs later, there is one advert's slot, or two (see
+    // SLOT_MS).
+    private fun slot(gapMs: Long): Boolean = (1..2).any { n ->
+        val length = gapMs - n * SLOT_BLACK_MS
+        val k = Math.round(length.toDouble() / SLOT_MS)
+        k >= n && k * SLOT_MS <= n * INNER_MS && length - k * SLOT_MS in -SLOT_SHORT_MS..SLOT_LONG_MS
+    }
+
+    // Whether the run of pictures with the logo from the first to the last of inside, those of a
+    // break, is advertisers' marks by its blacks, each once and in order (see MARKS_AFTER_MS). As a
+    // picture shows what is on LATE_LEAST_MS to LATE_MOST_MS after its time, the blacks about the
+    // run are those from the last at or before its first picture's, the least later, to the first
+    // after its last's, the most later, and one of them at least is within what it shows however
+    // late, which it cuts as adverts are: a piece with none, between two slots, could be the
+    // programme's. One not read after it may have the logo: it ends what is known to be away.
+    private fun marks(inside: List<Picture>, first: Int, last: Int, blacks: List<Long>): Boolean {
+        val from = inside[first].atMs
+        val to = inside[last].atMs
+        val lo = blacks.indexOfLast { it <= from + LATE_LEAST_MS }
+        val hi = blacks.indexOfFirst { it > to + LATE_MOST_MS }
+        if (lo < 0 || hi < 0 || blacks.none { it > from + LATE_MOST_MS && it < to + LATE_LEAST_MS }) return false
+        for (i in lo + 1..hi) if (!slot(blacks[i] - blacks[i - 1])) return false
+        // The pictures without the logo after it, and the blacks within what they show however late:
+        // not one of the run's own.
+        var after = -1L
+        var until = to
+        for (i in last + 1 until inside.size) {
+            if (inside[i].logo == null || !inside[i].gone) break
+            if (after < 0) after = inside[i].atMs
+            until = inside[i].atMs
+        }
+        return after >= 0 && until - to >= MARKS_AFTER_MS && blacks.count { it > after + LATE_MOST_MS && it <= until + LATE_LEAST_MS } >= MARKS_BLACKS
     }
 
     /**
@@ -206,11 +288,13 @@ internal object PlacedBreaks {
      * [stepMs] apart, the logo learnt [strong] or not: where they have it away from [BREAK_GONE] of
      * those in it, within [AWAY_WITHIN_MS] of its second black, and the programme comes back after
      * it, placed by them (see [SeparatedBreak.placed]), as long as they show the logo no longer than
-     * [INNER_MS] in a row where it is placed: from where the programme stops when the logo
-     * is strong, else from its second black, to where it comes back, [WEAK_EARLY] pictures sooner
-     * when the logo is not strong. Otherwise where it lies within one of [guesses] by the captions
-     * and pictures: its blacks may run on into those of the programme, and only its pictures can
-     * tell where it ends. Not where they have the programme back by its start.
+     * [INNER_MS] in a row where it is placed (no run is taken for advertisers' marks in a recording:
+     * none was checked there, and what is placed begins where the programme stops, whose own end
+     * before its adverts could pass for them): from where the programme stops when the logo is
+     * strong, else from its second black, to where it comes back, [WEAK_EARLY] pictures sooner when
+     * the logo is not strong. Otherwise where it lies within one of [guesses] by the captions and
+     * pictures: its blacks may run on into those of the programme, and only its pictures can tell
+     * where it ends. Not where they have the programme back by its start.
      */
     fun counted(separated: List<SeparatedBreak>, guesses: List<Guess>, pictures: List<Picture>?, stepMs: Long, strong: Boolean, place: Boolean): List<SeparatedBreak> =
         separated.mapNotNull { s ->
@@ -220,7 +304,7 @@ internal object PlacedBreaks {
             if (pictures != null && p != null && agree(p) && fromMs != null && toMs != null && toMs > fromMs) {
                 // Showing the logo too long: a piece of the programme the blacks joined to the adverts on
                 // both sides, which no guess around it makes a break.
-                if (shownMs(pictures, fromMs..toMs) <= INNER_MS) s.copy(placed = fromMs..toMs) else null
+                if (shownMs(pictures, fromMs..toMs, emptyList()) <= INNER_MS) s.copy(placed = fromMs..toMs) else null
             } else if (p != null && agree(p) && toMs != null) {
                 // The programme back by its start: a skip by its blacks would only go over some of it.
                 null
@@ -238,9 +322,11 @@ internal object PlacedBreaks {
      * its logo shows (its opening dark, or the logo drawn otherwise: on Gulli and TIJI in December
      * 2026, up to 4 s of it with a strong logo), where they have it away from [BREAK_GONE] of those
      * in it, within [AWAY_WITHIN_MS] of its second black (see [SeparatedBreak.placed]); null where
-     * they show the logo longer than [INNER_MS] in a row up to there, a piece of the programme the
-     * blacks joined to the adverts on both sides, which is then no break by them, or have the
-     * programme back by its second black, where a skip by its blacks would only go over some of it;
+     * they show the logo longer than [INNER_MS] in a row up to there, advertisers' marks aside by the
+     * blacks ending at [ends] (see [MARKS_AFTER_MS]; with none of them told, no run is), a piece of
+     * the programme the blacks joined to the adverts on both sides, which is then no break by them,
+     * or have the programme back by its second black, where a skip by its blacks would only go over
+     * some of it;
      * [s] itself where they do not tell yet, as before the programme is back, or where the logo they
      * were read by is not the channel's, learnt in an upper corner ([channel]), but a show's own: that
      * may come back after its programme does (on M6 in December 2026, 12 s after it). By the
@@ -249,12 +335,12 @@ internal object PlacedBreaks {
      * offered, skipped unasked only where every break is. Not where it begins: before its second
      * black, the end of a programme and its credits can pass for its start.
      */
-    fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel): SeparatedBreak? {
+    fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel, ends: List<Long> = emptyList()): SeparatedBreak? {
         if (!channel) return s
         val p = placed(s, pictures)
         val to = back(p, stepMs, strong = false)
         if (to == null || !agree(p)) return s
-        if (to <= s.range.first || shownMs(pictures, s.range.first..to) > INNER_MS) return null
+        if (to <= s.range.first || shownMs(pictures, s.range.first..to, ends) > INNER_MS) return null
         return s.copy(placed = s.range.first..to, weak = !placing)
     }
 

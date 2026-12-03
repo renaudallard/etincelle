@@ -239,6 +239,29 @@ class AdBreaksTest {
         assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), ends, ending, channel = true, place = true, placing = true))
         val open = SeparatedBreak(500_000L..560_000L, 480_000L)
         assertEquals(listOf(open), AdBreaks.liveSeparated(listOf(open), ends, ending, channel = true, place = true, placing = true))
+        // Adverts with a brand in the logo's corner for 40 s, from 256 s, in a break by the blacks: told
+        // from a piece of the programme by the blacks about them, those of adverts, which go on after.
+        val marked = List(150) { i -> if (i in 50 until 93 && i !in 64 until 75) Picture(i * 4_000L, 0.05, null, true) else Picture(i * 4_000L, if (i in 64 until 75) 0.9 else 1.0, null, false) }
+        val brand = SeparatedBreak(215_500L..364_000L, 200_000L)
+        val cut = listOf(200_000L, 215_500L, 236_000L, 256_500L, 277_000L, 307_500L, 328_000L, 343_500L, 364_000L)
+        assertEquals(listOf(brand.copy(placed = 215_500L..360_000L)), AdBreaks.liveSeparated(listOf(brand), cut, marked, channel = true, place = true, placing = true))
+        assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(listOf(brand), cut - 277_000L + 270_000L, marked, channel = true, place = true, placing = true))
+        // A break the blacks make only where the logo is away, 200 to 296 s, then a brand in the corner
+        // for 40 s that scores less than the programme does, and adverts for 72 s more: placed to
+        // where the programme comes back by its blacks, told there too.
+        val awayMarked = List(154) { i ->
+            when (i) {
+                in 50 until 75, in 86 until 104 -> Picture(i * 4_000L, 0.05, null, true)
+                in 75 until 86 -> Picture(i * 4_000L, 0.6, null, false)
+                else -> Picture(i * 4_000L, 1.0, null, false)
+            }
+        }
+        val awayCut = listOf(208_500L, 229_000L, 249_500L, 270_000L, 300_500L, 321_000L, 351_500L, 372_000L, 392_500L)
+        assertEquals(
+            listOf(SeparatedBreak(229_000L..270_000L, 208_500L, placed = 229_000L..404_000L)),
+            AdBreaks.liveSeparated(emptyList(), awayCut, awayMarked, channel = true, place = true, placing = true),
+        )
+        assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), awayCut - 321_000L + 318_000L, awayMarked, channel = true, place = true, placing = true))
         // None by a show's own logo, nor where breaks are not placed, nor without pictures.
         assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), ends, pictures, channel = false, place = true, placing = false))
         assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), ends, pictures, channel = true, place = false, placing = true))
