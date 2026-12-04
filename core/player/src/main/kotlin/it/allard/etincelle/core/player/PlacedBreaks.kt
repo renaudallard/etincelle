@@ -392,7 +392,9 @@ internal object PlacedBreaks {
     // not theirs. On M6 in December 2026, the 17 breaks read by a show's logo that its pictures
     // agreed with held 12 such gaps, 33 to 88 s long, all of them adverts by their pictures: the
     // chains held 57 % of what lay between each break's second black and the end of its last
-    // advert.
+    // advert. On the 559 breaks the channel's logo placed there and on the other channels read by
+    // their blacks the same days, no chain ended in the programme: the 16 that ended past the
+    // logo's return ended in adverts.
     private fun chains(s: SeparatedBreak, to: Long, ends: List<Long>): List<LongRange> {
         val blacks = once(ends)
         val lo = blacks.indexOfFirst { Math.abs(it - s.firstMs) <= Separators.SAME_MS }
