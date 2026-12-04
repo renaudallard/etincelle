@@ -169,7 +169,7 @@ internal object PlacedBreaks {
     // receiver's: the document's end (its closing, or the opening of one with nothing in it, closed
     // at once), a paragraph's opening with its attributes, its closing, its begin.
     private const val PREFIX = "(?:[A-Za-z][A-Za-z0-9_.-]*:)?"
-    private val END = Regex("</${PREFIX}tt[ \\t\\r\\n]*>|<${PREFIX}tt(?:[ \\t\\r\\n][^<>]*)?/>")
+    private val END = Regex("(?:</${PREFIX}tt[ \\t\\r\\n]*>|<${PREFIX}tt(?:[ \\t\\r\\n][^<>]*)?/>)[ \\t\\r\\n]*\\z")
     private val OPEN = Regex("<${PREFIX}p((?:[ \\t\\r\\n][^<>]*)?)>")
     private val CLOSE = Regex("</${PREFIX}p[ \\t\\r\\n]*>")
     private val BEGIN = Regex("[ \\t\\r\\n]begin=\"([0-9]{1,9}):([0-9]{1,2}):([0-9]{1,2}(?:\\.[0-9]{1,9})?)\"")
@@ -443,10 +443,11 @@ internal object PlacedBreaks {
     /**
      * The cues of a caption [segment], a TTML document in its container: each paragraph with
      * something to read, at its begin (hours, minutes and seconds, of so many digits at most) counted
-     * from [originMs], its text without its tags, in the order they come; null when it does not hold
-     * such a document to its end, as an error page served for one, or with a CDATA section, a
-     * paragraph left open, or one to read whose begin is not told so: what is not understood is not
-     * read. Read in one pass.
+     * from [originMs], its text without its tags, in the order they come; null when it does not end
+     * with such a document's end, as an error page served for one or a segment cut short, or with a
+     * CDATA section, a paragraph left open, or one to read whose begin is not told so: what is not
+     * understood is not read. Read in one pass. On the five channels read in December 2026, each
+     * segment held one document and ended with it.
      */
     fun cues(segment: ByteArray, originMs: Long): List<Cue>? {
         val text = String(segment, Charsets.UTF_8)

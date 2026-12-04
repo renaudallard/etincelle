@@ -526,6 +526,15 @@ class PlacedBreaksTest {
         // A document not whole, or a paragraph left open.
         assertNull(cuesOf("<tt><p begin=\"0:00:01\">a</p>"))
         assertNull(cuesOf("<tt><p begin=\"0:00:01\">a</p><p begin=\"0:00:02\">b</tt>"))
+        // The document ends the segment: not an error page that holds a tt element, a segment cut
+        // short after a first document, or anything after its end; white space after it is read.
+        assertNull(cuesOf("<html><body><tt>code</tt><p>Not here</p></body></html>"))
+        assertNull(cuesOf("<tt><p begin=\"0:00:01\">a</p></tt><tt><p begin=\"0:00:02\">b</p>"))
+        assertNull(cuesOf("<tt><p begin=\"0:00:01\">a</p></tt>free"))
+        assertNull(cuesOf("<tt xmlns=\"http://www.w3.org/ns/ttml\" /><p>"))
+        assertNull(cuesOf("<tt><p begin=\"0:00:01\">a</p></tt>\u2028"))
+        assertEquals(listOf(Cue(1_000L, "a")), cuesOf("<tt><p begin=\"0:00:01\">a</p></tt>\r\n \t"))
+        assertEquals(emptyList<Cue>(), cuesOf("<tt xmlns=\"http://www.w3.org/ns/ttml\" />\n"))
         // A paragraph to read whose begin is not told in hours, minutes and seconds, of the digits 0 to 9.
         assertNull(cuesOf("<tt><p begin=\"0:00:01\">a</p><p end=\"1\">sans début</p></tt>"))
         assertNull(cuesOf("<tt><p begin=\"12.5s\">a</p></tt>"))
