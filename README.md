@@ -205,7 +205,7 @@ quand les vignettes montrent l'émission revenue dès son début. Sur un **Chrom
   classification) plutôt que de le lire aussitôt. Elle regroupe ses autres diffusions disponibles.
 - Comme dans l'application officielle, la fiche indique au-dessus du titre quand le programme a été
   **diffusé** (« Diffusé: 12 févr. ») ou jusqu'à quand il reste disponible (« Expire dans 6j »), et
-  chaque épisode sa date de diffusion (« 07 juin à 13h25 »). Sur le téléviseur, l'image du programme
+  chaque épisode sa date de diffusion et sa durée (« 07 juin à 13h25 • 32m »). Sur le téléviseur, l'image du programme
   occupe le fond de la fiche.
 - Les vignettes portent l'épisode (« S16 E6 Agde »), la durée et l'année (« 52m • 2026 ») ou le nombre
   d'épisodes enregistrés, l'étiquette du programme (**REC** pour un enregistrement, l'heure de

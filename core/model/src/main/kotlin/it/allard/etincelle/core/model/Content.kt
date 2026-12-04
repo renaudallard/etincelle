@@ -72,7 +72,7 @@ data class ContentCard(
     val isFavorite: Boolean = false,
     /** The line under the title, in the backend's words: the episode ("S16 E6 Agde"), the length and
      * year ("52m • 2026"), a show's recorded episodes ("14 épisodes"), or on an episode row when it
-     * aired or was recorded ("07 juin à 13h25", "Enregistré: 30 sept."). */
+     * aired or was recorded and how long it is ("07 juin à 13h25 • 32m", "Enregistré: 30 sept."). */
     val caption: String? = null,
     /** How far its programme is, drawn under the picture; null when the backend gives none. */
     val progress: CardProgress? = null,

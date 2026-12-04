@@ -155,9 +155,10 @@ data class ComponentDto(
     val slug: String? = null,
     val header: HeaderDto? = null,
     @Json(name = "is_favorite") val isFavorite: Boolean? = null,
-    // An episode row says when it aired here ("07 juin à 13h25"), and carries its tags and channel logo
-    // itself rather than in a body.
+    // An episode row says when it aired here ("07 juin à 13h25") and how long it is in its subtitle
+    // ("1h 24m"), and carries its tags and channel logo itself rather than in a body.
     val info: TextDto? = null,
+    val subtitle: TextDto? = null,
     val tags: List<TagDto>? = null,
     @Json(name = "channel_picture") val channelPicture: PictureDto? = null,
     // An episode row carries its progress itself too.
@@ -444,8 +445,10 @@ private fun ComponentDto.toCard(shape: CardShape = CardShape.WIDE): ContentCard?
         tag = (body?.tags ?: tags).orEmpty().firstNotNullOfOrNull { t ->
             t.label?.takeIf { it.isNotBlank() }?.let { CardTag(it, t.leadingIcon?.url) }
         },
-        // The official app shows the footer's subtitle under the title, or an episode row's info.
-        caption = (footer?.subtitle?.text ?: info?.text)?.takeIf { it.isNotBlank() },
+        // The official app shows the footer's subtitle under the title, or on an episode row when it
+        // aired and how long it is.
+        caption = (footer?.subtitle?.text ?: info?.text?.let { aired -> listOfNotNull(aired, subtitle?.text).filter { it.isNotBlank() }.joinToString(" • ") })
+            ?.takeIf { it.isNotBlank() },
         progress = (body?.progressBar ?: progressBar)?.toProgress(),
     )
 }

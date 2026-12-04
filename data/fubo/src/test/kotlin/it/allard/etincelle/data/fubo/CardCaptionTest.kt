@@ -32,13 +32,18 @@ class CardCaptionTest {
     }
 
     @Test
-    fun anEpisodeRowSaysWhenItAired() {
+    fun anEpisodeRowSaysWhenItAiredAndHowLongItIs() {
         val episodes = page(
             """{"content":{"sections":[{"component_type":"list-item-wide","components":[
               {"id":"11741646_45-0","type":"list-item-wide","title":{"text":"S4 E246 Plantes"},"subtitle":{"text":"32m"},
-               "info":{"text":"07 juin à 13h25"},"picture":{"url":"https://img/e.jpg"}}]}]}}""",
+               "info":{"text":"07 juin à 13h25"},"picture":{"url":"https://img/e.jpg"}},
+              {"id":"11741646_46-0","type":"list-item-wide","title":{"text":"S4 E247 Fleurs"},
+               "info":{"text":"08 juin à 13h25"},"picture":{"url":"https://img/f.jpg"}},
+              {"id":"11741646_47-0","type":"list-item-wide","title":{"text":"S4 E248 Arbres"},"subtitle":{"text":"31m"},
+               "picture":{"url":"https://img/g.jpg"}}]}]}}""",
         ).toEpisodes()
-        assertEquals("07 juin à 13h25", episodes.single().caption)
+        // The length alone, without when it aired, is no line: a subtitle is other things elsewhere.
+        assertEquals(listOf("07 juin à 13h25 • 32m", "08 juin à 13h25", null), episodes.map { it.caption })
     }
 
     @Test
