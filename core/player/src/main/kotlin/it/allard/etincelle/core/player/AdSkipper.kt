@@ -14,13 +14,15 @@ private const val SETTLING_MS = 5_000L
 // How far into a guessed break playback must be before it is skipped unasked: where a break is
 // guessed to begin, the programme can still be ending (seen: 8 s of a weather forecast). Not one
 // found by the blacks between its adverts, which begins in them, or where a recording's pictures
-// say the programme stops.
+// say the programme stops; nor where every break is skipped, which is asked for knowing a guess
+// can cut into the programme: the button would show for these seconds, then the skip come anyway.
 private const val SURE_AFTER_MS = 12_000L
 
 /**
  * What a player screen does about the ad break playback is in (see [AdBreaks]): as the settings ask
  * ([skip]), a break is skipped to its end once there is somewhere to skip to, a guessed one only
- * once playback is some seconds into it, unless found by the blacks between its adverts, one not
+ * once playback is some seconds into it, unless found by the blacks between its adverts or every
+ * break is skipped, one not
  * sure only where every break is and to where the button would go, and a marked one past its mark's
  * end, over its tail, only where the sure ones, or all, are; otherwise, and for a break gone back
  * into, for as long as playback stays in it, it is handed to the screen to offer with a button.
@@ -128,7 +130,7 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
         // guess loses programme.
         val auto = if (ad.guessed) (skip == SkipAds.SURE && ad.sure) || skip == SkipAds.ALL else skip != SkipAds.OFF
         if (!auto || (ad.id <= backTo && player.isCurrentMediaItemLive == backToLive)) return ad
-        if (ad.guessed && !ad.separated && player.currentPosition < ad.startMs + SURE_AFTER_MS) return ad
+        if (ad.guessed && !ad.separated && skip != SkipAds.ALL && player.currentPosition < ad.startMs + SURE_AFTER_MS) return ad
         // A marked break's tail is skipped unasked only with the sure ones or all, and offered once past its
         // mark, or on its last second, as a break is. A guessed one not sure goes where the button would,
         // as does, with all asked for, a sure stretch of one the button goes further in: in one seek.

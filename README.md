@@ -86,7 +86,7 @@ rien demander, sauf dans une coupure où l'on est revenu en arrière :
 | **Non** (par défaut) | rien : le bouton est toujours proposé |
 | **Coupures signalées** | les coupures que la chaîne signale : groupes TF1 et France Télévisions exactement, groupe RMC et BFMTV d'après la forme de leurs coupures, ou d'après les publicités que le service place lui-même dans une coupure diffusée pendant qu'on regarde |
 | **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris (ou, en direct, quand seul le logo d'une émission a pu l'être, leurs suites de publicités que les noirs désignent à eux seuls et ce que la chaîne a déjà diffusé dans ses coupures) : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18, et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
-| **Toutes** | en plus, toutes celles que le bouton propose, là où il mène : une estimation peut couper le début d'une émission |
+| **Toutes** | en plus, toutes celles que le bouton propose, dès leur début et là où il mène : une estimation peut couper la fin ou le début d'une émission (avec les autres réglages, une coupure devinée par le logo n'est passée qu'une fois commencée depuis 12 s, la fin de l'émission pouvant encore s'y trouver) |
 
 Les coupures sont trouvées de quatre façons :
 

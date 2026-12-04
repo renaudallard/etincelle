@@ -785,7 +785,7 @@ fun SettingsScreen(
                 Triple(
                     SkipAds.ALL,
                     "Toutes",
-                    "Aussi toutes celles que le bouton propose, là où il mène. Peut couper le début d'une émission.",
+                    "Aussi toutes celles que le bouton propose, dès leur début et là où il mène. Peut couper la fin ou le début d'une émission.",
                 ),
             ),
             selected = skipAds,

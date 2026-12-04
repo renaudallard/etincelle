@@ -9,7 +9,7 @@ import android.content.SharedPreferences
  * Which ad breaks are skipped without asking (see [AdSkipper]); every other is offered with a button.
  * [MARKED]: those the stream marks. [SURE]: those too, and the guessed ones that are sure (see
  * [Guess]). [ALL]: every one the button is offered for, those not sure to where it would go (see
- * [AdBreak.askedEndMs]): a guess can cut the start of a programme.
+ * [AdBreak.askedEndMs]), from where they begin: a guess can cut the end or the start of a programme.
  */
 enum class SkipAds {
     OFF,
