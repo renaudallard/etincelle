@@ -518,14 +518,22 @@ class FuboRepository(
 
     /**
      * Search returns the same show several times (one per channel); keep one card per title, in the
-     * place of its first copy, preferring a copy the subscription includes.
+     * place of its first copy, preferring a copy the subscription includes. Not series of the same
+     * title on different channels, which are different series, each with its own episodes and
+     * replays (La folie du camping-car on RMC Story and on RMC Life): each is kept, in the place
+     * of its channel's first copy, with that channel's logo to tell them apart.
      */
     private fun ContentPage.groupByTitle(): ContentPage = copy(
         rails = rails.map { rail ->
+            fun included(copies: List<IndexedValue<ContentCard>>) = copies.firstOrNull { !it.value.isLocked } ?: copies.first()
             // An untitled card is keyed by its position, so it is never merged.
             val cards = rail.cards.withIndex()
                 .groupBy { (i, card) -> card.title?.trim()?.lowercase() ?: i }
-                .values.map { copies -> (copies.firstOrNull { !it.value.isLocked } ?: copies.first()).value }
+                .values.flatMap { copies ->
+                    val series = copies.filter { it.value.seriesId != null }.groupBy { it.value.channelLogoUrl }.values
+                    (if (series.size > 1) series else listOf(copies)).map { same -> same.first().index to included(same).value }
+                }
+                .sortedBy { it.first }.map { it.second }
             rail.copy(title = rail.title?.let { recount(it, rail.cards.size, cards.size) }, cards = cards)
         },
     )

@@ -262,7 +262,9 @@ quand les vignettes montrent l'émission revenue dès son début. Sur un **Chrom
   aussitôt tel qu'il était et ne se recharge que s'il a plus de 5 minutes.
 - Dans la **recherche**, **Tout voir** affiche une rangée de résultats en grille. Un programme proposé
   sur plusieurs chaînes n'apparaît qu'une fois, de préférence sur une chaîne de votre abonnement, et le
-  nombre affiché en tête de rangée en tient compte. Une
+  nombre affiché en tête de rangée en tient compte ; deux séries du même titre sur deux chaînes sont
+  en revanche deux séries, chacune avec ses épisodes et ses replays, et restent toutes deux, le logo de
+  leur chaîne les distinguant. Une
   recherche vide l'indique par « Aucun résultat trouvé », et sur téléphone le clavier se ferme dès la
   recherche lancée.
 - La recherche se **dicte** : sur téléphone, avec le micro du champ de recherche, présent si

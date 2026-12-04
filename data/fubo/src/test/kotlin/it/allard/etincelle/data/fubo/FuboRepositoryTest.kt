@@ -739,6 +739,35 @@ class FuboRepositoryTest {
     }
 
     @Test
+    fun `search keeps apart series of the same title on different channels`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        fun card(id: String, title: String, kind: String, logo: String?, locked: Boolean = false) =
+            """{"id":"$id","title":{"text":"$title"},"is_locked":$locked,${logo?.let { "\"header\":{\"station_logo\":{\"url\":\"https://img/$it.png\"}}," } ?: ""}
+               "actions":{"on_click":[{"type":"navigation","endpoint":{"url":"program-details/$kind/$id"}}]}}"""
+        server.enqueue(
+            MockResponse().setBody(
+                """{"content":{"sections":[{"title":{"text":"Programmes (7)"},"component_type":"poster","components":[
+                ${card("story", "Camping", "series", "rmcstory")},
+                ${card("life", "Camping", "series", "rmclife", locked = true)},
+                ${card("other", "Other", "series", "tf1")},
+                ${card("airing", "Camping", "program", "rmclife")},
+                ${card("lifeIncluded", "camping ", "series", "rmclife")},
+                ${card("otherAiring", "Other", "program", "tmc")},
+                ${card("twice", "Other", "series", "tf1")}
+                ]}]}}"""
+            )
+        )
+
+        val page = repo.search("camping")
+
+        // The two series called Camping, each where its channel's first copy was, the one on RMC
+        // Life by the copy the subscription includes; their airings and a second copy of a series
+        // on the same channel go as before.
+        assertEquals(listOf("story", "lifeIncluded", "other"), page.rails[0].cards.map { it.id })
+        assertEquals("Programmes (3)", page.rails[0].title)
+    }
+
+    @Test
     fun `a search result carries the logo of its channel`() = runTest {
         session.session = UserSession("AT", "RT", "u1", "p1")
         server.enqueue(
