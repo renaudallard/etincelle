@@ -68,8 +68,9 @@ En bref :
   recul s'arrête au début de l'émission en cours ; un nouvel appui sur **Gauche** recule plus loin.
 - Sur la fiche d'une chaîne en direct, **Regarder depuis le début** reprend le programme en cours à
   son vrai commencement, l'heure que donne le guide et non l'horaire prévu, dans la limite de la
-  fenêtre de rembobinage. **Regarder le replay** lit ce même programme en entier quand il est aussi
-  disponible à la demande.
+  fenêtre de rembobinage. **Regarder le replay, sans publicité**, proposé avant lui quand ce même
+  programme est aussi disponible à la demande, le lit en entier et sans les publicités de la
+  diffusion, qu'un replay ne contient pas.
 - Comme dans l'application officielle, une fine barre au bas de l'image de chaque programme en direct
   (onglet **Direct**, rangées *En direct* de l'accueil, des films et des séries) montre où il en est,
   et avance avec l'heure.

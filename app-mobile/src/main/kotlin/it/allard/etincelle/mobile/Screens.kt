@@ -1227,13 +1227,14 @@ private fun DetailHeader(
                             Text(if (detail.isLive) "Regarder en direct" else "Regarder")
                         }
                     }
+                    // The same programme on demand: whole from its first minute, where the live stream only
+                    // goes back as far as its rewind window, and without the adverts of the broadcast, which
+                    // a replay does not carry: first of the two ways to watch it from its start.
+                    if (showWatch && detail.replay != null) {
+                        RaisedButton(onClick = onWatchReplay, enabled = !busy) { Text(if (detail.isLive) "Regarder le replay, sans publicité" else "Regarder le replay") }
+                    }
                     if (showWatch && detail.isLive) {
                         RaisedButton(onClick = onStartOver, enabled = !busy) { Text("Regarder depuis le début") }
-                    }
-                    // The same programme on demand: whole from its first minute, where the live stream
-                    // only goes back as far as its rewind window.
-                    if (showWatch && detail.replay != null) {
-                        RaisedButton(onClick = onWatchReplay, enabled = !busy) { Text("Regarder le replay") }
                     }
                     if (detail.recordActions.isNotEmpty()) {
                         RecordButton(detail.recordActions, enabled = !busy, onRecord = onRecord)
