@@ -218,6 +218,34 @@ class AdBreaksTest {
         // The logo's end not yet two seconds behind the live point: no further than the blacks.
         val near = AdBreaks.guessedBreak(at(19, 4, 0), start, at(19, 7, 21), listOf(logo), listOf(blacks))!!
         assertEquals(at(19, 6, 36), near.askedEndMs)
+        // With adverts its blacks alone tell, 19:03:20 to 19:04:30 and 19:05:10 to 19:06:36: in them,
+        // sure to their end, the button going as far as for the break, which it is still part of,
+        // by its id; between them, and on the last second of one, the break as it is.
+        val told = blacks.copy(sure = listOf(t(19, 3, 20)..t(19, 4, 30), t(19, 5, 10)..t(19, 6, 36)))
+        val inAdverts = AdBreaks.guessedBreak(at(19, 4, 0), start, live, listOf(logo), listOf(told))!!
+        assertTrue(inAdverts.sure && inAdverts.separated && inAdverts.skippable)
+        assertEquals(at(19, 3, 20) to at(19, 4, 30), inAdverts.startMs to inAdverts.endMs)
+        assertEquals(byBlacks.askedEndMs, inAdverts.askedEndMs)
+        assertEquals(byBlacks.id, inAdverts.id)
+        assertEquals(at(19, 6, 36), AdBreaks.guessedBreak(at(19, 4, 0), start, live, emptyList(), listOf(told))!!.askedEndMs)
+        val between = AdBreaks.guessedBreak(at(19, 4, 50), start, live, listOf(logo), listOf(told))!!
+        assertFalse(between.sure)
+        assertEquals(byBlacks.startMs to byBlacks.endMs, between.startMs to between.endMs)
+        val lastSecond = AdBreaks.guessedBreak(at(19, 4, 30) - 500, start, live, listOf(logo), listOf(told))!!
+        assertFalse(lastSecond.sure)
+        assertTrue(lastSecond.skippable)
+        val second = AdBreaks.guessedBreak(at(19, 5, 30), start, live, listOf(logo), listOf(told))!!
+        assertTrue(second.sure)
+        assertEquals(at(19, 5, 10) to at(19, 6, 36), second.startMs to second.endMs)
+        assertEquals(byBlacks.askedEndMs, second.askedEndMs)
+        assertFalse(AdBreaks.guessedBreak(at(19, 4, 0), start, live, listOf(logo), listOf(told.copy(weak = true)))!!.sure)
+        // Past its last black, over the channel's trailers, the logo's own break is offered still, to
+        // 32 s before the logo is back: never skipped unasked.
+        val trailers = AdBreaks.guessedBreak(at(19, 7, 0), start, live, listOf(logo), listOf(told))!!
+        assertTrue(trailers.skippable && !trailers.sure && !trailers.separated)
+        assertEquals(at(19, 7, 20), trailers.endMs)
+        // With the live point 1 s past the break's last black, there is nowhere further to ask for.
+        assertEquals(at(19, 4, 30), AdBreaks.guessedBreak(at(19, 4, 0), start, at(19, 6, 37), emptyList(), listOf(told))!!.askedEndMs)
     }
 
     @Test
@@ -246,6 +274,13 @@ class AdBreaksTest {
         val cut = listOf(200_000L, 215_500L, 236_000L, 256_500L, 277_000L, 307_500L, 328_000L, 343_500L, 364_000L)
         assertEquals(listOf(brand.copy(placed = 215_500L..360_000L)), AdBreaks.liveSeparated(listOf(brand), cut, marked, channel = true, place = true, placing = true))
         assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(listOf(brand), cut - 277_000L + 270_000L, marked, channel = true, place = true, placing = true))
+        // Read by a show's own logo: not placed, with the adverts its blacks alone tell, weak when
+        // that logo was learnt faintly.
+        val showCut = listOf(216_000L, 231_500L, 252_000L, 272_500L, 293_000L, 323_500L, 344_000L, 364_500L, 380_000L)
+        val shown = SeparatedBreak(231_500L..364_500L, 216_000L)
+        val told = shown.copy(sure = listOf(231_500L..364_500L))
+        assertEquals(listOf(told), AdBreaks.liveSeparated(listOf(shown), showCut, pictures, channel = false, place = true, placing = true))
+        assertEquals(listOf(told.copy(weak = true)), AdBreaks.liveSeparated(listOf(shown), showCut, pictures, channel = false, place = true, placing = false))
         // A brand in the corner from the second black for 36 s: placed by its blacks, those of adverts
         // from its first.
         val lead = List(150) { i -> if (i in 50 until 100 && i !in 54 until 63) Picture(i * 4_000L, 0.05, null, true) else Picture(i * 4_000L, if (i in 54 until 63) 0.9 else 1.0, null, false) }

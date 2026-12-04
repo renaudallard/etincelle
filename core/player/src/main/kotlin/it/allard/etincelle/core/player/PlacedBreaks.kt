@@ -38,7 +38,8 @@ internal class Said(val untilMs: Long, val cues: List<Cue>)
  * late before them and early after them, once a dark picture before them (4 s). On TFX the
  * programme comes back with no logo for 12 to 20 s, hence only the channels checked. A live
  * channel's break ends [WEAK_EARLY] pictures sooner with any logo, only by the channel's, and is sure
- * only by one learnt [PLACING_LOGO] strong at least (see [live]).
+ * only by one learnt [PLACING_LOGO] strong at least; read by a show's own, it is not placed, and
+ * only the adverts its blacks alone tell are sure (see [live]).
  */
 internal object PlacedBreaks {
     const val BREAK_GONE = 0.25
@@ -53,6 +54,7 @@ internal object PlacedBreaks {
     // programme's opening and a break was placed 20 s into it; the 13 other breaks placed by one
     // under 30, on M6 and Gulli, landed before the programme, most in the adverts. Not a marked
     // break's tail: the 12 so ended by one under 30 on TF1 and TFX, of 256, ended in the adverts.
+    // Nor are the adverts a break's blacks alone tell sure by a show's own logo learnt weaker.
     const val PLACING_LOGO = 30.0
 
     // A break placed by its pictures must have the logo away within this long of its second black:
@@ -346,23 +348,58 @@ internal object PlacedBreaks {
      * the programme the blacks joined to the adverts on both sides, which is then no break by them,
      * or have the programme back by its second black, where a skip by its blacks would only go over
      * some of it;
-     * [s] itself where they do not tell yet, as before the programme is back, where the logo is away
-     * too late and its blacks do not tell adverts begin it, or where the logo they
-     * were read by is not the channel's, learnt in an upper corner ([channel]), but a show's own: that
-     * may come back after its programme does (on M6 in December 2026, 12 s after it). By the
-     * channel's learnt weaker than [PLACING_LOGO] ([placing]), which scores little over some of the
-     * programme and so can see it back late, placed as by a stronger one but [SeparatedBreak.weak]:
-     * offered, skipped unasked only where every break is. Not where it begins: before its second
-     * black, the end of a programme and its credits can pass for its start.
+     * [s] itself where they do not tell yet, as before the programme is back, or where the logo is
+     * away too late and its blacks do not tell adverts begin it. Where the logo they were read by is
+     * not the channel's, learnt in an upper corner ([channel]), but a show's own, which may come back
+     * long after its programme does (on M6 in December 2026, up to 156 s after the channel's) and
+     * does not tell another programme from the adverts, the break is not placed: it is [s] with, as
+     * [SeparatedBreak.sure], the stretches its blacks alone tell are adverts before that (see
+     * [chains]), where the pictures would have placed it. By a logo learnt weaker than
+     * [PLACING_LOGO] ([placing]), which scores little over some of the programme and so can see it
+     * back late, the same but [SeparatedBreak.weak]: offered, skipped unasked only where every
+     * break is. Not where it begins: before its second black, the end of a programme and its
+     * credits can pass for its start.
      */
     fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel, ends: List<Long> = emptyList()): SeparatedBreak? {
-        if (!channel) return s
         val p = placed(s, pictures)
         val to = back(p, stepMs, strong = false) ?: return s
         val kept = to > s.range.first && shownMs(pictures, s.range.first..to, ends) <= INNER_MS
+        if (!channel) {
+            val sure = if ((agree(p) || led(s, p, pictures, to, ends)) && kept) chains(s, to, ends) else emptyList()
+            return if (sure.isEmpty()) s else s.copy(sure = sure, weak = !placing)
+        }
         val out = s.copy(placed = s.range.first..to, weak = !placing)
         if (agree(p)) return if (kept) out else null
         return if (led(s, p, pictures, to, ends) && kept) out else s
+    }
+
+    // The stretches of the break s that its blacks alone tell are adverts, none later than to: each a
+    // chain of its blacks, from its first to its last, each an advert's slot after the one before
+    // (see slot), LED_SLOTS slots or more, from the chain's second black to its last. Not from its
+    // first, which may be a fade of what comes before it, an advert's slot before the next by
+    // chance, as the break's own first; nor to the black after the break's last, which may be the
+    // programme's. What lies between two chains, longer or other than an advert's slot, may be
+    // anything, as a piece of programme that a show's logo does not tell from the adverts, and is
+    // not theirs. On M6 in December 2026, the 17 breaks read by a show's logo that its pictures
+    // agreed with held 12 such gaps, 33 to 88 s long, all of them adverts by their pictures: the
+    // chains held 57 % of what lay between each break's second black and the end of its last
+    // advert.
+    private fun chains(s: SeparatedBreak, to: Long, ends: List<Long>): List<LongRange> {
+        val blacks = once(ends)
+        val lo = blacks.indexOfFirst { Math.abs(it - s.firstMs) <= Separators.SAME_MS }
+        if (lo < 0) return emptyList()
+        val out = ArrayList<LongRange>()
+        var from = lo
+        var i = lo + 1
+        while (true) {
+            val more = i < blacks.size && blacks[i] <= s.range.last && blacks[i] <= to
+            if (!more || !slot(blacks[i] - blacks[i - 1])) {
+                if (i - 1 - from >= LED_SLOTS) out += blacks[from + 1]..blacks[i - 1]
+                if (!more) return out
+                from = i
+            }
+            i++
+        }
     }
 
     // Whether the break s of a live channel, whose pictures up to to (p, as placed gives them) keep

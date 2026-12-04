@@ -85,7 +85,7 @@ rien demander, sauf dans une coupure où l'on est revenu en arrière :
 |---|---|
 | **Non** (par défaut) | rien : le bouton est toujours proposé |
 | **Coupures signalées** | les coupures que la chaîne signale : groupes TF1 et France Télévisions exactement, groupe RMC et BFMTV d'après la forme de leurs coupures, ou d'après les publicités que le service place lui-même dans une coupure diffusée pendant qu'on regarde |
-| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18, et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
+| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris (ou, en direct, quand seul le logo d'une émission a pu l'être, leurs suites de publicités que les noirs désignent à eux seuls) : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18, et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
 | **Toutes** | en plus, toutes celles que le bouton propose, là où il mène : une estimation peut couper le début d'une émission |
 
 Les coupures sont trouvées de quatre façons :
@@ -115,9 +115,18 @@ Les coupures sont trouvées de quatre façons :
   parrainage après la dernière publicité). Sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 et Automoto, elle
   s'arrête deux vignettes (8 s) avant le retour de l'émission d'après les vignettes, une émission
   pouvant commencer avant que son logo se montre, et seulement d'après le logo de la chaîne, celui
-  d'une émission pouvant revenir après elle ; avec **Signalées et presque sûres**, elle n'est passée
+  d'une émission pouvant revenir bien après elle ; avec **Signalées et presque sûres**, elle n'est passée
   sans le demander qu'une fois ce retour vu, les noirs continuant parfois dans l'émission, et par un logo de la chaîne appris assez
-  nettement : un logo appris trop faiblement peut sembler absent alors qu'il est à l'image. Pour trouver ce retour, une vignette où le logo
+  nettement : un logo appris trop faiblement peut sembler absent alors qu'il est à l'image. Quand seul
+  le logo d'une émission a pu être appris, comme sur M6 dont le logo en filigrane se perd sur un plateau
+  clair, la coupure reste proposée par le bouton, et seules ses suites de publicités que les noirs
+  désignent à eux seuls (trois au moins d'affilée, chacune à la durée d'une publicité de la précédente,
+  de la deuxième de la suite à la dernière) sont passées sans le demander, une fois le retour de ce
+  logo vu et s'il a été appris assez nettement : ce qui sépare deux suites, qu'un logo d'émission ne
+  distingue pas d'une autre émission, et les bandes-annonces de la chaîne après la dernière publicité
+  sont laissés : le bouton, toujours proposé là, les passe comme pour toute coupure devinée, jusqu'à
+  une demi-minute avant le retour de ce logo.
+  Pour trouver ce retour, une vignette où le logo
   se voit à peine (0,4 de sa part habituelle) compte comme l'émission, comme au générique en noir et
   blanc d'un documentaire, et une ou deux vignettes sans logo ne comptent pas quand il se montre juste
   avant, ou se voit à peine dans les deux d'avant, le tout en 16 s, comme au début d'un film sur un
