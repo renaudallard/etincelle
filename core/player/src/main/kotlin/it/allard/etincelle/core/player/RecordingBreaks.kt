@@ -46,6 +46,10 @@ object RecordingBreaks {
     private const val CAPTIONS_AT_ONCE = 6
     private const val STRIPS_AT_ONCE = 3
 
+    // A caption segment is a kilobyte or two live, and a recording's were not measured: one longer
+    // than this is not one, and is given up as it comes.
+    private const val CAPTION_MOST = 1_000_000
+
     // No recording has more segments: one that says so is not read.
     private const val MAX_SEGMENTS = 10_000L
 
@@ -220,7 +224,7 @@ object RecordingBreaks {
 
     // Asked twice: one that fails for a moment would otherwise have the whole search made again, and
     // all of it downloaded again.
-    private fun fetch(uri: Uri): ByteArray? = http.bytes(uri) ?: http.bytes(uri)
+    private fun fetch(uri: Uri, most: Int = Int.MAX_VALUE): ByteArray? = http.bytes(uri, most) ?: http.bytes(uri, most)
 
     // A recording's breaks by its captions, which tell nothing past untilMs.
     private class Captions(val breaks: List<LongRange>, val untilMs: Long)
@@ -228,7 +232,7 @@ object RecordingBreaks {
     private suspend fun captionBreaks(representation: Representation, lengthMs: Long): Captions? {
         val segments = segments(representation, lengthMs)
         if (segments.isEmpty()) return null
-        val asked = each(segments, CAPTIONS_AT_ONCE) { _, segment -> fetch(segment.uri)?.let(BreakGuess::speaks) }
+        val asked = each(segments, CAPTIONS_AT_ONCE) { _, segment -> fetch(segment.uri, CAPTION_MOST)?.let(BreakGuess::speaks) }
         // An older recording's captions can end before it does, as their endNumber says, which the
         // library does not read: those past the last one that could be read are past their end.
         val spoken = asked.subList(0, asked.indexOfLast { it != null } + 1)
