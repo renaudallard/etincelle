@@ -120,7 +120,8 @@ Les coupures sont trouvées de quatre façons :
   nettement : un logo appris trop faiblement peut sembler absent alors qu'il est à l'image. Pour trouver ce retour, une vignette où le logo
   se voit à peine (0,4 de sa part habituelle) compte comme l'émission, comme au générique en noir et
   blanc d'un documentaire, et une ou deux vignettes sans logo ne comptent pas quand il se montre juste
-  avant, ni trois quand la vignette d'avant le montre aussi nettement que l'émission, comme au
+  avant, ou se voit à peine dans les deux d'avant, le tout en 16 s, comme au début d'un film sur un
+  mur blanc, ni trois quand la vignette d'avant le montre aussi nettement que l'émission, comme au
   générique d'un dessin animé où il clignote. Si le logo s'y montre plus de 32 s
   d'affilée, ce n'est pas une coupure : les noirs ont réuni deux blocs de publicités autour d'un
   morceau d'émission,

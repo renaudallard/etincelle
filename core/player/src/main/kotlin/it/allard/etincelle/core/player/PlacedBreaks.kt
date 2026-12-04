@@ -78,6 +78,16 @@ internal object PlacedBreaks {
     // 5 of 84 in recordings and 6 of 131 live 4 to 32 s earlier in the break.
     private const val FAINT = 0.4
 
+    // The walk also steps over DARK pictures or fewer where the two before them have FAINT of it, the
+    // first of the two no longer than this before the picture the walk is at: a logo that stays faint
+    // over a bright opening, then is lost in it (on Gulli in December 2026, 0.42 and 0.43 then 0.07
+    // over a film's opening on a white wall, and a break was placed to the film's first seconds
+    // without). Of the landings the scanners kept, it moved 8 of 557 live 12 to 32 s earlier, 2 of
+    // 254 tails 16 s earlier, dropped one tail of 12 s and placed one break more. Pictures further
+    // apart, as an older recording's, tell no such thing: three landings of 94 in recordings moved
+    // 54 to 311 s earlier without the bound, one of 12 s with it.
+    private const val FAINT_SPAN_MS = 16_000L
+
     // A break placed by its pictures shows the logo no longer than this in a row, from the first
     // picture to the last: adverts with a brand in the logo's corner did for up to 28 s in the
     // recordings checked, where a weather forecast between two blocks of adverts, which the blacks
@@ -170,11 +180,11 @@ internal object PlacedBreaks {
      * recording): [fromMs] the picture after the last of the programme before it, [toMs] the
      * picture before the first of the programme after it, walked back over those with [FAINT] of
      * either logo or more, and over [DARK] or fewer with less where one with [BreakGuess.GONE] of it
-     * comes before them, or one more where it has [BACK], but not past the first after its second
-     * black, as its blacks may run on into the programme's; each null where the pictures do not
-     * tell, as at the end of a recording. [gone] is the share of its [seen] pictures without the
-     * logo, and [awayMs] how long after its second black the first of them without it comes, null
-     * when none.
+     * comes before them, or two with [FAINT] of it (see [FAINT_SPAN_MS]), or one more where it has
+     * [BACK], but not past the first after its second black, as its blacks may run on into the
+     * programme's; each null where the pictures do not tell, as at the end of a recording. [gone]
+     * is the share of its [seen] pictures without the logo, and [awayMs] how long after its second
+     * black the first of them without it comes, null when none.
      */
     class Place(val fromMs: Long?, val toMs: Long?, val gone: Double, val seen: Int, val awayMs: Long?)
 
@@ -195,17 +205,22 @@ internal object PlacedBreaks {
         var back = if (k > 0) programme(pictures, k, 1) else null
         while (back == false) back = programme(pictures, ++k, 1)
         if (back == true) {
+            fun faint(i: Int) = i > floor && pictures[i].logo != null && either(pictures[i]) >= FAINT
             while (true) {
-                if (k - 1 > floor && pictures[k - 1].logo != null && either(pictures[k - 1]) >= FAINT) {
+                if (faint(k - 1)) {
                     k--
                     continue
                 }
                 // A dark picture or two of the programme, or of its logo flickering, does not end the
-                // walk when the logo shows again before them, nor three when it shows there as
-                // through the programme.
+                // walk when the logo shows again before them, or faintly in the two before them, nor
+                // three when it shows there as through the programme.
                 k -= (2..DARK + 2).firstOrNull { d ->
                     k - d > floor && (1..d).all { pictures[k - it].logo != null } &&
-                        either(pictures[k - d]) >= if (d > DARK + 1) BACK else BreakGuess.GONE
+                        (
+                            either(pictures[k - d]) >= (if (d > DARK + 1) BACK else BreakGuess.GONE) ||
+                                d <= DARK + 1 && faint(k - d) && faint(k - d - 1) &&
+                                pictures[k].atMs - pictures[k - d - 1].atMs <= FAINT_SPAN_MS
+                            )
                 } ?: break
             }
             if (pictures[k - 1].logo != null) toMs = pictures[k - 1].atMs

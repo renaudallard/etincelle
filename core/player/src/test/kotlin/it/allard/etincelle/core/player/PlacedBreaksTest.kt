@@ -88,16 +88,48 @@ class PlacedBreaksTest {
 
     @Test
     fun `three dark pictures of an opening do not hold back its return after the logo as through the programme`() {
-        // Past the blacks, the logo scores 0.44, 0.44 and 0.29 over a busy opening after a picture
+        // Past the blacks, the logo is lost for three pictures of a busy opening after a picture
         // that has it as the programme does: the break ends before the opening.
-        val opening = pictures("P".repeat(50) + "A".repeat(40) + "PFP" + "FFD" + "FF" + "P".repeat(52))
+        val opening = pictures("P".repeat(50) + "A".repeat(40) + "PFP" + "DDD" + "FF" + "P".repeat(52))
         assertEquals(listOf(200_000L..356_000L), placed(blacks(232, 340, 216), opening))
         assertEquals(232_000L..348_000L, live(blacks(232, 340, 216), opening)?.placed)
         // After one with only more than half of it they do, and four always do.
-        val half = pictures("P".repeat(50) + "A".repeat(40) + "PFH" + "FFD" + "FF" + "P".repeat(52))
+        val half = pictures("P".repeat(50) + "A".repeat(40) + "PFH" + "DDD" + "FF" + "P".repeat(52))
         assertEquals(listOf(200_000L..380_000L), placed(blacks(232, 340, 216), half))
         val four = pictures("P".repeat(50) + "A".repeat(40) + "PFP" + "DDDD" + "FF" + "P".repeat(51))
         assertEquals(listOf(200_000L..384_000L), placed(blacks(232, 340, 216), four))
+    }
+
+    @Test
+    fun `a dark picture or two after two with a faint logo do not hold back the programme's return`() {
+        // Past the blacks, the logo is faint for two pictures of an opening on a bright wall, then
+        // lost for one or two: the break ends before the opening.
+        fun bright(dark: String) = pictures("P".repeat(50) + "A".repeat(40) + dark + "P".repeat(60 - dark.length))
+
+        // The same pictures and blacks, step s apart.
+        fun ends(dark: String, step: Long = 4): List<LongRange> {
+            val spaced = bright(dark).map { Picture(it.atMs / 4 * step, it.logo, it.show, it.gone) }
+            val s = blacks(58 * step, 85 * step, 54 * step)
+            return PlacedBreaks.counted(listOf(s), emptyList(), spaced, step * 1000, true, true).map { it.placed ?: it.range }
+        }
+        assertEquals(listOf(200_000L..356_000L), ends("FFD"))
+        assertEquals(232_000L..348_000L, live(blacks(232, 340, 216), bright("FFD"))?.placed)
+        assertEquals(listOf(200_000L..356_000L), ends("FFDD"))
+        // Three do, and one after a single faint picture, or after a faint one then one without
+        // the logo.
+        assertEquals(listOf(200_000L..376_000L), ends("FFDDD"))
+        assertEquals(listOf(200_000L..364_000L), ends("FD"))
+        assertEquals(listOf(200_000L..368_000L), ends("FAD"))
+        // In pictures further apart, only while the first faint one is within 16 s of where the
+        // walk is; and three never, however close.
+        assertEquals(listOf(250_000L..445_000L), ends("FFD", 5))
+        assertEquals(listOf(250_000L..465_000L), ends("FFDD", 5))
+        assertEquals(listOf(600_000L..1_104_000L), ends("FFD", 12))
+        assertEquals(listOf(150_000L..282_000L), ends("FFDDD", 3))
+        // A picture not read before the two faint ones, the blacks running on past them: the walk
+        // stops against it and the break is not placed; where it is not reached, it is.
+        assertEquals(emptyList<LongRange>(), placed(blacks(232, 380, 216), bright("UFFD")))
+        assertEquals(listOf(200_000L..372_000L), placed(blacks(232, 380, 216), bright("UAFD")))
     }
 
     @Test
