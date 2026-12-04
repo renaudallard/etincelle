@@ -775,7 +775,8 @@ fun SettingsScreen(
                     SkipAds.SURE,
                     "Signalées et presque sûres",
                     "Aussi celles trouvées d'après le logo de la chaîne quand rien n'en laisse douter, " +
-                        "et d'après les noirs qui séparent les publicités, une fois leur fin vue sur les vignettes, " +
+                        "et d'après les noirs qui séparent les publicités, une fois leur fin vue sur les vignettes " +
+                        "ou pour ce que la chaîne a déjà diffusé dans ses coupures, " +
                         "sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18, " +
                         "et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée " +
                         "(publicités et bandes-annonces de la chaîne) d'après les vignettes et les sous-titres. " +

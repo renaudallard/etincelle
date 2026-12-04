@@ -6,6 +6,7 @@ package it.allard.etincelle.core.player
 import android.os.SystemClock
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import it.allard.etincelle.core.model.PlaybackSource
 
 // How long after a stream is ready to play a seek backwards is still taken for the app's own.
 private const val SETTLING_MS = 5_000L
@@ -92,6 +93,14 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
         breaks.livePictures = found
         breaks.liveCaptions = captions
     }
+
+    /** What the live channel being played airs again about the playhead (see [AiredReader]). */
+    internal fun aired(found: List<LongRange>) {
+        breaks.aired = found
+    }
+
+    /** The breaks by the blacks of [source], the stream played, as they stand (see [AdBreaks.standing]). */
+    internal fun standing(source: PlaybackSource?): List<SeparatedBreak> = breaks.standing(source)
 
     /** Where the marked break whose tail is looked for ends (see [AdBreaks.markEnd]). */
     internal fun markEnd(player: Player, window: Timeline.Window): Long? = breaks.markEnd(player, window)

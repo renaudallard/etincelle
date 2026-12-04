@@ -9,6 +9,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.Util
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceInputStream
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -396,19 +397,9 @@ internal class SeparatorBreaks {
 
     // Where the separators of [segment] end; null when it cannot be read.
     private fun ends(segment: Segment): LongArray? {
-        var bytes = fetch(segment, HEAD_BYTES) ?: return null
-        val end = Separators.moofEnd(bytes) ?: return null
-        if (end > bytes.size) bytes = fetch(segment, end) ?: return null
-        val sizes = Separators.sizes(bytes)?.takeIf { it.isNotEmpty() } ?: return null
+        val sizes = http.frames(segment) ?: return null
         val black = Separators.BLACKS.getValue(segment.height)
         return Separators.ends(sizes, segment.startMs, segment.durationMs.toDouble() / sizes.size, black).toLongArray()
-    }
-
-    private fun fetch(segment: Segment, length: Int): ByteArray? = try {
-        val spec = DataSpec.Builder().setUri(segment.uri).setPosition(segment.offset).setLength(length.toLong()).build()
-        DataSourceInputStream(http.createDataSource(), spec).use { it.readBytes() }
-    } catch (e: IOException) {
-        null
     }
 
     companion object {
@@ -486,10 +477,6 @@ internal class SeparatorBreaks {
             return later < 0 || (later < LATER && nowMs - miss.atMs >= AGAIN_MS shl later)
         }
 
-        // A segment's header, to the end of its first moof, was 2609 bytes in every rendition of
-        // these channels in November 2026; more is read when it is longer.
-        private const val HEAD_BYTES = 4096
-
         // Read this far behind the playhead where it comes, and on each side while nothing comes from
         // the player: further than a break lasts, so that one the playhead is in is known from its
         // first separator to its last.
@@ -566,6 +553,24 @@ internal class SeparatorBreaks {
             return out
         }
     }
+}
+
+// A segment's header, to the end of its first moof, was 2609 bytes in every rendition of these
+// channels in November 2026; more is read when it is longer.
+private const val HEAD_BYTES = 4096
+
+/** The sizes of the frames of [segment], from its header alone; null when it cannot be read. */
+internal fun DataSource.Factory.frames(segment: Segment): IntArray? {
+    fun fetch(length: Int): ByteArray? = try {
+        val spec = DataSpec.Builder().setUri(segment.uri).setPosition(segment.offset).setLength(length.toLong()).build()
+        DataSourceInputStream(createDataSource(), spec).use { it.readBytes() }
+    } catch (e: IOException) {
+        null
+    }
+    var bytes = fetch(HEAD_BYTES) ?: return null
+    val end = Separators.moofEnd(bytes) ?: return null
+    if (end > bytes.size) bytes = fetch(end) ?: return null
+    return Separators.sizes(bytes)?.takeIf { it.isNotEmpty() }
 }
 
 // Nothing is looked for this close to the live point: a break goes on for minutes, and there would

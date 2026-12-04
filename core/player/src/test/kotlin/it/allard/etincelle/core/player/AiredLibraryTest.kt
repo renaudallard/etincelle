@@ -1,0 +1,120 @@
+// Copyright (c) 2026 Renaud Allard <renaud@allard.it>
+// SPDX-License-Identifier: BSD-2-Clause
+
+package it.allard.etincelle.core.player
+
+import java.io.File
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AiredLibraryTest {
+    // Its own directory under the module's build one, emptied after each test: the files it made,
+    // then itself.
+    private val directory = File("build/aired-test-${System.nanoTime()}")
+
+    @After
+    fun clean() {
+        directory.listFiles()?.forEach { if (it.isFile) it.delete() }
+        directory.delete()
+    }
+
+    private val hour = 3_600_000L
+    private val now = System.currentTimeMillis()
+
+    private fun stretch(startMs: Long, count: Int, fill: Int = 100) = AiredBefore.Stretch(startMs, 40.0, ByteArray(count) { (fill + it % 50).toByte() })
+
+    private fun kept() = AiredLibrary(directory, "600045").stretches()
+
+    @Test
+    fun `what is learnt is read back as it was`() {
+        val library = AiredLibrary(directory, "600045")
+        assertEquals(emptyList<AiredBefore.Stretch>(), library.stretches())
+        assertTrue(library.learn(stretch(now - 2 * hour, 5_000)))
+        assertTrue(library.learn(stretch(now - 3 * hour, 2_500, fill = 200)))
+        val back = kept()
+        assertEquals(listOf(now - 3 * hour, now - 2 * hour), back.map { it.startMs })
+        assertEquals(listOf(40.0, 40.0), back.map { it.frameMs })
+        assertArrayEquals(stretch(now - 3 * hour, 2_500, fill = 200).values, back[0].values)
+        assertArrayEquals(stretch(now - 2 * hour, 5_000).values, back[1].values)
+        // The file is named after the channel's letters and digits only.
+        assertEquals(listOf("600045"), directory.list()!!.toList())
+        AiredLibrary(directory, "../6/00.045").learn(stretch(now - hour, 300))
+        assertEquals(3, kept().size)
+    }
+
+    @Test
+    fun `the file of a channel that learnt nothing for three days is removed at the first read`() {
+        AiredLibrary(directory, "600045").learn(stretch(now - 2 * hour, 500))
+        AiredLibrary(directory, "600021").learn(stretch(now - 2 * hour, 500))
+        AiredLibrary(directory, "600058").learn(stretch(now - 2 * hour, 500))
+        assertTrue(File(directory, "600021").setLastModified(now - 73 * hour))
+        assertTrue(File(directory, "600058").setLastModified(now - 71 * hour))
+        assertEquals(1, kept().size)
+        assertEquals(listOf("600045", "600058"), directory.list()!!.sorted())
+        // Its own as well.
+        assertTrue(File(directory, "600045").setLastModified(now - 73 * hour))
+        assertEquals(0, kept().size)
+        assertEquals(listOf("600058"), directory.list()!!.sorted())
+    }
+
+    @Test
+    fun `the same time learnt again takes the place of what was kept of it`() {
+        val library = AiredLibrary(directory, "600045")
+        library.learn(stretch(now - 2 * hour, 5_000))
+        val version = library.version
+        // As it was: nothing changes.
+        library.learn(stretch(now - 2 * hour, 5_000))
+        assertEquals(version, library.version)
+        // Longer, from a little later: it alone is kept of that time.
+        library.learn(stretch(now - 2 * hour + 8_000, 6_000, fill = 150))
+        assertEquals(version + 1, library.version)
+        assertEquals(listOf(now - 2 * hour + 8_000), kept().map { it.startMs })
+        // Nothing is kept of nothing.
+        library.learn(stretch(now - hour, 0))
+        assertEquals(1, kept().size)
+    }
+
+    @Test
+    fun `three days are kept, and no more than fits`() {
+        val library = AiredLibrary(directory, "600045")
+        library.learn(stretch(now - 80 * hour, 1_000))
+        library.learn(stretch(now - 71 * hour, 1_000))
+        assertEquals(2, library.stretches().size)
+        // Read again now, the older of the two is too old.
+        assertEquals(listOf(now - 71 * hour), kept().map { it.startMs })
+        // One learnt 73 hours after another drops it.
+        library.learn(stretch(now - 7 * hour, 1_000))
+        assertEquals(listOf(now - 71 * hour, now - 7 * hour), library.stretches().map { it.startMs })
+        library.learn(stretch(now + 2 * hour, 1_000))
+        assertEquals(listOf(now - 7 * hour, now + 2 * hour), library.stretches().map { it.startMs })
+        // 250 000 values at the most, the oldest going first.
+        val full = AiredLibrary(directory, "full")
+        for (k in 3 downTo 1) full.learn(stretch(now - 2 * k * hour, 100_000))
+        assertEquals(listOf(now - 4 * hour, now - 2 * hour), full.stretches().map { it.startMs })
+        assertEquals(2, AiredLibrary(directory, "full").stretches().size)
+    }
+
+    @Test
+    fun `a file that is not what was written holds nothing`() {
+        AiredLibrary(directory, "600045").learn(stretch(now - hour, 5_000))
+        val file = File(directory, "600045")
+        val whole = file.readBytes()
+        file.writeBytes(whole.copyOf(whole.size - 100))
+        assertEquals(0, kept().size)
+        file.writeBytes(whole.copyOf().also { it[0] = 0 })
+        assertEquals(0, kept().size)
+        file.writeBytes(ByteArray(0))
+        assertEquals(0, kept().size)
+        // A length that is none, or more than fits.
+        fun withLength(length: Int) = whole.copyOf().also { for (i in 0 until 4) it[24 + i] = (length ushr (24 - 8 * i)).toByte() }
+        file.writeBytes(withLength(-1))
+        assertEquals(0, kept().size)
+        file.writeBytes(withLength(Int.MAX_VALUE))
+        assertEquals(0, kept().size)
+        file.writeBytes(whole)
+        assertEquals(1, kept().size)
+    }
+}

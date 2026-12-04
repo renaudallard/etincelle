@@ -244,6 +244,47 @@ class AdBreaksTest {
         val trailers = AdBreaks.guessedBreak(at(19, 7, 0), start, live, listOf(logo), listOf(told))!!
         assertTrue(trailers.skippable && !trailers.sure && !trailers.separated)
         assertEquals(at(19, 7, 20), trailers.endMs)
+        // What aired before is sure too, four seconds in from each of its ends: alone in a break by
+        // the blacks, part of it by its id, the button going as far as for it.
+        val again = AdBreaks.guessedBreak(at(19, 4, 10), start, live, listOf(logo), listOf(blacks), listOf(t(19, 4, 0)..t(19, 4, 40)))!!
+        assertTrue(again.sure && again.separated && again.skippable)
+        assertEquals(at(19, 4, 4) to at(19, 4, 36), again.startMs to again.endMs)
+        assertEquals(byBlacks.askedEndMs to byBlacks.id, again.askedEndMs to again.id)
+        assertFalse(AdBreaks.guessedBreak(at(19, 4, 2), start, live, listOf(logo), listOf(blacks), listOf(t(19, 4, 0)..t(19, 4, 40)))!!.sure)
+        // Touching the adverts the blacks tell on both sides, it joins them, to the moment.
+        val joined = AdBreaks.guessedBreak(at(19, 4, 50), start, live, listOf(logo), listOf(told), listOf(t(19, 4, 28)..t(19, 5, 12)))!!
+        assertTrue(joined.sure)
+        assertEquals(at(19, 3, 20) to at(19, 6, 36), joined.startMs to joined.endMs)
+        // Past the last black, over the trailers, in the logo's own break: part of that one.
+        val after = AdBreaks.guessedBreak(at(19, 6, 50), start, live, listOf(logo), listOf(told), listOf(t(19, 6, 40)..t(19, 7, 10)))!!
+        assertTrue(after.sure && after.skippable)
+        assertEquals(at(19, 6, 44) to at(19, 7, 6), after.startMs to after.endMs)
+        assertEquals(trailers.askedEndMs to trailers.id, after.askedEndMs to after.id)
+        // In no break at all, it is one of its own.
+        val alone = AdBreaks.guessedBreak(at(19, 10, 10), start, live, emptyList(), emptyList(), listOf(t(19, 10, 0)..t(19, 10, 30)))!!
+        assertTrue(alone.sure && alone.skippable)
+        assertEquals(at(19, 10, 4) to at(19, 10, 26), alone.startMs to alone.endMs)
+        // It began 45 s before what is known of it, as more may be found: gone back into there, it
+        // was gone back into. Before a break's first black, it began when that break did.
+        assertEquals(at(19, 10, 26) to t(19, 10, 4) - 45_000, alone.askedEndMs to alone.id)
+        val lead = AdBreaks.guessedBreak(at(19, 2, 50), start, live, emptyList(), listOf(blacks), listOf(t(19, 2, 40)..t(19, 3, 10)))!!
+        assertTrue(lead.sure)
+        assertEquals(at(19, 2, 44) to at(19, 3, 6), lead.startMs to lead.endMs)
+        assertEquals(byBlacks.id, lead.id)
+        // In a break the logo guesses surely, that one is skipped whole.
+        val guessedSure = Guess(logo.range, sure = true)
+        val inSure = AdBreaks.guessedBreak(at(19, 6, 50), start, live, listOf(guessedSure), listOf(told), listOf(t(19, 6, 40)..t(19, 7, 10)))!!
+        assertFalse(inSure.separated)
+        // A break the pictures placed surely is skipped whole, whatever aired before in it; one
+        // placed by a logo learnt faintly only where it did.
+        val whole = told.copy(placed = t(19, 3, 20)..t(19, 7, 12), sure = emptyList())
+        val placedOne = AdBreaks.guessedBreak(at(19, 4, 10), start, live, listOf(logo), listOf(whole), listOf(t(19, 4, 0)..t(19, 4, 40)))!!
+        assertEquals(at(19, 3, 20) to at(19, 7, 12), placedOne.startMs to placedOne.endMs)
+        val faint = AdBreaks.guessedBreak(at(19, 4, 10), start, live, listOf(logo), listOf(whole.copy(weak = true)), listOf(t(19, 4, 0)..t(19, 4, 40)))!!
+        assertTrue(faint.sure)
+        assertEquals(at(19, 4, 4) to at(19, 4, 36), faint.startMs to faint.endMs)
+        assertEquals(at(19, 7, 12), faint.askedEndMs)
+        assertFalse(AdBreaks.guessedBreak(at(19, 5, 0), start, live, listOf(logo), listOf(whole.copy(weak = true)), listOf(t(19, 4, 0)..t(19, 4, 40)))!!.sure)
         // With the live point 1 s past the break's last black, there is nowhere further to ask for.
         assertEquals(at(19, 4, 30), AdBreaks.guessedBreak(at(19, 4, 0), start, at(19, 6, 37), emptyList(), listOf(told))!!.askedEndMs)
     }

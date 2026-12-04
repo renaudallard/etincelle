@@ -85,7 +85,7 @@ rien demander, sauf dans une coupure où l'on est revenu en arrière :
 |---|---|
 | **Non** (par défaut) | rien : le bouton est toujours proposé |
 | **Coupures signalées** | les coupures que la chaîne signale : groupes TF1 et France Télévisions exactement, groupe RMC et BFMTV d'après la forme de leurs coupures, ou d'après les publicités que le service place lui-même dans une coupure diffusée pendant qu'on regarde |
-| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris (ou, en direct, quand seul le logo d'une émission a pu l'être, leurs suites de publicités que les noirs désignent à eux seuls) : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18, et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
+| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris (ou, en direct, quand seul le logo d'une émission a pu l'être, leurs suites de publicités que les noirs désignent à eux seuls et ce que la chaîne a déjà diffusé dans ses coupures) : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18, et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
 | **Toutes** | en plus, toutes celles que le bouton propose, là où il mène : une estimation peut couper le début d'une émission |
 
 Les coupures sont trouvées de quatre façons :
@@ -155,6 +155,21 @@ Les coupures sont trouvées de quatre façons :
   générique de fin d'une émission sur fond noir pouvant en avoir juste avant les publicités. Sur Toute l'Histoire, dont les documentaires s'ouvrent sur un logo caché par une animation,
   rien ne vérifie encore où la coupure finit : elle n'est proposée que par le bouton, ou passée sans le
   demander avec **Toutes**.
+  Sur ces chaînes, l'application retient aussi ce que la chaîne diffuse dans ses coupures : pour chaque
+  coupure que le logo de la chaîne a placée sans doute possible, la taille de ses images, lue dans
+  l'en-tête des segments de la plus petite qualité (4 ko par segment, environ 400 ko par coupure, un
+  peu plus autour de celles qui ne sont pas placées), du deuxième noir à la fin placée. Une publicité, une bande-annonce ou un carton de la chaîne rediffusés
+  donnent des images dont la taille monte et descend de la même façon, ce qu'une émission ne fait
+  jamais deux fois : neuf secondes de suite semblables à un passage retenu, au même décalage, désignent
+  une rediffusion. Dans une coupure que les vignettes n'ont pas placée, ou pas encore (seul le logo
+  d'une émission appris, ou celui de la chaîne trop faiblement) et autour d'elle, d'une minute avant son premier noir
+  à trois minutes après son dernier, ce qui a déjà été diffusé est passé sans le demander avec
+  **Signalées et presque sûres** : quatre secondes à l'intérieur de chaque bord que rien de sûr ne
+  touche, deux passages séparés de deux secondes au plus n'en faisant qu'un, et par tranches de dix
+  secondes au moins. Ce qui est retenu l'est par chaîne, sur l'appareil,
+  trois jours au plus (le fichier d'une chaîne qui n'a rien appris depuis est supprimé à la lecture
+  suivante d'une de ces chaînes), jamais comparé à sa propre diffusion : cela ne sert qu'après
+  quelques coupures regardées sur la chaîne, et de plus en plus ensuite.
 - **Logo de la chaîne**, dans les vignettes que le service garde de chaque chaîne (les autres chaînes,
   sauf Arte, qui n'a pas de publicité) : une estimation, proposée dès le départ du logo, ou dès le
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces

@@ -71,6 +71,13 @@ They are excluded from Android backups and device transfers. Signing out
 erases the session and the resume points; uninstalling the app erases
 everything. Your password is not kept.
 
+For the live channels whose advert breaks the app finds by itself, it
+also keeps, per channel, the sizes of the video frames of the breaks you
+watched and when they aired, to recognise an advert or a trailer that
+airs again. This holds no picture and no sound and never leaves the
+device. It is not erased by signing out; it is removed once three days
+old, the next time one of these channels is watched.
+
 ## Your account
 
 etincelle creates no account: you sign in to an account you opened with
@@ -172,6 +179,14 @@ dans le stockage privé de l'application. Ils sont exclus des sauvegardes
 Android et des transferts entre appareils. La déconnexion efface la
 session et les points de reprise ; la désinstallation efface tout. Votre
 mot de passe n'est pas conservé.
+
+Pour les chaînes en direct dont l'application trouve elle-même les
+coupures publicitaires, elle retient aussi, par chaîne, la taille des
+images des coupures regardées et l'heure de leur diffusion, afin de
+reconnaître une publicité ou une bande-annonce rediffusée. Cela ne
+contient ni image ni son et ne quitte jamais l'appareil. La déconnexion
+ne l'efface pas ; c'est supprimé après trois jours, à la prochaine
+lecture d'une de ces chaînes.
 
 ## Votre compte
 

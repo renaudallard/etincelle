@@ -90,6 +90,7 @@ import it.allard.etincelle.core.model.isSameProgramme
 import it.allard.etincelle.core.model.ProgramWindow
 import it.allard.etincelle.core.player.AdaptiveLoadControl
 import it.allard.etincelle.core.player.AdSkipper
+import it.allard.etincelle.core.player.AiredLibrary
 import it.allard.etincelle.core.player.LiveBarGeometry
 import it.allard.etincelle.core.player.LivePlayback
 import it.allard.etincelle.core.player.LiveProgramme
@@ -98,6 +99,7 @@ import it.allard.etincelle.core.player.PlaybackProgress
 import it.allard.etincelle.core.player.PlaybackRecovery
 import it.allard.etincelle.core.player.PlayedSeparators
 import it.allard.etincelle.core.player.RewindHold
+import it.allard.etincelle.core.player.followAired
 import it.allard.etincelle.core.player.followLive
 import it.allard.etincelle.core.player.followRecording
 import it.allard.etincelle.core.player.followSeparators
@@ -1236,6 +1238,14 @@ private fun TvPlayerSurface(
     LaunchedEffect(source, lifecycle) {
         if (!source.separatedBreaks) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followSeparators(player, Timeline.Window(), played) }
+    }
+    // And, where the pictures place those, what the channel airs again: learnt from the breaks they
+    // place, kept from one viewing to the next.
+    LaunchedEffect(source, lifecycle) {
+        val channel = source.originChannelId
+        if (!source.separatedBreaks || !source.placedBreaks || channel == null) return@LaunchedEffect
+        val library = AiredLibrary(java.io.File(view.context.filesDir, "aired"), channel)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followAired(player, Timeline.Window(), library) }
     }
     Box(Modifier.fillMaxSize()) {
         AndroidView(

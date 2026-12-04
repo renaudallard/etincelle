@@ -1,0 +1,298 @@
+// Copyright (c) 2026 Renaud Allard <renaud@allard.it>
+// SPDX-License-Identifier: BSD-2-Clause
+
+package it.allard.etincelle.core.player
+
+import android.os.SystemClock
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.dash.manifest.DashManifest
+import it.allard.etincelle.core.model.PlaybackSource
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.IOException
+import java.util.TreeMap
+import kotlin.coroutines.coroutineContext
+import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * What a channel aired in its breaks, by the sizes of its frames (see [AiredBefore]), kept in a
+ * file of [directory] named after [channel] from one viewing to the next: what aired in the last
+ * [KEPT_MS], [MOST_VALUES] at the most, the newest kept. [directory] is the libraries' own: a file
+ * of it not written for that long, as that of a channel that learnt nothing since, is removed when
+ * any is first read. For one thread at a time, not the main one: it reads and writes its file.
+ */
+class AiredLibrary(directory: File, channel: String) {
+    private val file = File(directory, channel.filter { it.isLetterOrDigit() }.take(NAME_MOST).ifEmpty { "channel" })
+    private var loaded: ArrayList<AiredBefore.Stretch>? = null
+
+    /** Raised each time what is kept changes. */
+    internal var version = 0
+        private set
+
+    /** The stretches kept, in order. */
+    internal fun stretches(): List<AiredBefore.Stretch> = loaded ?: read().also { loaded = it }
+
+    /**
+     * Keeps [stretch], in place of what was kept of the same time; false when it could not be
+     * written, and is then kept until the app stops only.
+     */
+    internal fun learn(stretch: AiredBefore.Stretch): Boolean {
+        if (stretch.values.isEmpty()) return true
+        val all = loaded ?: read().also { loaded = it }
+        // Learnt again as it was, as when the screen comes back: nothing changes.
+        if (all.any { it.startMs == stretch.startMs && it.values.size == stretch.values.size }) return true
+        all.removeAll { it.startMs < stretch.endMs && it.endMs > stretch.startMs }
+        all += stretch
+        all.sortBy { it.startMs }
+        val newest = all.last().startMs
+        all.removeAll { it.startMs < newest - KEPT_MS }
+        while (all.size > 1 && all.sumOf { it.values.size } > MOST_VALUES) all.removeAt(0)
+        version++
+        return write(all)
+    }
+
+    // What the file holds; nothing when there is none or it is not what was written.
+    private fun read(): ArrayList<AiredBefore.Stretch> {
+        val out = ArrayList<AiredBefore.Stretch>()
+        // What was kept before a long pause is too old by now, whatever was the newest then: a
+        // file not written since holds nothing else, this channel's or another's.
+        val oldest = System.currentTimeMillis() - KEPT_MS
+        file.parentFile?.listFiles()?.forEach { if (it.isFile && it.lastModified() < oldest) it.delete() }
+        try {
+            DataInputStream(file.inputStream().buffered()).use { data ->
+                if (data.readInt() != MAGIC) return out
+                val count = data.readInt()
+                var left = MOST_VALUES
+                repeat(count.coerceIn(0, MOST_STRETCHES)) {
+                    val startMs = data.readLong()
+                    val frameMs = data.readDouble()
+                    val length = data.readInt()
+                    if (length !in 1..left || !(frameMs > 0)) return ArrayList()
+                    left -= length
+                    out += AiredBefore.Stretch(startMs, frameMs, ByteArray(length).also { data.readFully(it) })
+                }
+            }
+        } catch (e: IOException) {
+            return ArrayList()
+        }
+        out.removeAll { it.startMs < oldest }
+        return out
+    }
+
+    // Written beside, then put in its place: a write cut short leaves what was there. One at a
+    // time: the library of a stream just left may still be writing the same file.
+    private fun write(all: List<AiredBefore.Stretch>): Boolean = synchronized(WRITING) {
+        try {
+            file.parentFile?.mkdirs()
+            val beside = File(file.path + ".new")
+            DataOutputStream(beside.outputStream().buffered()).use { data ->
+                data.writeInt(MAGIC)
+                data.writeInt(all.size)
+                for (stretch in all) {
+                    data.writeLong(stretch.startMs)
+                    data.writeDouble(stretch.frameMs)
+                    data.writeInt(stretch.values.size)
+                    data.write(stretch.values)
+                }
+            }
+            beside.renameTo(file)
+        } catch (e: IOException) {
+            false
+        }
+    }
+
+    private companion object {
+        const val MAGIC = 0x41495231
+        const val NAME_MOST = 40
+
+        // Three days: a channel's trailers and cards air again for days, its adverts for weeks.
+        const val KEPT_MS = 72 * 3_600_000L
+
+        // 250 000 values are 2 h 45 of breaks, about 35 of them: a window is set against each one
+        // of them, 14 ms of a Raspberry Pi 4 for 59 000.
+        const val MOST_VALUES = 250_000
+        const val MOST_STRETCHES = 2_000
+        val WRITING = Any()
+    }
+}
+
+/**
+ * Reads the sizes of the frames of a live stream about its breaks by the blacks, from the header
+ * of each segment of the lowest of its renditions that [Separators.BLACKS] lists: learns into
+ * [library] those the pictures placed surely, as far as they placed them, from the second black
+ * (before it, the end of a programme can pass for the break's start) to where the programme was
+ * seen back, and tells what aired before in and about the others (see [AiredBefore]). The headers
+ * are read again where [SeparatorBreaks] read them for their blacks, of which it keeps only those.
+ * One instance per stream watched; calls to [around] are taken one at a time.
+ */
+internal class AiredReader(private val library: AiredLibrary) {
+    private val http = DefaultHttpDataSource.Factory()
+    private val lock = Mutex()
+
+    private class Frames(val durationMs: Long, val sizes: IntArray)
+
+    // The frames of each segment read, by its start (ms since 1970), and those that could not be,
+    // with how many times each was asked for and when last.
+    private val read = TreeMap<Long, Frames>()
+    private val missed = HashMap<Long, SeparatorBreaks.Miss>()
+
+    // The hits of each window asked about, by where it begins, as [library] stood at [hitsOf].
+    private val hits = TreeMap<Long, List<AiredBefore.Hit>>()
+    private var hitsOf = -1
+
+    // The breaks learnt, by their second black.
+    private val learnt = HashSet<Long>()
+
+    /**
+     * What aired before in and about the [breaks] of the stream [dash] describes that are near
+     * [atMs], the playhead, and not placed surely, from [BEFORE_MS] before the first black of each
+     * to [AFTER_MS] past where its blacks end it, as [AiredBefore.runs] gives it, with the live
+     * point at [liveMs] (ms since 1970); nothing about one placed surely. Reads the segments it
+     * still needs, one that cannot be read asked for again as [SeparatorBreaks.again] has it, and
+     * asks about the windows not asked about yet for [BUDGET_MS] at the most, the rest at the next
+     * calls: for an IO thread.
+     */
+    suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, breaks: List<SeparatedBreak>): List<LongRange> = lock.withLock {
+        val untilMs = liveMs - NOT_YET_MS
+        val now = SystemClock.elapsedRealtime()
+        val near = breaks.filter { maxOf(it.range.last, it.placed?.last ?: 0L) > atMs - FAR_MS && it.firstMs < atMs + FAR_MS }
+        val sure = near.filter { it.placed != null && !it.weak }
+        val toLearn = sure.mapNotNull { it.placed }.filter { it.first !in learnt && it.last <= untilMs }
+        val asked = (near - sure.toSet()).map { (it.firstMs - BEFORE_MS)..minOf(maxOf(it.range.last, it.placed?.last ?: 0L) + AFTER_MS, untilMs) }
+        val listed = (toLearn + asked).flatMap { SeparatorBreaks.segments(dash, it.first, it.last) }
+        val lowest = listed.minOfOrNull { it.height }
+        // None older than what is kept: it would be dropped below, and read again at each call.
+        val wanted = listed.filter { it.height == lowest && it.startMs >= atMs - KEPT_MS && it.startMs !in read && missed[it.startMs].let { miss -> miss == null || SeparatorBreaks.again(miss, now) } }
+            .distinctBy { it.startMs }
+        val got = each(wanted, AT_ONCE) { _, segment -> http.frames(segment) }
+        wanted.forEachIndexed { i, segment ->
+            val sizes = got[i]
+            if (sizes == null) {
+                missed[segment.startMs] = SeparatorBreaks.Miss((missed[segment.startMs]?.times ?: 0) + 1, now)
+            } else {
+                missed.remove(segment.startMs)
+                read[segment.startMs] = Frames(segment.durationMs, sizes)
+            }
+        }
+        read.headMap(atMs - KEPT_MS).clear()
+        missed.keys.removeAll { it < atMs - KEPT_MS }
+        hits.headMap(atMs - KEPT_MS).clear()
+        val pieces = pieces()
+        for (range in toLearn) {
+            // Only once read whole: a piece that holds it all, to the last frames of its last
+            // segment, which have no value of their own.
+            val piece = pieces.firstOrNull { it.startMs <= range.first && it.endMs + (AiredBefore.FRAMES - 1) * it.frameMs >= range.last } ?: continue
+            library.learn(cut(piece, range))
+            learnt += range.first
+        }
+        if (library.version != hitsOf) {
+            hits.clear()
+            hitsOf = library.version
+        }
+        val known = library.stretches()
+        if (known.isEmpty() || asked.isEmpty()) return@withLock emptyList()
+        // Only what is asked about now counts: what was found about a break since placed surely is
+        // that break's.
+        hits.keys.removeAll { whenMs -> asked.none { whenMs in it } }
+        // The windows not asked about yet, those from the playhead on first: what is behind it is
+        // of use only once gone back to.
+        class Window(val piece: AiredBefore.Stretch, val at: Int, val whenMs: Long)
+        val todo = pieces.filter { piece -> asked.any { it.first < piece.endMs && it.last > piece.startMs } }.flatMap { piece ->
+            AiredBefore.starts(piece).map { Window(piece, it, AiredBefore.timeOf(piece, it)) }.filter { w -> w.whenMs !in hits && asked.any { w.whenMs in it } }
+        }.sortedWith(compareBy({ it.whenMs < atMs - AiredBefore.WINDOW_MS }, { it.whenMs }))
+        val began = SystemClock.elapsedRealtime()
+        for (window in todo) {
+            coroutineContext.ensureActive()
+            hits[window.whenMs] = AiredBefore.hits(window.piece, window.at, known)
+            if (SystemClock.elapsedRealtime() - began > BUDGET_MS) break
+        }
+        val frameMs = pieces.firstOrNull()?.frameMs ?: return@withLock emptyList()
+        AiredBefore.runs(hits, frameMs)
+    }
+
+    // The segments read, those in a row joined as one stretch each.
+    private fun pieces(): List<AiredBefore.Stretch> {
+        val out = ArrayList<AiredBefore.Stretch>()
+        val row = ArrayList<IntArray>()
+        var startMs = 0L
+        var endMs = 0L
+        var frameMs = 0.0
+        fun close() {
+            if (row.isNotEmpty()) out += AiredBefore.Stretch(startMs, frameMs, AiredBefore.values(row))
+            row.clear()
+        }
+        for ((at, frames) in read) {
+            val each = frames.durationMs.toDouble() / frames.sizes.size
+            if (row.isEmpty() || abs(at - endMs) > 1 || abs(each - frameMs) > AiredBefore.SAME_FRAME_MS) {
+                close()
+                startMs = at
+                frameMs = each
+            }
+            row += frames.sizes
+            endMs = at + frames.durationMs
+        }
+        close()
+        return out
+    }
+
+    // The part of [piece] within [range].
+    private fun cut(piece: AiredBefore.Stretch, range: LongRange): AiredBefore.Stretch {
+        val from = ((range.first - piece.startMs) / piece.frameMs).toInt().coerceIn(0, piece.values.size)
+        val to = ((range.last - piece.startMs) / piece.frameMs).toInt().coerceIn(from, piece.values.size)
+        return AiredBefore.Stretch(AiredBefore.timeOf(piece, from), piece.frameMs, piece.values.copyOfRange(from, to))
+    }
+
+    private companion object {
+        const val AT_ONCE = 6
+
+        // Kept as long as the blacks are (see SeparatorBreaks), and read half as far from the
+        // playhead, as they are.
+        const val KEPT_MS = SeparatorBreaks.KEPT_MS
+        const val FAR_MS = KEPT_MS / 2
+
+        // Nothing is read this close to the live point: its segments are not all there yet.
+        const val NOT_YET_MS = 10_000L
+
+        // What is asked about of a break not placed: from a minute before its first black, as
+        // adverts begin before it, to three minutes past where its blacks end it, over the
+        // channel's trailers.
+        const val BEFORE_MS = 60_000L
+        const val AFTER_MS = 180_000L
+
+        // The windows are asked about this long at a call, the rest at the next, four seconds on:
+        // a quarter of one processor while there are some left.
+        const val BUDGET_MS = 1_000L
+    }
+}
+
+private const val AIRED_BEHIND_MS = 30_000L
+private const val AIRED_EVERY_MS = 4_000L
+
+/**
+ * Has this skipper learn into [library] what the channel [player] plays airs in its breaks, and
+ * tell what of it airs again (see [AiredReader]), while it is watched behind the live point, for
+ * [AdSkipper.tick] to skip. Only for a channel whose breaks by the blacks are placed: see
+ * PlaybackSource.placedBreaks. Never returns; to be cancelled with the screen.
+ */
+suspend fun AdSkipper.followAired(player: Player, window: Timeline.Window, library: AiredLibrary) {
+    val reader = AiredReader(library)
+    while (true) {
+        val dash = player.currentManifest as? DashManifest
+        val at = LivePlayback.playheadEpochMs(player, window)
+        val behind = LivePlayback.behindLiveEdgeMs(player, window)
+        if (dash != null && at != null && behind > AIRED_BEHIND_MS) {
+            val standing = standing(player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource)
+            aired(withContext(Dispatchers.IO) { reader.around(dash, at, at + behind, standing) })
+        }
+        delay(AIRED_EVERY_MS)
+    }
+}
