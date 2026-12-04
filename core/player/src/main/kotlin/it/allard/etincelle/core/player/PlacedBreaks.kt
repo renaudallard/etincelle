@@ -354,20 +354,26 @@ internal object PlacedBreaks {
      * long after its programme does (on M6 in December 2026, up to 156 s after the channel's) and
      * does not tell another programme from the adverts, the break is not placed: it is [s] with, as
      * [SeparatedBreak.sure], the stretches its blacks alone tell are adverts before that (see
-     * [chains]), where the pictures would have placed it. By a logo learnt weaker than
-     * [PLACING_LOGO] ([placing]), which scores little over some of the programme and so can see it
-     * back late, the same but [SeparatedBreak.weak]: offered, skipped unasked only where every
-     * break is. Not where it begins: before its second black, the end of a programme and its
-     * credits can pass for its start.
+     * [chains]), where the pictures have the logo away as for placing it, and each only where they
+     * do not show it longer than [INNER_MS] in a row in it or up to that long on either side: a
+     * short programme between the adverts and the logo's return (on M6 at 13:28 in December 2026,
+     * 70 s that pass for the logo) takes nothing from the adverts before it. By a logo learnt
+     * weaker than [PLACING_LOGO] ([placing]), which scores little over some of the programme and
+     * so can see it back late, the same but [SeparatedBreak.weak]: offered, skipped unasked only
+     * where every break is. Not where it begins: before its second black, the end of a programme
+     * and its credits can pass for its start.
      */
     fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel, ends: List<Long> = emptyList()): SeparatedBreak? {
         val p = placed(s, pictures)
         val to = back(p, stepMs, strong = false) ?: return s
-        val kept = to > s.range.first && shownMs(pictures, s.range.first..to, ends) <= INNER_MS
         if (!channel) {
-            val sure = if ((agree(p) || led(s, p, pictures, to, ends)) && kept) chains(s, to, ends) else emptyList()
+            if (to <= s.range.first || !(agree(p) || led(s, p, pictures, to, ends))) return s
+            // The logo's landing may lie past another programme, whose own pictures say nothing of
+            // the adverts before it: each chain answers for itself.
+            val sure = chains(s, to, ends).filter { shownMs(pictures, it.first - INNER_MS..it.last + INNER_MS, ends) <= INNER_MS }
             return if (sure.isEmpty()) s else s.copy(sure = sure, weak = !placing)
         }
+        val kept = to > s.range.first && shownMs(pictures, s.range.first..to, ends) <= INNER_MS
         val out = s.copy(placed = s.range.first..to, weak = !placing)
         if (agree(p)) return if (kept) out else null
         return if (led(s, p, pictures, to, ends) && kept) out else s

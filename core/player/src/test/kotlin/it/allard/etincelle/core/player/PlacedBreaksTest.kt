@@ -428,13 +428,23 @@ class PlacedBreaksTest {
         assertEquals(listOf(231_500L..364_500L), show(later, cut)?.sure)
         // None with its first black not among them.
         assertEquals(shown, show(plain, cut.drop(1)))
-        // None where the pictures would not have placed it by the channel's: the show's logo on for
-        // 48 s in it, a black about them no advert's, is a piece of its programme, and the break is
-        // kept as it is, where the channel's drops it.
+        // The show's logo on for 48 s in it, a black about them no advert's, is a piece of its
+        // programme: the channel's drops the break, and by the show's only the chain after that
+        // piece, which the logo is not shown in, is sure.
         val piece = pictures("P".repeat(50) + "A".repeat(10) + "P".repeat(13) + "A".repeat(27) + "P".repeat(50))
         val pieceCut = cut - 272_500L + 270_000L
-        assertEquals(shown, show(piece, pieceCut))
+        assertEquals(listOf(323_500L..364_500L), show(piece, pieceCut)?.sure)
         assertNull(PlacedBreaks.live(shown, piece, 4_000L, channel = true, ends = pieceCut))
+        // No chain the logo runs into: on from 240 to 340 s, 16.5 s of it in that chain, it is the
+        // programme still, whatever the blacks.
+        val into = pictures("P".repeat(50) + "A".repeat(10) + "P".repeat(26) + "A".repeat(14) + "P".repeat(50))
+        assertEquals(shown, show(into, pieceCut))
+        // Another programme between the adverts and the show's return, 72 s that half pass for the
+        // logo from 60 s after the break's last black, takes nothing from the chain before it: the
+        // logo lands past it, and the channel's would drop the break.
+        val between = pictures("P".repeat(50) + "A".repeat(57) + "H".repeat(19) + "A".repeat(14) + "P".repeat(40))
+        assertEquals(listOf(231_500L..364_500L), show(between, cut)?.sure)
+        assertNull(PlacedBreaks.live(shown, between, 4_000L, channel = true, ends = cut))
         // Nor with the show's logo still on 40 s past its second black, the first black off the slots.
         val on = SeparatedBreak(231_500L..364_500L, 214_000L)
         assertEquals(on, show(pictures("P".repeat(68) + "A".repeat(32) + "P".repeat(50)), listOf(214_000L) + cut.drop(1), on))

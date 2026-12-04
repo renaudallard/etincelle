@@ -122,7 +122,9 @@ Les coupures sont trouvées de quatre façons :
   clair, la coupure reste proposée par le bouton, et seules ses suites de publicités que les noirs
   désignent à eux seuls (trois au moins d'affilée, chacune à la durée d'une publicité de la précédente,
   de la deuxième de la suite à la dernière) sont passées sans le demander, une fois le retour de ce
-  logo vu et s'il a été appris assez nettement : ce qui sépare deux suites, qu'un logo d'émission ne
+  logo vu et s'il a été appris assez nettement, chacune tant que ce logo ne s'y montre pas plus de
+  32 s d'affilée (un court programme entre les publicités et le retour de l'émission ne retire rien
+  aux publicités qui le précèdent) : ce qui sépare deux suites, qu'un logo d'émission ne
   distingue pas d'une autre émission, et les bandes-annonces de la chaîne après la dernière publicité
   sont laissés : le bouton, toujours proposé là, les passe comme pour toute coupure devinée, jusqu'à
   une demi-minute avant le retour de ce logo.
