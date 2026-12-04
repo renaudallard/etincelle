@@ -53,12 +53,25 @@ internal object BreakGuess {
     private const val SHARED_MS = 60_000L
     private const val EDGE_MS = 90_000L
 
-    private val PARAGRAPH = Regex("<p\\b[^>]*>(.*?)</p>", RegexOption.DOT_MATCHES_ALL)
-    private val TAG = Regex("<[^>]+>")
+    private val OPENING = Regex("<p\\b[^<>]*>")
+    private val TAG = Regex("<[^<>]*>")
 
-    /** Whether a caption segment, a TTML document inside its container, has anything to read. */
-    fun speaks(segment: ByteArray): Boolean =
-        PARAGRAPH.findAll(String(segment, Charsets.ISO_8859_1)).any { TAG.replace(it.groupValues[1], "").isNotBlank() }
+    /**
+     * Whether a caption segment, a TTML document inside its container, has anything to read: each
+     * paragraph from its opening to the next closing, in one pass.
+     */
+    fun speaks(segment: ByteArray): Boolean {
+        val text = String(segment, Charsets.ISO_8859_1)
+        var from = 0
+        while (true) {
+            val open = OPENING.find(text, from) ?: return false
+            val end = text.indexOf("</p>", open.range.last + 1)
+            // None closes from here on: nor does any later one.
+            if (end < 0) return false
+            if (TAG.replace(text.substring(open.range.last + 1, end), "").isNotBlank()) return true
+            from = end + 4
+        }
+    }
 
     /** The runs of true in [flags], each from its first to its last, holding up to [bridge] false in a row. */
     fun runs(flags: BooleanArray, bridge: Int): List<IntRange> {

@@ -25,6 +25,16 @@ class BreakGuessTest {
         assertFalse(BreakGuess.speaks(empty.toByteArray()))
         assertFalse(BreakGuess.speaks("<tt><body><div></div></body></tt>".toByteArray()))
         assertFalse(BreakGuess.speaks(ByteArray(0)))
+        // The second paragraph has the words; one left open has none to give.
+        assertTrue(BreakGuess.speaks("<tt><p begin=\"0\"> </p><p begin=\"1\">Oui.</p></tt>".toByteArray()))
+        assertFalse(BreakGuess.speaks("<tt><p begin=\"0\"> </p><p begin=\"1\">Oui.</tt>".toByteArray()))
+    }
+
+    @Test(timeout = 20_000)
+    fun `a caption segment made to be slow to read is read in one pass`() {
+        // 900 kB of paragraphs opened and never closed, then of nothing but tag openings in one.
+        assertFalse(BreakGuess.speaks("<p>".repeat(300_000).toByteArray()))
+        assertTrue(BreakGuess.speaks(("<p>" + "<".repeat(900_000) + "</p>").toByteArray()))
     }
 
     @Test
