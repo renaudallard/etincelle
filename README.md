@@ -130,7 +130,11 @@ Les coupures sont trouvées de quatre façons :
   chacun à un multiple de 5 s, 30 s au plus, plus le noir lui-même, du précédent, ou à deux fois
   cela quand un noir entre deux publicités n'a pas été trouvé (un fondu ou une image figée de
   l'émission tombe n'importe où), et le logo manque ensuite pendant une minute ou plus, avec au
-  moins deux noirs ; ni si l'émission y revient dès son deuxième noir. En direct sur ces sept chaînes, là où le logo de la chaîne, vu juste avant,
+  moins deux noirs ; ni si l'émission y revient dès son deuxième noir. En direct, une coupure dont les
+  vignettes gardent le logo plus de 24 s après son deuxième noir n'est tenue pour presque sûre que si
+  ses noirs, du premier à celui qui suit ces vignettes, trois au moins, sont chacun à la durée d'une
+  publicité du précédent : des publicités qui ouvrent la coupure avec une marque au coin du logo, et
+  non l'émission qui continue. En direct sur ces sept chaînes, là où le logo de la chaîne, vu juste avant,
   disparaît de 90 s à 20 minutes (une ou deux vignettes où il se montre, ou qui n'ont pu être lues,
   ne l'interrompent pas)
   autour d'au moins quatre noirs à moins de trois minutes l'un de l'autre, trop peu ou trop espacés

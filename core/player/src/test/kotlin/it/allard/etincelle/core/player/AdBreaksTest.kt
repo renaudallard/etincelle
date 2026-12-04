@@ -246,6 +246,13 @@ class AdBreaksTest {
         val cut = listOf(200_000L, 215_500L, 236_000L, 256_500L, 277_000L, 307_500L, 328_000L, 343_500L, 364_000L)
         assertEquals(listOf(brand.copy(placed = 215_500L..360_000L)), AdBreaks.liveSeparated(listOf(brand), cut, marked, channel = true, place = true, placing = true))
         assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(listOf(brand), cut - 277_000L + 270_000L, marked, channel = true, place = true, placing = true))
+        // A brand in the corner from the second black for 36 s: placed by its blacks, those of adverts
+        // from its first.
+        val lead = List(150) { i -> if (i in 50 until 100 && i !in 54 until 63) Picture(i * 4_000L, 0.05, null, true) else Picture(i * 4_000L, if (i in 54 until 63) 0.9 else 1.0, null, false) }
+        val led = SeparatedBreak(215_500L..364_000L, 200_000L)
+        val leadCut = listOf(200_000L, 215_500L, 246_000L, 261_500L, 282_000L, 302_500L, 333_000L, 364_000L)
+        assertEquals(listOf(led.copy(placed = 215_500L..388_000L)), AdBreaks.liveSeparated(listOf(led), leadCut, lead, channel = true, place = true, placing = true))
+        assertEquals(listOf(led), AdBreaks.liveSeparated(listOf(led), leadCut - 246_000L + 245_000L, lead, channel = true, place = true, placing = true))
         // A break the blacks make only where the logo is away, 200 to 296 s, then a brand in the corner
         // for 40 s that scores less than the programme does, and adverts for 72 s more: placed to
         // where the programme comes back by its blacks, told there too.

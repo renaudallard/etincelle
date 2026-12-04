@@ -372,15 +372,71 @@ class PlacedBreaksTest {
         // Nor past a picture not read after them: it may have the logo.
         assertNull(live(pictures("P".repeat(50) + "A".repeat(14) + "L".repeat(11) + "U" + "A".repeat(17) + "P".repeat(57)), cut))
         assertNull(live(pictures("P".repeat(50) + "A".repeat(14) + "L".repeat(11) + "A".repeat(8) + "U" + "A".repeat(9) + "P".repeat(57)), cut))
-        // The programme still on 40 s past the second black, its end cut by blacks: not placed, with
-        // its blacks told or not (the logo is not away within 24 s of that black).
+        // The programme still on 40 s past the second black, its end cut by blacks that fall anywhere,
+        // the first 17.5 s before the second: not placed, with its blacks told or not (the logo is
+        // not away within 24 s of that black, and they are not those of adverts from the first).
         val ending = pictures("P".repeat(65) + "A".repeat(27) + "P".repeat(58))
-        assertEquals(branded, live(ending, cut))
-        assertEquals(branded, live(ending, emptyList()))
+        val ended = SeparatedBreak(215_500L..364_000L, 198_000L)
+        assertEquals(ended, live(ending, listOf(198_000L) + cut.drop(1), ended))
+        assertEquals(ended, live(ending, emptyList(), ended))
+        // What the blacks cannot tell: the same 40 s with the logo, cut by blacks that each fall an
+        // advert's slot after the one before from the first, are taken for adverts with a brand.
+        assertEquals(215_500L..356_000L, live(ending, cut)?.placed)
         // Nor the programme back with its logo from 320 s while the blacks run on into it, then five
         // pictures without it that the walk back does not go over: no more adverts follow it.
         val back = pictures("P".repeat(50) + "A".repeat(30) + "P".repeat(11) + "A".repeat(5) + "P".repeat(54))
         assertNull(live(back, cut + 384_500L, SeparatedBreak(215_500L..384_500L, 200_000L)))
+    }
+
+    @Test
+    fun `adverts that begin a live break with a brand in the logo's corner are told by its blacks`() {
+        // Adverts with a brand in the logo's corner from the second black, at 215.5 s, for 36 s: the
+        // logo is away too late for the break to be placed, but for its blacks, each an advert's
+        // slot after the one before from its first, at 200 s, to the first past the last picture
+        // with the logo however late, at 261.5 s.
+        val lead = pictures("P".repeat(50) + "A".repeat(4) + "L".repeat(9) + "A".repeat(37) + "P".repeat(50))
+        val cut = listOf(200_000L, 215_500L, 246_000L, 261_500L, 282_000L, 302_500L, 333_000L, 364_000L)
+        val led = SeparatedBreak(215_500L..364_000L, 200_000L)
+        fun live(pictures: List<Picture>, ends: List<Long>, s: SeparatedBreak = led) = PlacedBreaks.live(s, pictures, 4_000L, channel = true, ends = ends)
+        assertEquals(led, PlacedBreaks.live(led, lead, 4_000L, channel = true))
+        assertEquals(215_500L..388_000L, live(lead, cut)?.placed)
+        // Each found by three renditions too, the break's first as another of them found it.
+        val thrice = cut.flatMap { listOf(it, it + 40, it + 80) }
+        assertEquals(215_500L..388_000L, live(lead, thrice)?.placed)
+        assertEquals(215_500L..388_000L, live(lead, thrice, SeparatedBreak(215_500L..364_000L, 200_080L))?.placed)
+        // Not in a recording.
+        assertEquals(emptyList<SeparatedBreak>(), PlacedBreaks.counted(listOf(led), emptyList(), lead, 4_000L, strong = true, place = true))
+        // Not where the logo is away from none of its own pictures, to its last black.
+        val short = SeparatedBreak(215_500L..246_000L, 200_000L)
+        assertEquals(short, live(lead, cut, short))
+        // Not where a black from the first to the one past them is no advert's: 16.5 s before the
+        // second, 29.5 s after it, or 17 s after the one that ends them.
+        val early = SeparatedBreak(215_500L..364_000L, 199_000L)
+        assertEquals(early, live(lead, listOf(199_000L) + cut.drop(1), early))
+        assertEquals(led, live(lead, cut - 246_000L + 245_000L))
+        assertEquals(led, live(lead, cut - 261_500L + 263_000L))
+        // Three slots in a row at the least: with the black at 246 s not found, the two adverts
+        // before 261.5 s are one gap, and two gaps are too few.
+        assertEquals(led, live(lead, cut - 246_000L))
+        // The programme back by the first picture after the second black's, the walk going over
+        // three without the logo to there: nothing of the break is left to tell by.
+        val back = pictures("P".repeat(50) + "A".repeat(4) + "L".repeat(7) + "AAA" + "P".repeat(86))
+        val brief = SeparatedBreak(215_500L..256_000L, 200_000L)
+        assertEquals(brief, live(back, listOf(200_000L, 215_500L, 246_000L, 256_000L), brief))
+        // Nor with no black past them, or its first one not among them.
+        assertEquals(led, live(lead, listOf(200_000L, 215_500L, 246_000L)))
+        assertEquals(led, live(lead, cut.drop(1)))
+        // A black 10 s after the last picture with the logo, at 248 s, is not yet the one past them,
+        // and the next, 22 s later, is no advert's; one later is.
+        val lead8 = pictures("P".repeat(50) + "A".repeat(5) + "L".repeat(8) + "A".repeat(37) + "P".repeat(50))
+        val later = SeparatedBreak(217_000L..362_000L, 201_500L)
+        assertEquals(later, live(lead8, listOf(201_500L, 217_000L, 237_500L, 258_000L, 280_000L, 300_500L, 331_000L, 362_000L), later))
+        assertEquals(217_000L..388_000L, live(lead8, listOf(201_500L, 217_000L, 237_500L, 258_500L, 280_000L, 300_500L, 331_000L, 362_000L), later)?.placed)
+        // The logo for 40 s from the second black, longer than a break may show it, and no adverts
+        // told after it: not placed, and kept as it is, not dropped.
+        val lead10 = pictures("P".repeat(50) + "A".repeat(4) + "L".repeat(10) + "A".repeat(36) + "P".repeat(50))
+        assertEquals(led, live(lead10, listOf(200_000L, 215_500L, 246_000L, 276_500L)))
+        assertEquals(215_500L..388_000L, live(lead, listOf(200_000L, 215_500L, 246_000L, 276_500L))?.placed)
     }
 
     @Test
