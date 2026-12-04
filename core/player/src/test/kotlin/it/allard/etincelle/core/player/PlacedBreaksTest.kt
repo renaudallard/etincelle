@@ -435,10 +435,18 @@ class PlacedBreaksTest {
         val pieceCut = cut - 272_500L + 270_000L
         assertEquals(listOf(323_500L..364_500L), show(piece, pieceCut)?.sure)
         assertNull(PlacedBreaks.live(shown, piece, 4_000L, channel = true, ends = pieceCut))
-        // No chain the logo runs into: on from 240 to 340 s, 16.5 s of it in that chain, it is the
-        // programme still, whatever the blacks.
-        val into = pictures("P".repeat(50) + "A".repeat(10) + "P".repeat(26) + "A".repeat(14) + "P".repeat(50))
+        // No chain the logo runs into: on from 244 to 340 s, 16.5 s of it in that chain and the
+        // rest within 32 s before it, it is the programme still, whatever the blacks.
+        val into = pictures("P".repeat(50) + "A".repeat(11) + "P".repeat(25) + "A".repeat(14) + "P".repeat(50))
         assertEquals(shown, show(into, pieceCut))
+        // Nor one with a picture not read in it: the logo may have been on there.
+        assertEquals(shown, show(pictures("P".repeat(50) + "A".repeat(40) + "U" + "A".repeat(9) + "P".repeat(50)), pieceCut))
+        assertEquals(listOf(323_500L..364_500L), show(pictures("P".repeat(50) + "A".repeat(30) + "U" + "A".repeat(19) + "P".repeat(50)), pieceCut)?.sure)
+        // None where the pictures do not have the logo away soon enough, as for placing it: here
+        // only 60 s after the second black, with no adverts to begin it by its blacks.
+        val lateCut = listOf(214_000L, 231_500L, 252_000L, 280_000L, 330_000L, 345_500L, 366_000L, 386_500L, 407_000L, 422_500L)
+        val lateAway = SeparatedBreak(231_500L..407_000L, 214_000L)
+        assertEquals(lateAway, show(pictures("P".repeat(73) + "A".repeat(47) + "P".repeat(30)), lateCut, lateAway))
         // Another programme between the adverts and the show's return, 72 s that half pass for the
         // logo from 60 s after the break's last black, takes nothing from the chain before it: the
         // logo lands past it, and the channel's would drop the break.

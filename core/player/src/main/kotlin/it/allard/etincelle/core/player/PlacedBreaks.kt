@@ -354,7 +354,8 @@ internal object PlacedBreaks {
      * long after its programme does (on M6 in December 2026, up to 156 s after the channel's) and
      * does not tell another programme from the adverts, the break is not placed: it is [s] with, as
      * [SeparatedBreak.sure], the stretches its blacks alone tell are adverts before that (see
-     * [chains]), where the pictures have the logo away as for placing it, and each only where they
+     * [chains]), where the pictures have the logo away as for placing it, and each only where all
+     * its pictures were read and they
      * do not show it longer than [INNER_MS] in a row in it or up to that long on either side: a
      * short programme between the adverts and the logo's return (on M6 at 13:28 in December 2026,
      * 70 s that pass for the logo) takes nothing from the adverts before it. By a logo learnt
@@ -370,7 +371,9 @@ internal object PlacedBreaks {
             if (to <= s.range.first || !(agree(p) || led(s, p, pictures, to, ends))) return s
             // The logo's landing may lie past another programme, whose own pictures say nothing of
             // the adverts before it: each chain answers for itself.
-            val sure = chains(s, to, ends).filter { shownMs(pictures, it.first - INNER_MS..it.last + INNER_MS, ends) <= INNER_MS }
+            val sure = chains(s, to, ends).filter { chain ->
+                pictures.none { it.atMs in chain && it.logo == null } && shownMs(pictures, chain.first - INNER_MS..chain.last + INNER_MS, ends) <= INNER_MS
+            }
             return if (sure.isEmpty()) s else s.copy(sure = sure, weak = !placing)
         }
         val kept = to > s.range.first && shownMs(pictures, s.range.first..to, ends) <= INNER_MS
