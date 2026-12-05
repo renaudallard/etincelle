@@ -135,7 +135,12 @@ Les coupures sont trouvées de quatre façons :
   blanc d'un documentaire, et une ou deux vignettes sans logo ne comptent pas quand il se montre juste
   avant, ou se voit à peine dans les deux d'avant, le tout en 16 s, comme au début d'un film sur un
   mur blanc, ni trois quand la vignette d'avant le montre aussi nettement que l'émission, comme au
-  générique d'un dessin animé où il clignote. Si le logo s'y montre plus de 32 s
+  générique d'un dessin animé où il clignote. Sur le téléphone et le téléviseur, un plan fixe qui touche ce retour (de quatre à quinze
+  vignettes d'affilée, à 4 s l'une de l'autre, sans le logo mais où son coin se lit pareil, à 0,02 près de l'une à la suivante et à 0,1 ou plus pour
+  la première, trois autres vignettes au plus entre la dernière et le retour, toutes lues) est pris
+  pour le début de l'émission, comme l'introduction d'un présentateur en plateau où le logo est
+  dessiné autrement : la coupure s'arrête avant lui, et avant ce qui montre le logo juste avant lui,
+  quitte à laisser de la publicité, seize secondes ou plus, quand ce plan en était une. Si le logo s'y montre plus de 32 s
   d'affilée, ce n'est pas une coupure : les noirs ont réuni deux blocs de publicités autour d'un
   morceau d'émission,
   comme une météo, sauf, en direct, quand ce sont des publicités qui portent une marque au coin du

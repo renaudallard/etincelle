@@ -93,6 +93,17 @@ internal object PlacedBreaks {
     // 54 to 311 s earlier without the bound, one of 12 s with it.
     private const val FAINT_SPAN_MS = 16_000L
 
+    // A still shot before the logo's return (see still): from STILL to STILL_MOST pictures in a
+    // row, no further apart than STILL_STEP_MS, STILL_NEAR other pictures at the most between the
+    // last and the first with the logo back, each within STILL_SAME of the one before, the first
+    // with STILL_LEAST of the logo or more.
+    private const val STILL = 4
+    private const val STILL_MOST = 15
+    private const val STILL_STEP_MS = 5_000L
+    private const val STILL_NEAR = 3
+    private const val STILL_SAME = 0.02
+    private const val STILL_LEAST = 0.1
+
     // A break placed by its pictures shows the logo no longer than this in a row, from the first
     // picture to the last: adverts with a brand in the logo's corner did for up to 28 s in the
     // recordings checked, where a weather forecast between two blocks of adverts, which the blacks
@@ -186,8 +197,8 @@ internal object PlacedBreaks {
      * picture before the first of the programme after it, walked back over those with [FAINT] of
      * either logo or more, and over [DARK] or fewer with less where one with [BreakGuess.GONE] of it
      * comes before them, or two with [FAINT] of it (see [FAINT_SPAN_MS]), or one more where it has
-     * [BACK], but not past the first after its second black, as its blacks may run on into the
-     * programme's; each null where the pictures do not tell, as at the end of a recording. [gone]
+     * [BACK], then over a still shot that touches it (see [still]), but not past the first after
+     * its second black, as its blacks may run on into the programme's; each null where the pictures do not tell, as at the end of a recording. [gone]
      * is the share of its [seen] pictures without the logo, and [awayMs] how long after its second
      * black the first of them without it comes, null when none.
      */
@@ -211,6 +222,8 @@ internal object PlacedBreaks {
         while (back == false) back = programme(pictures, ++k, 1)
         if (back == true) {
             fun faint(i: Int) = i > floor && pictures[i].logo != null && either(pictures[i]) >= FAINT
+            var stills = 1
+            var before = -1
             while (true) {
                 if (faint(k - 1)) {
                     k--
@@ -219,15 +232,28 @@ internal object PlacedBreaks {
                 // A dark picture or two of the programme, or of its logo flickering, does not end the
                 // walk when the logo shows again before them, or faintly in the two before them, nor
                 // three when it shows there as through the programme.
-                k -= (2..DARK + 2).firstOrNull { d ->
+                val dark = (2..DARK + 2).firstOrNull { d ->
                     k - d > floor && (1..d).all { pictures[k - it].logo != null } &&
                         (
                             either(pictures[k - d]) >= (if (d > DARK + 1) BACK else BreakGuess.GONE) ||
                                 d <= DARK + 1 && faint(k - d) && faint(k - d - 1) &&
                                 pictures[k].atMs - pictures[k - d - 1].atMs <= FAINT_SPAN_MS
                             )
-                } ?: break
+                }
+                if (dark != null) {
+                    k -= dark
+                    continue
+                }
+                // Nor does a still shot that touches it, once: the walk goes on from its first
+                // picture, over what of the programme shows the logo before it.
+                val first = if (stills-- > 0) still(pictures, k, floor) else k
+                if (first == k) break
+                before = k
+                k = first
             }
+            // Where the walk from the still shot ends against a picture not read, it tells nothing
+            // more than without that shot: as it stood before it.
+            if (before >= 0 && pictures[k - 1].logo == null) k = before
             if (pictures[k - 1].logo != null) toMs = pictures[k - 1].atMs
         }
         val gone = core.count { it.gone }.toDouble() / maxOf(1, core.size)
@@ -384,6 +410,38 @@ internal object PlacedBreaks {
         if (!agree(p)) return if (led(s, p, pictures, to, ends) && kept) out else s
         if (kept) return out
         return if (to > s.range.last && shownMs(pictures, s.range, ends) <= INNER_MS) unplaced() else null
+    }
+
+    // Where the programme begins by the pictures before k, its first with the logo back, none at
+    // floor or before: k, or the first of STILL to STILL_MOST pictures in a row, STILL_STEP_MS
+    // apart at the most, with three other pictures at the most between the last of them and k,
+    // that are without the logo but read the same of it, each within STILL_SAME of the one before,
+    // the first STILL_LEAST or more. A corner that reads the same from picture to picture is a
+    // still shot, as a programme opens with when its logo is drawn otherwise there: on M6 in
+    // December 2026 a presenter's 20 s introduction in a studio, read at 0.24 five times in a row,
+    // the logo back 8 s later, and a weather forecast's set. Of the 694 breaks placed on eight
+    // channels over five days, 12 had such a run there, of 4 to 12 pictures, the other ten of them
+    // still adverts (a packshot, a brand in the corner): their landing only comes sooner, by the
+    // run's length. Only where every picture from the one before the run to k was read: one that
+    // was not tells nothing, as without this. Pictures further apart, as a recording's can be,
+    // make no still shot: none were looked at. A marked break's tail (see tail) lands sooner by it
+    // too.
+    private fun still(pictures: List<Picture>, k: Int, floor: Int): Int {
+        fun same(i: Int): Boolean {
+            val a = pictures[i].logo ?: return false
+            val b = pictures[i + 1].logo ?: return false
+            return pictures[i].gone && pictures[i + 1].gone && Math.abs(a - b) <= STILL_SAME && pictures[i + 1].atMs - pictures[i].atMs <= STILL_STEP_MS
+        }
+        for (last in k - 1 downTo maxOf(k - 1 - STILL_NEAR, floor + 1)) {
+            if (pictures[last].logo == null) return k
+            var first = last
+            while (first - 1 > floor && same(first - 1)) first--
+            val count = last - first + 1
+            // Nor one that goes on to the floor: where it begins is not seen.
+            if (count > STILL_MOST || first - 1 == floor && same(floor)) return k
+            if (count >= STILL && (pictures[first].logo ?: 0.0) >= STILL_LEAST) return if (pictures[first - 1].logo != null) first else k
+        }
+        return k
     }
 
     // The stretches of the break s that its blacks alone tell are adverts, none later than to: each a

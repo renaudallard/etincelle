@@ -24,6 +24,9 @@ class PlacedBreaksTest {
             'D' -> Picture(i * 4_000L, 0.3, null, false)
             'F' -> Picture(i * 4_000L, 0.45, null, true)
             'H' -> Picture(i * 4_000L, 0.6, null, false)
+            'T' -> Picture(i * 4_000L, 0.24, null, true)
+            'V' -> Picture(i * 4_000L, 0.17, null, true)
+            'W' -> Picture(i * 4_000L, 0.06, null, true)
             'S' -> Picture(i * 4_000L, 1.0, 1.0, false)
             'N' -> Picture(i * 4_000L, 1.0, 0.1, false)
             'Q' -> Picture(i * 4_000L, 1.0, 0.5, false)
@@ -130,6 +133,49 @@ class PlacedBreaksTest {
         // stops against it and the break is not placed; where it is not reached, it is.
         assertEquals(emptyList<LongRange>(), placed(blacks(232, 380, 216), bright("UFFD")))
         assertEquals(listOf(200_000L..372_000L), placed(blacks(232, 380, 216), bright("UAFD")))
+    }
+
+    @Test
+    fun `a still shot that touches the logo's return is where the programme begins`() {
+        // Adverts from 200 s, then what tail holds, then the programme with its logo.
+        fun to(adverts: Int, tail: String) = placed(blacks(232, 368, 216), pictures("P".repeat(50) + "A".repeat(adverts) + tail + "P".repeat(50))).single().last
+        // A presenter's introduction in a studio, the logo drawn otherwise: five pictures from
+        // 380 s that read the same 0.24 of it, one that reads less, the logo back at 404 s. The
+        // break ends on the picture before the first of the five, and live two pictures sooner.
+        assertEquals(376_000L, to(45, "TTTTTV"))
+        assertEquals(232_000L..368_000L, live(blacks(232, 368, 216), pictures("P".repeat(50) + "A".repeat(45) + "TTTTTV" + "P".repeat(50)))?.placed)
+        // Four in a row are one, three are not; nor are four that read otherwise from one to the
+        // next, or with too little of the logo to tell (adverts read 0.05 here).
+        assertEquals(380_000L, to(46, "TTTT"))
+        assertEquals(396_000L, to(47, "TTT"))
+        assertEquals(396_000L, to(46, "TVTV"))
+        assertEquals(396_000L, to(45, "VWWWW"))
+        // With three other pictures before the logo's return it still touches it, with four it is
+        // an advert's.
+        assertEquals(364_000L, to(42, "TTTTTAAA"))
+        assertEquals(396_000L, to(41, "TTTTTAAAA"))
+        // One that goes back to the picture after the second black is not seen from its start: none.
+        assertEquals(listOf(200_000L..252_000L), placed(blacks(232, 240, 216), pictures("P".repeat(50) + "A".repeat(9) + "TTTTT" + "P".repeat(50))))
+        // The walk goes on from the still shot: a piece with the logo before it is the programme's
+        // too, and the break ends before that piece, not in it. Without the still shot the logo on
+        // for 40 s in the break makes it none.
+        val piece = "P".repeat(50) + "A".repeat(35) + "P".repeat(11)
+        assertEquals(232_000L..328_000L, live(blacks(232, 376, 216), pictures(piece + "TTTT" + "P".repeat(50)))?.placed)
+        assertNull(live(blacks(232, 376, 216), pictures(piece + "AAAA" + "P".repeat(50))))
+        // A picture not read before the still shot, or between it and the logo's return, tells
+        // nothing, as without one: the first is placed by the logo's return, the second is not.
+        val run = blacks(232, 468, 216)
+        assertEquals(232_000L..352_000L, live(run, pictures("P".repeat(50) + "A".repeat(36) + "U" + "TTTT" + "P".repeat(59)))?.placed)
+        assertSame(run, live(run, pictures("P".repeat(50) + "A".repeat(40) + "TTTT" + "U" + "P".repeat(55))))
+        // Nor does one not read before a piece with the logo that the walk reaches from the still
+        // shot: the break ends where it did without that shot, before the logo's return.
+        assertEquals(232_000L..348_000L, live(blacks(232, 372, 216), pictures("P".repeat(50) + "A".repeat(30) + "U" + "P".repeat(5) + "TTTT" + "P".repeat(50)))?.placed)
+        // More than fifteen pictures that read the same are no shot of a programme's opening.
+        assertEquals(396_000L, to(34, "T".repeat(16)))
+        assertEquals(336_000L, to(35, "T".repeat(15)))
+        // Nor are pictures further apart than a live channel's, as a recording's can be.
+        val apart = pictures("P".repeat(50) + "A".repeat(46) + "TTTT" + "P".repeat(50)).map { it.copy(atMs = it.atMs * 2) }
+        assertEquals(792_000L, PlacedBreaks.placed(SeparatedBreak(464_000L..736_000L, 432_000L), apart).toMs)
     }
 
     @Test
