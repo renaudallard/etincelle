@@ -115,11 +115,12 @@ import it.allard.etincelle.core.model.ContentCard
 import it.allard.etincelle.core.model.ContentRail
 import it.allard.etincelle.core.model.expandable
 import it.allard.etincelle.core.model.FavoriteOrder
-import it.allard.etincelle.core.model.groupBySeason
+import it.allard.etincelle.core.model.listed
 import it.allard.etincelle.core.model.MfaChallenge
 import it.allard.etincelle.core.model.Profile
 import it.allard.etincelle.core.model.ProgramDetail
 import it.allard.etincelle.core.model.RecordAction
+import it.allard.etincelle.core.model.UPCOMING
 import it.allard.etincelle.core.player.SkipAds
 import it.allard.etincelle.core.ui.PROFILE_NAME_MAX
 import it.allard.etincelle.core.ui.ProfileEditor
@@ -949,10 +950,12 @@ fun TvProgramDetailScreen(
     // A page with no playable element at all (a series with no catch-up episodes and no recordings)
     // would otherwise leave the D-pad nothing to focus; make the column itself focusable as a fallback.
     val nothingFocusable = !showWatch && detail.recordActions.isEmpty() &&
-        detail.episodes.isEmpty() && detail.recordings.isEmpty()
+        detail.episodes.isEmpty() && detail.recordings.isEmpty() && detail.upcoming.isEmpty()
     // A series may have a hundred episodes and more: only those on screen are laid out.
     val list = rememberLazyListState()
-    val seasons = remember(detail.episodes) { detail.episodes.groupBySeason() }
+    // The episodes by season and, last, what the series airs next: a row there opens that airing's
+    // page, where it can be recorded.
+    val seasons = remember(detail.episodes, detail.upcoming) { detail.listed() }
     // Kept with the page (see where it is shown), as is the episode opened from it, on which Back
     // from that episode's page lands again.
     var season by rememberSaveable { mutableIntStateOf(0) }
@@ -1160,7 +1163,7 @@ private fun TvDetailHeader(
 private fun TvEpisodesTitle(seasons: List<Pair<String, List<ContentCard>>>, selected: Int, onSelect: (Int) -> Unit) {
     val idx = selected.coerceIn(0, seasons.size - 1)
     Spacer(Modifier.height(8.dp))
-    Text("Épisodes disponibles", style = MaterialTheme.typography.titleMedium, color = Color.White)
+    Text(if (seasons[idx].first == UPCOMING) "Diffusions à venir" else "Épisodes disponibles", style = MaterialTheme.typography.titleMedium, color = Color.White)
     if (seasons.size > 1) {
         // Scrolls so that every season stays reachable; the focused one is brought into view. The
         // scroll clips at its edges, so the padding leaves room for a focused button to grow and the

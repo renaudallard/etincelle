@@ -396,6 +396,47 @@ class FuboRepositoryTest {
     }
 
     @Test
+    fun `a series detail lists the airings to come of its upcoming tab`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        var upcoming = MockResponse().setBody(
+            """{"content":{"sections":[{"component_type":"list-item-wide","components":[
+              {"id":"A_1","title":{"text":"S1 E2 Un anniversaire"},"subtitle":{"text":"1h 05m"},"info":{"text":"12 déc. à 19h55"},
+               "actions":{"on_click":[{"type":"navigation","endpoint":{"url":"program-details/program/LIVE_9"}}]}}]}]}}""",
+        )
+        var tabs = """{"slug":"tab-watch-now"},{"slug":"tab-upcoming"}"""
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                "/papi/v1/program-details/series/100001?tabID=id-tab-about" -> MockResponse().setBody(
+                    """{"title":{"text":"Une série"},"content":{"sections":[{"component_type":"tab","components":[$tabs]}]}}""",
+                )
+                "/papi/v1/program-details/series/100001?tabID=id-tab-watch-now" -> MockResponse().setBody(
+                    """{"content":{"sections":[{"component_type":"list-item-wide","components":[
+                      {"id":"VOD_1","title":{"text":"Épisode 1"},"actions":{"on_click":[{"type":"navigation",
+                        "endpoint":{"url":"program-details/program/VOD_1"}}]}}]}]}}""",
+                )
+                "/papi/v1/program-details/series/100001?tabID=id-tab-upcoming" -> upcoming
+                else -> MockResponse().setResponseCode(404).setBody("404 page not found")
+            }
+        }
+
+        val detail = repo.fetchProgramDetail("100001", DetailKind.SERIES)
+
+        // Each with when it airs and how long it lasts, opening the airing's own page.
+        assertEquals(listOf("S1 E2 Un anniversaire"), detail.upcoming.map { it.title })
+        assertEquals(listOf("12 déc. à 19h55 • 1h 05m"), detail.upcoming.map { it.caption })
+        assertEquals(listOf("LIVE_9"), detail.upcoming.map { it.vodId })
+        assertEquals(listOf("VOD_1"), detail.episodes.map { it.id })
+
+        // A tab that cannot be had leaves the page as it was without one, and so does a page without it.
+        upcoming = MockResponse().setResponseCode(500)
+        val without = repo.fetchProgramDetail("100001", DetailKind.SERIES)
+        assertTrue(without.upcoming.isEmpty())
+        assertEquals(listOf("VOD_1"), without.episodes.map { it.id })
+        tabs = """{"slug":"tab-watch-now"}"""
+        assertTrue(repo.fetchProgramDetail("100001", DetailKind.SERIES).upcoming.isEmpty())
+    }
+
+    @Test
     fun `resolveVod applies the saved resume position`() = runTest {
         progress.positions["VOD_7"] = 42_000L
         server.enqueue(

@@ -31,6 +31,16 @@ fun List<ContentCard>.groupBySeason(): List<Pair<String, List<ContentCard>>> {
         .map { (n, eps) -> (if (n != null) "Saison $n" else "Épisodes") to eps }
 }
 
+/** The name of a series' airings to come among what its page lists (see [ProgramDetail.listed]). */
+const val UPCOMING = "À venir"
+
+/**
+ * What a detail page lists, one group at a time: its episodes by season (see [groupBySeason]), then,
+ * when it has some, its airings to come, as [UPCOMING].
+ */
+fun ProgramDetail.listed(): List<Pair<String, List<ContentCard>>> =
+    episodes.groupBySeason() + if (upcoming.isEmpty()) emptyList() else listOf(UPCOMING to upcoming)
+
 /** A content rail (one whose cards lead somewhere) can be opened as a full grid from its header. */
 fun ContentRail.expandable(): Boolean = seeAllUrl != null || cards.any {
     it.vodId != null || it.seriesId != null || it.channelId != null ||
@@ -189,6 +199,11 @@ data class ProgramDetail(
     val recordings: List<Recording> = emptyList(),
     /** Catch-up episodes from the series' "Regarder maintenant" tab; empty when there is no catch-up. */
     val episodes: List<ContentCard> = emptyList(),
+    /**
+     * The airings to come of a series, from its "À venir" tab, in the service's order: each opens its
+     * own page, where it can be recorded. Empty on another page, or when the series has none.
+     */
+    val upcoming: List<ContentCard> = emptyList(),
     /** A series page (vodId is the series id, not a playable asset), so it has no direct "Regarder". */
     val isSeries: Boolean = false,
     /** Set when the programme is not yet aired: the backend's own localized reason (e.g. "… en direct

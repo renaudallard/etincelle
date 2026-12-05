@@ -64,6 +64,9 @@ private const val GUIDE_MAX_PAGES = 10
 private const val ON_AIR_SPAN_MS = 60_000L
 // How long a channel about to play waits for it.
 private const val ON_AIR_WAIT_MS = 3_000L
+
+// A series page waits this long for its airings to come, a supplement, before it shows without them.
+private const val UPCOMING_WAIT_MS = 4_000L
 private const val PROGRESS_OFFSET_KEY = "lastOffset"
 private const val PROGRESS_END_MS = 15_000L
 private const val PROGRESS_MIN_MS = 10_000L
@@ -550,6 +553,7 @@ class FuboRepository(
         // The requests that do not need each other's answer go out together.
         coroutineScope {
             var episodes = emptyList<ContentCard>()
+            var upcoming = emptyList<ContentCard>()
             var matches = emptyList<Recording>()
             val detail = when (kind) {
                 DetailKind.PROGRAM -> {
@@ -574,10 +578,17 @@ class FuboRepository(
                 }
                 DetailKind.SERIES -> {
                     val recorded = async { recordingsOf(id) }
-                    val watchNow = watchNowOf(id)
+                    val watchNow = tabOf(id, "id-tab-watch-now")
+                    val toCome = tabOf(id, "id-tab-upcoming")
                     val resp = api.seriesDetail(id)
                     // Series with catch-up expose their episodes on a separate "Regarder maintenant" tab.
                     if (resp.hasWatchNowTab()) episodes = watchNow.await().getOrThrow().episodes() else watchNow.cancel()
+                    // Their airings to come are on another, "À venir": a supplement, none when it cannot be had.
+                    // Nor is the page held up for them longer than UPCOMING_WAIT_MS.
+                    if (resp.hasUpcomingTab()) {
+                        upcoming = withTimeoutOrNull(UPCOMING_WAIT_MS) { toCome.await() }?.getOrNull()?.episodes().orEmpty()
+                    }
+                    toCome.cancel()
                     matches = recorded.await()
                     resp.toProgramDetail(channelId = null, vodId = id, isLive = false)
                 }
@@ -602,7 +613,7 @@ class FuboRepository(
                     resp.toProgramDetail(channelId = id, vodId = null, isLive = true).copy(sections = sections.await())
                 }
             }
-            detail.withRecordings(kind, episodes, matches)
+            detail.withRecordings(kind, episodes, matches).copy(upcoming = upcoming)
         }
     }
 
@@ -634,7 +645,7 @@ class FuboRepository(
      */
     private suspend fun seriesEpisodes(seriesId: String): List<ContentCard> = kept(episodesKept, seriesId) ?: coroutineScope {
         val asked = seriesForgotten
-        val watchNow = watchNowOf(seriesId)
+        val watchNow = tabOf(seriesId, "id-tab-watch-now")
         try {
             val series = api.seriesDetail(seriesId)
             (if (series.hasWatchNowTab()) watchNow.await().getOrThrow().episodes() else emptyList())
@@ -648,11 +659,12 @@ class FuboRepository(
         }
     }
 
-    // The "Regarder maintenant" tab of series [id], asked for beside its default tab, which says
-    // whether it has one: a round trip less on each page that lists the episodes. Given up when not.
-    private fun CoroutineScope.watchNowOf(id: String): Deferred<Result<PageResponse>> = async {
+    // The tab [tab] of series [id] ("Regarder maintenant", "À venir"), asked for beside its default
+    // tab, which says whether it has one: a round trip less on each page that lists what it holds.
+    // Given up when not.
+    private fun CoroutineScope.tabOf(id: String, tab: String): Deferred<Result<PageResponse>> = async {
         try {
-            Result.success(api.seriesDetail(id, "id-tab-watch-now"))
+            Result.success(api.seriesDetail(id, tab))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

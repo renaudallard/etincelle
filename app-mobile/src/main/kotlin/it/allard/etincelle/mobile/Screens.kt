@@ -107,11 +107,12 @@ import it.allard.etincelle.core.model.ContentCard
 import it.allard.etincelle.core.model.ContentRail
 import it.allard.etincelle.core.model.FavoriteOrder
 import it.allard.etincelle.core.model.expandable
-import it.allard.etincelle.core.model.groupBySeason
+import it.allard.etincelle.core.model.listed
 import it.allard.etincelle.core.model.MfaChallenge
 import it.allard.etincelle.core.model.Profile
 import it.allard.etincelle.core.model.ProgramDetail
 import it.allard.etincelle.core.model.RecordAction
+import it.allard.etincelle.core.model.UPCOMING
 import it.allard.etincelle.core.player.SkipAds
 import it.allard.etincelle.core.ui.PROFILE_NAME_MAX
 import it.allard.etincelle.core.ui.ProfileEditor
@@ -1103,7 +1104,9 @@ fun ProgramDetailScreen(
     // Kept with the page (see where it is shown): a page pushed over this one starts at its own top.
     val listState = rememberLazyListState()
     // A series may have a hundred episodes and more: only those on screen are laid out.
-    val seasons = remember(detail.episodes) { detail.episodes.groupBySeason() }
+    // The episodes by season and, last, what the series airs next: a row there opens that airing's
+    // page, where it can be recorded.
+    val seasons = remember(detail.episodes, detail.upcoming) { detail.listed() }
     var season by rememberSaveable { mutableIntStateOf(0) }
     val shown = seasons.getOrNull(season.coerceIn(0, (seasons.size - 1).coerceAtLeast(0)))?.second.orEmpty()
     LazyColumn(modifier.fillMaxSize().statusBarsPadding(), state = listState) {
@@ -1265,7 +1268,7 @@ private fun EpisodesTitle(seasons: List<Pair<String, List<ContentCard>>>, select
     val idx = selected.coerceIn(0, seasons.size - 1)
     Spacer(Modifier.height(8.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Épisodes disponibles", style = MaterialTheme.typography.titleMedium)
+        Text(if (seasons[idx].first == UPCOMING) "Diffusions à venir" else "Épisodes disponibles", style = MaterialTheme.typography.titleMedium)
         if (seasons.size > 1) {
             Spacer(Modifier.width(12.dp))
             Box {

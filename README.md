@@ -221,7 +221,9 @@ quand les vignettes montrent l'émission revenue dès son début. Sur un **Chrom
 - Comme dans l'application officielle, la fiche indique au-dessus du titre quand le programme a été
   **diffusé** (« Diffusé: 12 févr. ») ou jusqu'à quand il reste disponible (« Expire dans 6j »), et
   chaque épisode sa date de diffusion et sa durée (« 07 juin à 13h25 • 32m »). Sur le téléviseur, l'image du programme
-  occupe le fond de la fiche.
+  occupe le fond de la fiche. La fiche d'une série liste aussi, sous **À venir** dans le choix de la saison, ses prochaines
+  diffusions (épisode, date et durée) : chacune ouvre sa propre fiche, où l'enregistrer d'avance, ce
+  qu'un replay ne permet pas.
 - Les vignettes portent l'épisode (« S16 E6 Agde »), la durée et l'année (« 52m • 2026 ») ou le nombre
   d'épisodes enregistrés, l'étiquette du programme (**REC** pour un enregistrement, l'heure de
   diffusion pour *Ce soir*) et le **logo de la chaîne** qui le propose. Elles gardent la forme de leur

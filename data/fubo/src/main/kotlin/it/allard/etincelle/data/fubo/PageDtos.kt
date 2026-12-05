@@ -336,10 +336,15 @@ fun PageResponse.toRecordings(seriesId: String): List<Recording> = content?.sect
     }
 
 /** True if the series detail offers a "Regarder maintenant" (catch-up) tab carrying its episodes. */
-fun PageResponse.hasWatchNowTab(): Boolean = content?.sections.orEmpty()
+fun PageResponse.hasWatchNowTab(): Boolean = hasTab("tab-watch-now")
+
+/** True if the series detail offers an "À venir" tab, which lists its airings to come. */
+fun PageResponse.hasUpcomingTab(): Boolean = hasTab("tab-upcoming")
+
+private fun PageResponse.hasTab(slug: String): Boolean = content?.sections.orEmpty()
     .filter { it.componentType == "tab" }
     .flatMap { it.components.orEmpty() }
-    .any { it.slug == "tab-watch-now" }
+    .any { it.slug == slug }
 
 /** The episodes listed on a series' "Regarder maintenant" tab (a list-item-wide section). */
 fun PageResponse.toEpisodes(): List<ContentCard> = content?.sections.orEmpty()
