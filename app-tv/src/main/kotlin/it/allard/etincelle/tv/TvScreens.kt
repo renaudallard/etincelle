@@ -962,9 +962,11 @@ fun TvProgramDetailScreen(
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val openedFocus = remember { FocusRequester() }
     val shown = seasons.getOrNull(season.coerceIn(0, (seasons.size - 1).coerceAtLeast(0)))?.second.orEmpty()
-    // With no "Regarder", initial focus goes to the first recording, or to the first episode.
-    val recordingFocus = !showWatch && detail.recordings.isNotEmpty()
-    val firstFocus = if (showWatch || detail.recordings.isNotEmpty()) null else watchFocus
+    // With no "Regarder", initial focus goes to the first recording, or to the first episode; on a
+    // programme not aired yet, which can only be recorded, to its record button (see TvDetailHeader).
+    val recordFirst = detail.upcomingMessage != null && detail.recordActions.isNotEmpty()
+    val recordingFocus = !showWatch && !recordFirst && detail.recordings.isNotEmpty()
+    val firstFocus = if (showWatch || recordFirst || detail.recordings.isNotEmpty()) null else watchFocus
     // Where they are in the list: the recordings under their title after the header, then the
     // episodes under theirs.
     val firstRecordingRow = 2
@@ -1136,8 +1138,9 @@ private fun TvDetailHeader(
                 // Each record option (the episode and/or the whole series) is its own D-pad button,
                 // using the backend's own label. When there is no Regarder and no recording/episode to
                 // take initial focus, the first record button is the only focusable widget, so it gets
-                // watchFocus.
-                val recordTakesFocus = !showWatch && detail.recordings.isEmpty() && detail.episodes.isEmpty()
+                // watchFocus; as it does on a programme not aired yet, where recording is all there is
+                // to do.
+                val recordTakesFocus = !showWatch && (detail.upcomingMessage != null || detail.recordings.isEmpty() && detail.episodes.isEmpty())
                 detail.recordActions.forEachIndexed { i, action ->
                     TvButton(
                         onClick = { onRecord(action) }, enabled = !busy,
