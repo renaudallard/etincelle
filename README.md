@@ -166,8 +166,8 @@ Les coupures sont trouvées de quatre façons :
   d'une émission appris, ou celui de la chaîne trop faiblement) et autour d'elle, d'une minute avant son premier noir
   à trois minutes après son dernier, ce qui a déjà été diffusé est passé sans le demander avec
   **Signalées et presque sûres** : quatre secondes à l'intérieur de chaque bord que rien de sûr ne
-  touche, deux passages séparés de deux secondes au plus n'en faisant qu'un, et par tranches de dix
-  secondes au moins. Ce qui est retenu l'est par chaîne, sur l'appareil,
+  touche, deux passages séparés de deux secondes au plus n'en faisant qu'un, de dix secondes au
+  moins, et tant qu'il en reste cinq à passer. Ce qui est retenu l'est par chaîne, sur l'appareil,
   trois jours au plus (le fichier d'une chaîne qui n'a rien appris depuis est supprimé à la lecture
   suivante d'une de ces chaînes), jamais comparé à sa propre diffusion : cela ne sert qu'après
   quelques coupures regardées sur la chaîne, et de plus en plus ensuite.

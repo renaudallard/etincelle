@@ -220,7 +220,7 @@ class AdBreaksTest {
         assertEquals(at(19, 6, 36), near.askedEndMs)
         // With adverts its blacks alone tell, 19:03:20 to 19:04:30 and 19:05:10 to 19:06:36: in them,
         // sure to their end, the button going as far as for the break, which it is still part of,
-        // by its id; between them, and on the last second of one, the break as it is.
+        // by its id; between them, and in the last five seconds of one, the break as it is.
         val told = blacks.copy(sure = listOf(t(19, 3, 20)..t(19, 4, 30), t(19, 5, 10)..t(19, 6, 36)))
         val inAdverts = AdBreaks.guessedBreak(at(19, 4, 0), start, live, listOf(logo), listOf(told))!!
         assertTrue(inAdverts.sure && inAdverts.separated && inAdverts.skippable)
@@ -231,9 +231,10 @@ class AdBreaksTest {
         val between = AdBreaks.guessedBreak(at(19, 4, 50), start, live, listOf(logo), listOf(told))!!
         assertFalse(between.sure)
         assertEquals(byBlacks.startMs to byBlacks.endMs, between.startMs to between.endMs)
-        val lastSecond = AdBreaks.guessedBreak(at(19, 4, 30) - 500, start, live, listOf(logo), listOf(told))!!
-        assertFalse(lastSecond.sure)
-        assertTrue(lastSecond.skippable)
+        val lastSeconds = AdBreaks.guessedBreak(at(19, 4, 30) - 5_000, start, live, listOf(logo), listOf(told))!!
+        assertFalse(lastSeconds.sure)
+        assertTrue(lastSeconds.skippable)
+        assertTrue(AdBreaks.guessedBreak(at(19, 4, 30) - 5_001, start, live, listOf(logo), listOf(told))!!.sure)
         val second = AdBreaks.guessedBreak(at(19, 5, 30), start, live, listOf(logo), listOf(told))!!
         assertTrue(second.sure)
         assertEquals(at(19, 5, 10) to at(19, 6, 36), second.startMs to second.endMs)

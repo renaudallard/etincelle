@@ -219,6 +219,10 @@ class AdBreaks {
         // A break on its last second is left to end by itself, and one that reaches the live point,
         // or nearly, is still being broadcast: there is nowhere to skip to.
         const val LAST_MOMENT_MS = 1_000L
+
+        // A stretch sure within a break that is not is skipped while this much of it is left: a
+        // seek costs about as much, and one still being found grows by a few seconds at a time.
+        private const val WORTH_MS = 5_000L
         private const val LIVE_MARGIN_MS = 2_000L
 
         // A guessed break is taken to end this long before the logo is back: channels put their
@@ -316,11 +320,11 @@ class AdBreaks {
             if (if (span != null) span.placed == null || span.weak else guess?.sure != true) {
                 // What is sure where no break is surely placed or guessed: the adverts the blacks
                 // alone tell, by a logo learnt clearly, and what aired before, in a break by the
-                // blacks or the logo or in none. Up to their last moment, when the break itself is
-                // offered again: the button stays, and goes as far as that break's does. It began
+                // blacks or the logo or in none. While WORTH_MS of them is left, the break itself
+                // being offered after: the button stays, and goes as far as that break's does. It began
                 // when the break it is in or leads to did, or SEPARATED_LEAD_MS before itself, as
                 // more of it may be found later: gone back into there, it was gone back into.
-                AiredBefore.sure(separated.filter { !it.weak }.flatMap { it.sure }, aired).firstOrNull { at >= it.first - start && at < it.last - start - LAST_MOMENT_MS }?.let { adverts ->
+                AiredBefore.sure(separated.filter { !it.weak }.flatMap { it.sure }, aired).firstOrNull { at >= it.first - start && at < it.last - start - WORTH_MS }?.let { adverts ->
                     val to = adverts.last - start
                     val whole = if (span != null) asked ?: (span.range.last - start) else guess?.let { liveEnd(it, placed) - start }
                     val leads = span ?: spans.firstOrNull { at >= it.firstMs - SEPARATED_LEAD_MS - start && at < it.range.last - start }
