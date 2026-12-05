@@ -167,7 +167,12 @@ internal class AiredReader(private val library: AiredLibrary) {
         val near = breaks.filter { maxOf(it.range.last, it.placed?.last ?: 0L) > atMs - FAR_MS && it.firstMs < atMs + FAR_MS }
         val sure = near.filter { it.placed != null && !it.weak }
         val toLearn = sure.mapNotNull { it.placed }.filter { it.first !in learnt && it.last <= untilMs }
-        val asked = (near - sure.toSet()).map { (it.firstMs - BEFORE_MS)..minOf(maxOf(it.range.last, it.placed?.last ?: 0L) + AFTER_MS, untilMs) }
+        // Nothing is asked about while nothing is kept to set it against: only what is to be learnt is read.
+        val asked = if (library.stretches().isEmpty()) {
+            emptyList()
+        } else {
+            (near - sure.toSet()).map { (it.firstMs - BEFORE_MS)..minOf(maxOf(it.range.last, it.placed?.last ?: 0L) + AFTER_MS, untilMs) }
+        }
         val listed = (toLearn + asked).flatMap { SeparatorBreaks.segments(dash, it.first, it.last) }
         val lowest = listed.minOfOrNull { it.height }
         // None older than what is kept: it would be dropped below, and read again at each call.
