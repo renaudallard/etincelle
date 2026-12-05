@@ -101,7 +101,12 @@ Les coupures sont trouvées de quatre façons :
   y sont lus aussi : une émission en direct, comme un journal, est sous-titrée au fil de la parole, ses
   lignes s'allongeant mot à mot, et la coupure s'arrête 24 s avant la première de ces lignes quand
   elle vient avant le retour du logo (le 13 heures de TF1 s'ouvre 40 s sans logo) ; là où les
-  sous-titres n'ont pu être lus, cette suite n'est pas proposée. Rien d'autre n'est proposé sur ces chaînes, ni cette suite sur France 2, 3 et 5, qui
+  sous-titres n'ont pu être lus, cette suite n'est pas proposée ; ni, sur le téléphone et le
+  téléviseur, quand l'émission est revenue dès la fin signalée sous un logo trop pâle pour être vu :
+  dans la minute qui suit, ou jusqu'où la suite irait, vingt secondes au moins, les sous-titres d'un
+  dialogue (27 lignes par minute ou plus) et le logo lu
+  à 0,4 de sa part habituelle ou plus dans deux vignettes sur cinq (un téléfilm de l'après-midi sur
+  TF1, aux images claires : la suite allait jusqu'à 76 s dans le film). Rien d'autre n'est proposé sur ces chaînes, ni cette suite sur France 2, 3 et 5, qui
   montrent leur numéro après une coupure, parfois plusieurs minutes, à la place de leur logo.
 - **Forme du flux** (groupe RMC, BFMTV, longues coupures de la nuit et coupures d'un seul bloc du
   matin comprises) : exactes.

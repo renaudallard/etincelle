@@ -178,6 +178,13 @@ internal object PlacedBreaks {
     private const val TYPED_WITHIN_MS = 3_000L
     private const val TYPED_GAP_MS = 500L
 
+    // A programme back at a mark's end under a faint logo (see spoken): looked for over this long
+    // after it, or to where the tail would land when sooner, this long at the least, by this many
+    // caption lines a minute.
+    private const val SPOKEN_MS = 60_000L
+    private const val SPOKEN_LEAST_MS = 20_000L
+    private const val SPOKEN_LINES = 27
+
     // The TTML of a caption segment, in classes that are the same on every platform and as the cast
     // receiver's: the document's end (its closing, or the opening of one with nothing in it, closed
     // at once), a paragraph's opening with its attributes, its closing, its begin.
@@ -618,7 +625,9 @@ internal object PlacedBreaks {
      * about there ([read], as [captions] takes them), the programme is back by the first line typed
      * live after [endMs], when that comes before the pictures have it back; null where they were not
      * read from [endMs] to [TYPED_WITHIN_MS] past there, a line typed then still telling: so with
-     * none of them. With null for them, by the pictures alone, as a test asks.
+     * none of them; null too where they and the pictures have the programme back at [endMs] under
+     * a logo read too faintly to tell (see [spoken]). With null for them, by the pictures alone, as
+     * a test asks.
      */
     fun tail(endMs: Long, pictures: List<Picture>, channel: Boolean, read: List<CaptionSegment>?): Long? {
         if (!channel) return null
@@ -628,8 +637,27 @@ internal object PlacedBreaks {
             val said = captions(read, endMs)
             if (said.untilMs < to + TYPED_WITHIN_MS) return null
             typed(said.cues.filter { it.atMs >= endMs })?.takeIf { it < to }?.let { back = it }
+            if (spoken(endMs, back - TAIL_EARLY_MS, pictures, said.cues)) return null
         }
         return (back - TAIL_EARLY_MS).takeIf { it > endMs }
+    }
+
+    // Whether what follows the mark's end at endMs, up to where its tail would land or SPOKEN_MS
+    // on, SPOKEN_LEAST_MS or more, is the programme back with a logo read too faintly to tell:
+    // caption lines begin at the pace of a dialogue, SPOKEN_LINES a minute or more, and two
+    // pictures in five or more read the logo at FAINT or more. On TF1 in December 2026 four tails
+    // of an afternoon's films went 57 to 76 s into them so, the film back at the mark's end with
+    // its logo at half its share over bright pictures: 34 to 38 lines in the minute, the logo at
+    // FAINT or more in 8 to 14 of 15 pictures. Of the other 312 tails of five channels over five
+    // days none had both: trailers and adverts with as many lines showed the logo in 3 pictures of
+    // 15 at the most, and where it read so in 6 or more, 20 lines at the most began.
+    private fun spoken(endMs: Long, landing: Long, pictures: List<Picture>, cues: List<Cue>): Boolean {
+        val until = minOf(landing, endMs + SPOKEN_MS)
+        if (until - endMs < SPOKEN_LEAST_MS) return false
+        val lines = cues.filter { it.atMs >= endMs && it.atMs < until }.distinct().size
+        val seen = pictures.filter { it.logo != null && it.atMs > endMs && it.atMs <= until }
+        val faint = seen.count { (it.logo ?: 0.0) >= FAINT }
+        return lines * 60_000L >= SPOKEN_LINES * (until - endMs) && seen.isNotEmpty() && faint * 5 >= seen.size * 2
     }
 
     // Whether the pictures of a break have the logo away from enough of them, the first soon enough

@@ -601,6 +601,23 @@ class PlacedBreaksTest {
         (fromMs until untilMs step 4_000L).map { t -> CaptionSegment(t, t + 4_000L, cues.filter { it.first in t until t + 4_000L }.map { Cue(it.first, it.second) }) }
 
     @Test
+    fun `a film back at the mark's end under a faint logo, its dialogue in the captions, leaves no tail`() {
+        // The mark ends at 300 s. The film is back at once, its logo read faintly in every other
+        // picture for a minute, clearly from 360 s: by the pictures alone the tail would land at
+        // 328 s, 28 s into the film.
+        val film = pictures("P".repeat(50) + "A".repeat(25) + "FA".repeat(7) + "F" + "P".repeat(50))
+        assertEquals(328_000L, PlacedBreaks.tail(300_000L, film, true, null))
+        // Its captions are a dialogue, a line every two seconds: no tail.
+        val dialogue = (0 until 30).map { 300_500L + it * 2_000L to "Réplique $it" }.toTypedArray()
+        assertNull(PlacedBreaks.tail(300_000L, film, true, read(*dialogue)))
+        // A few lines only, as an advert's: the tail as the pictures have it.
+        assertEquals(328_000L, PlacedBreaks.tail(300_000L, film, true, read(*dialogue.take(5).toTypedArray())))
+        // As many lines over pictures without the logo, as a trailer's: its tail too.
+        val trailer = pictures("P".repeat(50) + "A".repeat(40) + "P".repeat(50))
+        assertEquals(332_000L, PlacedBreaks.tail(300_000L, trailer, true, read(*dialogue)))
+    }
+
+    @Test
     fun `a marked break's tail ends 24 s before the first line typed live`() {
         // The mark ends at 300 s and the pictures have the programme back at 396 s. Whole lines, as
         // adverts and trailers have: by the pictures.
