@@ -63,6 +63,19 @@ class SeparatorsTest {
         assertNull(Separators.sizes(d))
     }
 
+    @Test
+    fun `runs that list more frames between them than a segment holds are not read`() {
+        // Each run 5000 frames of the size the fragment's header gives, in twelve bytes.
+        fun header(runs: Int) = box(
+            "moof",
+            box("mfhd", ints(0, 7)),
+            box("traf", box("tfhd", ints(0x020010, 1, 500)), *Array(runs) { box("trun", ints(0x001, 5_000, 0)) }),
+        )
+
+        assertEquals(10_000, Separators.sizes(header(2))?.size)
+        assertNull(Separators.sizes(header(3)))
+    }
+
     private fun ByteArray.indexOf(text: String): Int =
         (0..size - text.length).first { String(this, it, text.length, Charsets.ISO_8859_1) == text }
 

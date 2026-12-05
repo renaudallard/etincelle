@@ -227,7 +227,8 @@ internal object Separators {
                     // Each frame has a length, a size, flags and an offset, each when the flags say so.
                     val each = Integer.bitCount(flags and 0xF00) * 4
                     var p = a + 8 + (if (flags and 0x01 != 0) 4 else 0) + (if (flags and 0x04 != 0) 4 else 0)
-                    if (count !in 0..MOST_FRAMES || p + count * each > box.to) return null
+                    // No more in all than a segment can hold, however many runs say so.
+                    if (count !in 0..MOST_FRAMES - out.size || p + count * each > box.to) return null
                     if (flags and 0x200 == 0 && fallback < 0) return null
                     repeat(count) {
                         val at = p + (if (flags and 0x100 != 0) 4 else 0)
