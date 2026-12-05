@@ -1161,7 +1161,7 @@ private fun TvDetailHeader(
     }
 }
 
-/** The title of the "Épisodes disponibles" on TV, over a season selector when there are several. */
+/** The title of the episodes or of the airings to come on TV, over a season selector when there are several. */
 @Composable
 private fun TvEpisodesTitle(seasons: List<Pair<String, List<ContentCard>>>, selected: Int, onSelect: (Int) -> Unit) {
     val idx = selected.coerceIn(0, seasons.size - 1)

@@ -221,7 +221,8 @@ quand les vignettes montrent l'émission revenue dès son début. Sur un **Chrom
 - Comme dans l'application officielle, la fiche indique au-dessus du titre quand le programme a été
   **diffusé** (« Diffusé: 12 févr. ») ou jusqu'à quand il reste disponible (« Expire dans 6j »), et
   chaque épisode sa date de diffusion et sa durée (« 07 juin à 13h25 • 32m »). Sur le téléviseur, l'image du programme
-  occupe le fond de la fiche. La fiche d'une série liste aussi, sous **À venir** dans le choix de la saison, ses prochaines
+  occupe le fond de la fiche. La fiche d'une série liste aussi, sous **À venir** dans le choix de la saison (ou seules, sous
+  « Diffusions à venir », quand elle n'a aucun épisode en replay), ses prochaines
   diffusions (épisode, date et durée) : chacune ouvre sa propre fiche, où l'enregistrer d'avance, ce
   qu'un replay ne permet pas.
 - Les vignettes portent l'épisode (« S16 E6 Agde »), la durée et l'année (« 52m • 2026 ») ou le nombre
@@ -236,7 +237,8 @@ quand les vignettes montrent l'émission revenue dès son début. Sur un **Chrom
   comprise. **À suivre** le lance aussitôt, **Regarder le générique** laisse l'épisode se terminer. Un
   épisode regardé jusqu'au générique reprend ensuite depuis le début.
 - Un programme **pas encore diffusé** indique quand il passera (« Ce programme sera en direct dans
-  4 jours. ») au lieu d'un « Regarder » qui échouerait.
+  4 jours. ») au lieu d'un « Regarder » qui échouerait. Sur le téléviseur, sa fiche s'ouvre sur
+  son bouton d'enregistrement.
 
 ### Enregistrements
 

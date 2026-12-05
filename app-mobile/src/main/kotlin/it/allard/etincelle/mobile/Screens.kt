@@ -1261,7 +1261,7 @@ private fun DetailHeader(
     }
 }
 
-/** The title of the "Épisodes disponibles", with a season dropdown when there are several. */
+/** The title of the episodes or of the airings to come, with a season dropdown when there are several. */
 @Composable
 private fun EpisodesTitle(seasons: List<Pair<String, List<ContentCard>>>, selected: Int, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
