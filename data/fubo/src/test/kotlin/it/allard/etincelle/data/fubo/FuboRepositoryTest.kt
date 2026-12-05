@@ -395,8 +395,9 @@ class FuboRepositoryTest {
         assertEquals(listOf("VOD_1"), detail.episodes.map { it.id })
     }
 
+    // Waits for the tab in real time, as the two guide tests below do.
     @Test
-    fun `a series detail lists the airings to come of its upcoming tab`() = runTest {
+    fun `a series detail lists the airings to come of its upcoming tab`() = runBlocking {
         session.session = UserSession("AT", "RT", "u1", "p1")
         var upcoming = MockResponse().setBody(
             """{"content":{"sections":[{"component_type":"list-item-wide","components":[
