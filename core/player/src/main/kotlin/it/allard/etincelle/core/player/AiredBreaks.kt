@@ -185,7 +185,10 @@ internal class AiredReader(private val library: AiredLibrary) {
                 missed[segment.startMs] = SeparatorBreaks.Miss((missed[segment.startMs]?.times ?: 0) + 1, now)
             } else {
                 missed.remove(segment.startMs)
-                read[segment.startMs] = Frames(segment.durationMs, sizes)
+                // A header that gives its frames a length no video has is kept as read, with nothing
+                // in it: a stream is not trusted to say how many values a second are compared.
+                val plausible = sizes.isNotEmpty() && segment.durationMs.toDouble() / sizes.size in FRAME_MS
+                read[segment.startMs] = Frames(segment.durationMs, if (plausible) sizes else IntArray(0))
             }
         }
         read.headMap(atMs - KEPT_MS).clear()
@@ -236,6 +239,10 @@ internal class AiredReader(private val library: AiredLibrary) {
             row.clear()
         }
         for ((at, frames) in read) {
+            if (frames.sizes.isEmpty()) {
+                close()
+                continue
+            }
             val each = frames.durationMs.toDouble() / frames.sizes.size
             if (row.isEmpty() || abs(at - endMs) > 1 || abs(each - frameMs) > AiredBefore.SAME_FRAME_MS) {
                 close()
@@ -276,6 +283,9 @@ internal class AiredReader(private val library: AiredLibrary) {
         // The windows are asked about this long at a call, the rest at the next, four seconds on:
         // a quarter of one processor while there are some left.
         const val BUDGET_MS = 1_000L
+
+        // How long a frame of video lasts, in ms: from 100 a second to 10.
+        val FRAME_MS = 10.0..100.0
     }
 }
 
