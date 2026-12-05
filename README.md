@@ -164,7 +164,7 @@ Les coupures sont trouvées de quatre façons :
   Sur ces chaînes, l'application retient aussi ce que la chaîne diffuse dans ses coupures : pour chaque
   coupure que le logo de la chaîne a placée sans doute possible, la taille de ses images, lue dans
   l'en-tête des segments de la plus petite qualité (4 ko par segment, environ 400 ko par coupure, un
-  peu plus autour de celles qui ne sont pas placées), du deuxième noir à la fin placée. Une publicité, une bande-annonce ou un carton de la chaîne rediffusés
+  peu plus autour de celles qui ne sont pas placées, une fois quelque chose retenu de la chaîne), du deuxième noir à la fin placée. Une publicité, une bande-annonce ou un carton de la chaîne rediffusés
   donnent des images dont la taille monte et descend de la même façon, ce qu'une émission ne fait
   jamais deux fois : neuf secondes de suite semblables à un passage retenu, au même décalage, désignent
   une rediffusion. Dans une coupure que les vignettes n'ont pas placée, ou pas encore (seul le logo
@@ -173,8 +173,8 @@ Les coupures sont trouvées de quatre façons :
   **Signalées et presque sûres** : quatre secondes à l'intérieur de chaque bord que rien de sûr ne
   touche, deux passages séparés de deux secondes au plus n'en faisant qu'un, de dix secondes au
   moins, et tant qu'il en reste cinq à passer. Ce qui est retenu l'est par chaîne, sur l'appareil,
-  trois jours au plus (le fichier d'une chaîne qui n'a rien appris depuis est supprimé à la lecture
-  suivante d'une de ces chaînes), jamais comparé à sa propre diffusion : cela ne sert qu'après
+  et ne sert que trois jours (le fichier d'une chaîne qui n'a rien appris depuis trois jours est
+  supprimé à la lecture suivante, en différé, d'une de ces chaînes), jamais comparé à sa propre diffusion : cela ne sert qu'après
   quelques coupures regardées sur la chaîne, et de plus en plus ensuite.
 - **Logo de la chaîne**, dans les vignettes que le service garde de chaque chaîne (les autres chaînes,
   sauf Arte, qui n'a pas de publicité) : une estimation, proposée dès le départ du logo, ou dès le

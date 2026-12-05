@@ -72,11 +72,13 @@ erases the session and the resume points; uninstalling the app erases
 everything. Your password is not kept.
 
 For the live channels whose advert breaks the app finds by itself, it
-also keeps, per channel, the sizes of the video frames of the breaks you
-watched and when they aired, to recognise an advert or a trailer that
-airs again. This holds no picture and no sound and never leaves the
-device. It is not erased by signing out; it is removed once three days
-old, the next time one of these channels is watched.
+also keeps, per channel, the sizes of the video frames of the breaks
+around what you watch and when they aired, to recognise an advert or a
+trailer that airs again. This holds no picture and no sound and never
+leaves the device. It is not erased by signing out. What is older than
+three days is no longer used, and a channel's file is deleted once it
+has learnt nothing for three days, the next time one of these channels
+is watched behind the live point.
 
 ## Your account
 
@@ -182,11 +184,13 @@ mot de passe n'est pas conservé.
 
 Pour les chaînes en direct dont l'application trouve elle-même les
 coupures publicitaires, elle retient aussi, par chaîne, la taille des
-images des coupures regardées et l'heure de leur diffusion, afin de
-reconnaître une publicité ou une bande-annonce rediffusée. Cela ne
-contient ni image ni son et ne quitte jamais l'appareil. La déconnexion
-ne l'efface pas ; c'est supprimé après trois jours, à la prochaine
-lecture d'une de ces chaînes.
+images des coupures autour de ce que vous regardez et l'heure de leur
+diffusion, afin de reconnaître une publicité ou une bande-annonce
+rediffusée. Cela ne contient ni image ni son et ne quitte jamais
+l'appareil. La déconnexion ne l'efface pas. Ce qui a plus de trois jours
+ne sert plus, et le fichier d'une chaîne est supprimé quand elle n'a
+rien appris depuis trois jours, à la prochaine lecture d'une de ces
+chaînes en différé.
 
 ## Votre compte
 
