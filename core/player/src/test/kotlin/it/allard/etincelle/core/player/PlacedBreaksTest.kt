@@ -449,10 +449,9 @@ class PlacedBreaksTest {
         assertEquals(lateAway, show(pictures("P".repeat(73) + "A".repeat(47) + "P".repeat(30)), lateCut, lateAway))
         // Another programme between the adverts and the show's return, 72 s that half pass for the
         // logo from 60 s after the break's last black, takes nothing from the chain before it: the
-        // logo lands past it, and the channel's would drop the break.
+        // logo lands past it.
         val between = pictures("P".repeat(50) + "A".repeat(57) + "H".repeat(19) + "A".repeat(14) + "P".repeat(40))
         assertEquals(listOf(231_500L..364_500L), show(between, cut)?.sure)
-        assertNull(PlacedBreaks.live(shown, between, 4_000L, channel = true, ends = cut))
         // Nor with the show's logo still on 40 s past its second black, the first black off the slots.
         val on = SeparatedBreak(231_500L..364_500L, 214_000L)
         assertEquals(on, show(pictures("P".repeat(68) + "A".repeat(32) + "P".repeat(50)), listOf(214_000L) + cut.drop(1), on))
@@ -461,6 +460,30 @@ class PlacedBreaksTest {
         val lead = pictures("P".repeat(50) + "A".repeat(4) + "L".repeat(9) + "A".repeat(37) + "P".repeat(50))
         val led = SeparatedBreak(215_500L..364_000L, 200_000L)
         assertEquals(listOf(215_500L..364_000L), show(lead, listOf(200_000L, 215_500L, 246_000L, 261_500L, 282_000L, 302_500L, 333_000L, 364_000L, 379_500L), led)?.sure)
+    }
+
+    @Test
+    fun `a live break the channel's logo is seen long in only past its blacks is not placed, its chains sure`() {
+        // A programme the logo is too faint on to land there, 72 s from 60 s after the break's last
+        // black: the landing lies past it, the logo shown longer than a break's pictures can up to
+        // there but not within the blacks, so the break is kept, not placed, with the chain of its
+        // blacks, which answers for itself as by a show's logo.
+        val cut = listOf(216_000L, 231_500L, 252_000L, 272_500L, 293_000L, 323_500L, 344_000L, 364_500L, 380_000L)
+        val shown = SeparatedBreak(231_500L..364_500L, 216_000L)
+        fun channel(pictures: List<Picture>, ends: List<Long> = cut, placing: Boolean = true) = PlacedBreaks.live(shown, pictures, 4_000L, channel = true, placing = placing, ends = ends)
+        val between = pictures("P".repeat(50) + "A".repeat(57) + "H".repeat(19) + "A".repeat(14) + "P".repeat(40))
+        assertEquals(shown.copy(sure = listOf(231_500L..364_500L)), channel(between))
+        // By a logo learnt faintly, weak; without its blacks told, the break alone.
+        assertEquals(shown.copy(sure = listOf(231_500L..364_500L), weak = true), channel(between, placing = false))
+        assertSame(shown, channel(between, ends = emptyList()))
+        // That programme from 16 s before the last black: on too little within the blacks to be a
+        // piece of programme there, but the chain runs into it, so none is sure.
+        val into = pictures("P".repeat(50) + "A".repeat(37) + "H".repeat(19) + "A".repeat(34) + "P".repeat(40))
+        assertSame(shown, channel(into))
+        // The logo on that long within the blacks, a black about it no advert's, is a piece of the
+        // programme they joined to the adverts: no break, wherever the landing.
+        val piece = pictures("P".repeat(50) + "A".repeat(10) + "H".repeat(13) + "A".repeat(34) + "H".repeat(19) + "A".repeat(14) + "P".repeat(40))
+        assertNull(channel(piece, cut - 272_500L + 270_000L))
     }
 
     @Test

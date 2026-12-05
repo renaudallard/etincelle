@@ -347,7 +347,10 @@ internal object PlacedBreaks {
      * blacks ending at [ends] (see [MARKS_AFTER_MS]; with none of them told, no run is), a piece of
      * the programme the blacks joined to the adverts on both sides, which is then no break by them,
      * or have the programme back by its second black, where a skip by its blacks would only go over
-     * some of it;
+     * some of it. Where they show it that long only past its blacks, the programme was on for a
+     * while with a logo too faint to land on (on M6 in December 2026 a weather forecast, the
+     * landing eight minutes after the last advert): the break is real but not placed, with its
+     * sure stretches as by a show's logo, below;
      * [s] itself where they do not tell yet, as before the programme is back, or where the logo is
      * away too late and its blacks do not tell adverts begin it. Where the logo they were read by is
      * not the channel's, learnt in an upper corner ([channel]), but a show's own, which may come back
@@ -367,19 +370,20 @@ internal object PlacedBreaks {
     fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel, ends: List<Long> = emptyList()): SeparatedBreak? {
         val p = placed(s, pictures)
         val to = back(p, stepMs, strong = false) ?: return s
-        if (!channel) {
-            if (to <= s.range.first || !(agree(p) || led(s, p, pictures, to, ends))) return s
-            // The logo's landing may lie past another programme, whose own pictures say nothing of
-            // the adverts before it: each chain answers for itself.
+        // The logo's landing may lie past another programme, whose own pictures say nothing of the
+        // adverts before it: each chain answers for itself.
+        fun unplaced(): SeparatedBreak {
             val sure = chains(s, to, ends).filter { chain ->
                 pictures.none { it.atMs in chain && it.logo == null } && shownMs(pictures, chain.first - INNER_MS..chain.last + INNER_MS, ends) <= INNER_MS
             }
             return if (sure.isEmpty()) s else s.copy(sure = sure, weak = !placing)
         }
+        if (!channel) return if (to <= s.range.first || !(agree(p) || led(s, p, pictures, to, ends))) s else unplaced()
         val kept = to > s.range.first && shownMs(pictures, s.range.first..to, ends) <= INNER_MS
         val out = s.copy(placed = s.range.first..to, weak = !placing)
-        if (agree(p)) return if (kept) out else null
-        return if (led(s, p, pictures, to, ends) && kept) out else s
+        if (!agree(p)) return if (led(s, p, pictures, to, ends) && kept) out else s
+        if (kept) return out
+        return if (to > s.range.last && shownMs(pictures, s.range, ends) <= INNER_MS) unplaced() else null
     }
 
     // The stretches of the break s that its blacks alone tell are adverts, none later than to: each a

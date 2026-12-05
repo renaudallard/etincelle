@@ -38,9 +38,10 @@ import kotlinx.coroutines.withContext
  * [PlacedBreaks]): in a recording from where the programme stops, live from its second separator,
  * to where the programme comes back, two pictures sooner live or with a faint logo. [weak] where they
  * place it by a logo learnt too faintly to skip it unasked as a sure one (see PlacedBreaks.live).
- * [sure], of one not placed, read live by a show's own logo: the stretches of it that its blacks
- * alone tell are adverts (see PlacedBreaks.live), skipped unasked as a sure break's are, while the
- * break itself is offered as any not placed.
+ * [sure], of one not placed, read live by a show's own logo or by the channel's where it is seen
+ * long only past its blacks: the stretches of it that its blacks alone tell are adverts (see
+ * PlacedBreaks.live), skipped unasked as a sure break's are, while the break itself is offered as
+ * any not placed.
  */
 data class SeparatedBreak(val range: LongRange, val firstMs: Long, val placed: LongRange? = null, val weak: Boolean = false, val sure: List<LongRange> = emptyList())
 

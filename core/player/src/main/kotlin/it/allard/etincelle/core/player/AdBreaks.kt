@@ -274,7 +274,8 @@ class AdBreaks {
          * [pictures] read about the playhead place them on a channel where they are checked to
          * ([place], see PlaybackSource.placedBreaks): ending just before the programme comes back by
          * the channel's logo ([channel], see [PlacedBreaks.live]), or not placed but with the
-         * stretches of adverts its blacks alone tell when the logo is a show's own, weak when it was
+         * stretches of adverts its blacks alone tell when the logo is a show's own, or the
+         * channel's but seen long only past its blacks, weak when it was
          * learnt weaker than [PlacedBreaks.PLACING_LOGO] ([placing]), those they show hold some of it
          * none; with those the
          * blacks ending at [ends] make where that logo is away a while (see
