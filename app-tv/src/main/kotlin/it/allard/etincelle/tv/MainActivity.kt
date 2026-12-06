@@ -367,6 +367,7 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
                                     viewModel::watchDetail, viewModel::startOverDetail, viewModel::watchReplay, viewModel::recordDetail,
                                     viewModel::watchRecording,
                                     viewModel::onCardClick,
+                                    viewModel::watchEpisodeButton,
                                     isRecording = state.detailRecordingAssetId != null,
                                 )
                             }

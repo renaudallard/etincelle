@@ -11,6 +11,7 @@ import it.allard.etincelle.core.model.CardTag
 import it.allard.etincelle.core.model.ContentCard
 import it.allard.etincelle.core.model.ContentPage
 import it.allard.etincelle.core.model.ContentRail
+import it.allard.etincelle.core.model.EpisodeButton
 import it.allard.etincelle.core.model.FavoriteChannel
 import it.allard.etincelle.core.model.FavoriteOrder
 import it.allard.etincelle.core.model.ProgramDetail
@@ -104,8 +105,16 @@ data class MetadataDto(
 // action-item (id "id-record-LIVE_…" or "id-record-series-…") on a programme/series page, or as the
 // items of a "record options" dropdown (id "id-record-options-…") on a live-channel page. Either way,
 // each carries the api_call (endpoint url + payload) that schedules the recording.
+// A series page also has its own button there to watch its episode of the moment (id
+// "id-play-mre-button"), a navigation to that episode's page. Its words and actions are taken as they
+// come: no page is to be refused over a button it can do without.
 @JsonClass(generateAdapter = true)
-data class CtaDto(@Json(name = "action_items") val actionItems: List<CtaActionItemDto>?)
+data class CtaDto(
+    @Json(name = "action_items") val actionItems: List<CtaActionItemDto>?,
+    val id: String? = null,
+    val text: Any? = null,
+    val actions: Any? = null,
+)
 @JsonClass(generateAdapter = true)
 data class CtaActionItemDto(val text: TextDto?, val actions: CtaActionsDto?)
 @JsonClass(generateAdapter = true)
@@ -303,7 +312,25 @@ fun PageResponse.toProgramDetail(channelId: String?, vodId: String?, isLive: Boo
         upNext = content?.player?.toUpNext(),
         timeLabel = meta?.hatTitle?.text?.takeIf { it.isNotBlank() },
         recordingAssetId = recordingAssetId(),
+        episodeButton = meta?.ctas.orEmpty().firstOrNull { it.id == EPISODE_BUTTON }?.let { episodeButtonOf(it) },
     )
+}
+
+private const val EPISODE_BUTTON = "id-play-mre-button"
+
+// The page of an episode or airing a navigation opens: program-details/program/VOD_… or LIVE_….
+private val EPISODE_PAGE = Regex("""program-details/program/((?:VOD|LIVE)_\d+)(?:[?/]|$)""")
+
+// A series page's button to watch its episode of the moment: its words, and the episode its
+// navigation opens; null when either is missing or not of the shape seen.
+private fun episodeButtonOf(cta: CtaDto): EpisodeButton? {
+    val label = ((cta.text as? Map<*, *>)?.get("text") as? String)?.takeIf { it.isNotBlank() } ?: return null
+    val clicks = (cta.actions as? Map<*, *>)?.get("on_click") as? List<*> ?: return null
+    val id = clicks.firstNotNullOfOrNull { click ->
+        val url = ((click as? Map<*, *>)?.get("endpoint") as? Map<*, *>)?.get("url") as? String
+        url?.let { EPISODE_PAGE.find(it)?.groupValues?.get(1) }
+    } ?: return null
+    return EpisodeButton(label, id)
 }
 
 /** The recording a programme page's player plays (its play action asks for type=dvr), or null. Only the

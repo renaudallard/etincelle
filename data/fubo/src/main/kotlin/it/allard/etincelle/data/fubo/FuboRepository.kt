@@ -13,6 +13,7 @@ import it.allard.etincelle.core.model.ContentCard
 import it.allard.etincelle.core.model.ContentPage
 import it.allard.etincelle.core.model.ContentRail
 import it.allard.etincelle.core.model.DrmSpec
+import it.allard.etincelle.core.model.EpisodeButton
 import it.allard.etincelle.core.model.FavoriteOrder
 import it.allard.etincelle.core.model.HomeProgram
 import it.allard.etincelle.core.model.LiveChannel
@@ -613,8 +614,14 @@ class FuboRepository(
                     resp.toProgramDetail(channelId = id, vodId = null, isLive = true).copy(sections = sections.await())
                 }
             }
-            detail.withRecordings(kind, episodes, matches).copy(upcoming = upcoming)
+            // Only a series page's own button is one (see ProgramDetail.episodeButton).
+            detail.withRecordings(kind, episodes, matches)
+                .copy(upcoming = upcoming, episodeButton = detail.episodeButton?.takeIf { kind == DetailKind.SERIES })
         }
+    }
+
+    override suspend fun episodeButton(seriesId: String): EpisodeButton? = withRefresh {
+        api.seriesDetail(seriesId).toProgramDetail(channelId = null, vodId = seriesId, isLive = false).episodeButton
     }
 
     // This detail with its recordings, [matches], and its [episodes]. A recorded episode's card carries

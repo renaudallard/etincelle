@@ -8,6 +8,7 @@ import it.allard.etincelle.core.domain.MolotovRepository
 import it.allard.etincelle.core.model.AppError
 import it.allard.etincelle.core.model.CardTag
 import it.allard.etincelle.core.model.ContentCard
+import it.allard.etincelle.core.model.EpisodeButton
 import it.allard.etincelle.core.model.ContentPage
 import it.allard.etincelle.core.model.ContentRail
 import it.allard.etincelle.core.model.DrmSpec
@@ -490,6 +491,136 @@ class MainViewModelTest {
     }
 
     @Test
+    fun aSeriesButtonPlaysItsEpisodeFromWhereItWasLeftOverItsOwnPage() {
+        val series = DETAIL.copy(vodId = "100001", isSeries = true, episodeButton = EpisodeButton("Reprendre S16 E46", "VOD_46"))
+        val repo = FakeRepo()
+        repo.detail = { id, kind -> if (kind == DetailKind.SERIES) series else DETAIL.copy(vodId = id) }
+        repo.vod = { NEXT.copy(originVodId = it, startPositionMs = 42_000) }
+        val vm = viewModel(repo)
+        vm.onCardClick(CARD.copy(vodId = null, seriesId = "100001"))
+        vm.watchEpisodeButton()
+
+        assertEquals("VOD_46", vm.state.value.playing?.originVodId)
+        assertEquals(42_000L, vm.state.value.playing?.startPositionMs)
+        assertEquals(false, vm.state.value.playing?.fromStart)
+        assertEquals(listOf("100001", "VOD_46"), vm.state.value.detailStack.map { it.id })
+    }
+
+    @Test
+    fun aSeriesButtonFollowsWhatWasWatchedWhenItsPageIsComeBackTo() {
+        val series = DETAIL.copy(vodId = "100001", isSeries = true, episodeButton = EpisodeButton("Commencez à regarder S16 E46", "VOD_46"))
+        val repo = FakeRepo()
+        repo.detail = { id, kind -> if (kind == DetailKind.SERIES) series else DETAIL.copy(vodId = id) }
+        val asked = mutableListOf<String>()
+        repo.button = { asked += it; EpisodeButton("Regarder l'épisode suivant : S16 E47", "VOD_47") }
+        val vm = viewModel(repo)
+        vm.onCardClick(CARD.copy(vodId = null, seriesId = "100001"))
+        vm.watchEpisodeButton()
+
+        // Back from the player to the episode's page: the series page is not on screen yet.
+        vm.stopPlaying()
+        assertTrue(asked.isEmpty())
+        vm.closeDetail()
+        assertEquals(listOf("100001"), asked)
+        assertEquals(EpisodeButton("Regarder l'épisode suivant : S16 E47", "VOD_47"), vm.state.value.detail?.episodeButton)
+
+        // When that cannot be had, the page stays as it was.
+        repo.button = { throw AppError.Network("down") }
+        vm.watchEpisodeButton()
+        vm.stopPlaying()
+        vm.closeDetail()
+        assertEquals("VOD_47", vm.state.value.detail?.episodeButton?.vodId)
+    }
+
+    @Test
+    fun aSeriesButtonIsAskedForAgainOnceWhatPlayedOverItsPageIsReported() {
+        val series = DETAIL.copy(vodId = "100001", isSeries = true, episodeButton = EpisodeButton("Commencez à regarder S16 E46", "VOD_46"))
+        val repo = FakeRepo()
+        repo.detail = { id, kind -> if (kind == DetailKind.SERIES) series else DETAIL.copy(vodId = id) }
+        val answers = ArrayDeque(listOf(EpisodeButton("Commencez à regarder S16 E46", "VOD_46"), EpisodeButton("Reprendre S16 E46", "VOD_46")))
+        repo.button = { answers.removeFirst() }
+        val vm = viewModel(repo)
+        vm.onCardClick(CARD.copy(vodId = null, seriesId = "100001"))
+        // A recording played from its row, over the series page.
+        vm.watchRecording("LIVE_9")
+        vm.stopPlaying()
+        assertEquals("Commencez à regarder S16 E46", vm.state.value.detail?.episodeButton?.label)
+
+        // The player reports where it was left only as it closes.
+        vm.reportProgress(SOURCE, 600_000, 3_000_000)
+        assertEquals("Reprendre S16 E46", vm.state.value.detail?.episodeButton?.label)
+    }
+
+    @Test
+    fun aRecordActionUnderWayIsNotOvertakenByTheSeriesButton() {
+        val series = DETAIL.copy(vodId = "100001", isSeries = true, episodeButton = EpisodeButton("Commencez à regarder S16 E46", "VOD_46"))
+        val repo = FakeRepo()
+        repo.detail = { id, kind -> if (kind == DetailKind.SERIES) series else DETAIL.copy(vodId = id) }
+        val answer = CompletableDeferred<EpisodeButton?>()
+        repo.button = { answer.await() }
+        val recorded = CompletableDeferred<Unit>()
+        repo.recordWith = { recorded.await() }
+        val vm = viewModel(repo)
+        vm.onCardClick(CARD.copy(vodId = null, seriesId = "100001"))
+        vm.watchEpisodeButton()
+        vm.stopPlaying()
+        // Back on the series page, whose button is being asked for, the series is recorded.
+        vm.closeDetail()
+        vm.recordDetail(RecordAction("Enregistrer la série", "https://record", emptyMap()))
+        answer.complete(EpisodeButton("Regarder l'épisode suivant : S16 E47", "VOD_47"))
+        recorded.complete(Unit)
+
+        assertFalse(vm.state.value.busy)
+        assertEquals("Enregistrement programmé", vm.state.value.info)
+    }
+
+    @Test
+    fun aSeriesButtonAskedForWithTheSessionGoneLeadsToSignIn() {
+        val series = DETAIL.copy(vodId = "100001", isSeries = true, episodeButton = EpisodeButton("Commencez à regarder S16 E46", "VOD_46"))
+        val repo = FakeRepo()
+        repo.detail = { id, kind -> if (kind == DetailKind.SERIES) series else DETAIL.copy(vodId = id) }
+        repo.button = {
+            repo.session = null
+            throw AppError.Unauthorized
+        }
+        val vm = viewModel(repo)
+        vm.onCardClick(CARD.copy(vodId = null, seriesId = "100001"))
+        vm.watchEpisodeButton()
+        vm.stopPlaying()
+        vm.closeDetail()
+
+        assertFalse(vm.state.value.loggedIn)
+        assertTrue(vm.state.value.detailStack.isEmpty())
+    }
+
+    @Test
+    fun aSeriesButtonOpensAnEpisodeNotAiredYetWithoutPlayingIt() {
+        val series = DETAIL.copy(vodId = "100001", isSeries = true, episodeButton = EpisodeButton("Regarder l'épisode suivant : S1 E3", "LIVE_9"))
+        val repo = FakeRepo()
+        repo.detail = { id, kind -> if (kind == DetailKind.SERIES) series else DETAIL.copy(vodId = id, upcomingMessage = "Programme en direct à 21h00.") }
+        val vm = viewModel(repo)
+        vm.onCardClick(CARD.copy(vodId = null, seriesId = "100001"))
+        vm.watchEpisodeButton()
+
+        assertNull(vm.state.value.playing)
+        assertEquals(listOf("100001", "LIVE_9"), vm.state.value.detailStack.map { it.id })
+        assertFalse(vm.state.value.busy)
+    }
+
+    @Test
+    fun aSeriesButtonPlaysARecordedEpisodeFromTheRecorder() {
+        val series = DETAIL.copy(vodId = "100001", isSeries = true, episodeButton = EpisodeButton("Regarder l'épisode suivant : S1 E3", "LIVE_9"))
+        val repo = FakeRepo()
+        repo.detail = { id, kind -> if (kind == DetailKind.SERIES) series else DETAIL.copy(vodId = id, recordingAssetId = "LIVE_9") }
+        val vm = viewModel(repo)
+        vm.onCardClick(CARD.copy(vodId = null, seriesId = "100001"))
+        vm.watchEpisodeButton()
+
+        assertEquals(listOf("LIVE_9"), repo.resolvedRecordings)
+        assertEquals(listOf("100001", "LIVE_9"), vm.state.value.detailStack.map { it.id })
+    }
+
+    @Test
     fun anUpdateIsFetchedAndInstalledWithoutAWordWhenAutomaticUpdatesAreOn() = withUpdate { store, info ->
         val vm = MainViewModel(FakeRepo(), CHECKER, store)
         vm.take(info)
@@ -748,6 +879,10 @@ class MainViewModelTest {
         override suspend fun loadHome() = home()
         override suspend fun loadPage(url: String) = page(url)
         override suspend fun fetchProgramDetail(id: String, kind: DetailKind) = detail(id, kind)
+        var button: suspend (String) -> EpisodeButton? = { throw UnsupportedOperationException("episodeButton") }
+        override suspend fun episodeButton(seriesId: String) = button(seriesId)
+        var recordWith: suspend (RecordAction) -> Unit = {}
+        override suspend fun record(action: RecordAction) = recordWith(action)
         override suspend fun profilesToPick(): Profiles? = null
         var allProfiles: suspend () -> Profiles = { Profiles(emptyList(), emptyList(), 5) }
         override suspend fun profiles() = allProfiles()

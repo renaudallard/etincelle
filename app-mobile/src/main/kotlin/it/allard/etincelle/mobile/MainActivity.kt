@@ -665,6 +665,7 @@ private fun AppRoot(
                                     onWatchRecording = { vm.watchRecording(it) },
                                     onBack = { vm.closeDetail() },
                                     onEpisode = { vm.onCardClick(it) },
+                                    onWatchEpisode = { vm.watchEpisodeButton() },
                                     isRecording = state.detailRecordingAssetId != null,
                                     castButton = { CastButton(castState, onCastConnect, onCastDisconnect, onCastActiveScan) },
                                 )

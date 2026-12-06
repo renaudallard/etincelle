@@ -181,6 +181,13 @@ data class RecordAction(
 )
 
 /**
+ * The button a series page offers to watch its episode of the moment, as the official app does: [label]
+ * in the backend's words ("Reprendre S16 E13" where it was left, "Commencez à regarder S16 E46"
+ * otherwise), [vodId] that episode's own page, played from where this device left it.
+ */
+data class EpisodeButton(val label: String, val vodId: String)
+
+/**
  * A show's detail page (Molotov-4.x style): the program metadata plus how to watch it. Shown when a
  * show card is tapped, instead of playing immediately. The play target is carried in
  * [channelId]/[vodId] (whichever the tapped card had), so watching reuses the normal resolve path.
@@ -239,6 +246,8 @@ data class ProgramDetail(
     /** Set when the page plays a recording (its player asks for the DVR stream): Regarder plays this
      * DVR asset, as its catch-up stream does not exist. */
     val recordingAssetId: String? = null,
+    /** A series page's own button to watch its episode of the moment; null elsewhere or without one. */
+    val episodeButton: EpisodeButton? = null,
 ) {
     /**
      * The on-demand copy of the programme now on air, when the series it belongs to offers one: the

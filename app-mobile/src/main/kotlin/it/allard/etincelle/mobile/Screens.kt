@@ -1098,6 +1098,7 @@ fun ProgramDetailScreen(
     onWatchRecording: (String) -> Unit,
     onBack: () -> Unit,
     onEpisode: (ContentCard) -> Unit = {},
+    onWatchEpisode: () -> Unit = {},
     isRecording: Boolean = false,
     castButton: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -1113,7 +1114,7 @@ fun ProgramDetailScreen(
     LazyColumn(modifier.fillMaxSize().statusBarsPadding(), state = listState) {
         item(key = "header", contentType = "header") {
             DetailHeader(
-                detail, busy, error, info, onWatch, onStartOver, onWatchReplay, onRecord, onBack,
+                detail, busy, error, info, onWatch, onStartOver, onWatchReplay, onRecord, onBack, onWatchEpisode,
                 isRecording, castButton, followed = detail.recordings.isNotEmpty() || seasons.isNotEmpty(),
             )
         }
@@ -1166,6 +1167,7 @@ private fun DetailHeader(
     onWatchReplay: () -> Unit,
     onRecord: (RecordAction) -> Unit,
     onBack: () -> Unit,
+    onWatchEpisode: () -> Unit,
     isRecording: Boolean,
     castButton: @Composable () -> Unit,
     followed: Boolean,
@@ -1222,10 +1224,12 @@ private fun DetailHeader(
             // An upcoming (not-yet-aired) programme is not playable either: say why, in the backend's words
             // or by when it starts.
             val showWatch = !(detail.isSeries && !isRecording) && detail.upcomingMessage == null
+            // A series page has its own button instead, to resume or begin its episode of the moment.
+            val episodeButton = detail.episodeButton?.takeIf { !showWatch }
             detail.upcomingMessage?.let {
                 Text(it, style = MaterialTheme.typography.titleSmall, color = BrandYellow)
             }
-            if (showWatch || detail.recordActions.isNotEmpty()) {
+            if (showWatch || episodeButton != null || detail.recordActions.isNotEmpty()) {
                 // Wrap so the record button stays reachable when a live channel shows several actions
                 // (Regarder en direct + depuis le début + Enregistrer) that overflow one row.
                 FlowRow(
@@ -1237,6 +1241,7 @@ private fun DetailHeader(
                             Text(if (detail.isLive) "Regarder en direct" else "Regarder")
                         }
                     }
+                    episodeButton?.let { RaisedButton(onClick = onWatchEpisode, enabled = !busy) { Text(it.label) } }
                     // The same programme on demand: whole from its first minute, where the live stream only
                     // goes back as far as its rewind window, and without the adverts of the broadcast, which
                     // a replay does not carry: first of the two ways to watch it from its start.

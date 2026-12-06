@@ -7,6 +7,7 @@ import com.squareup.moshi.Moshi
 import it.allard.etincelle.core.domain.DetailKind
 import it.allard.etincelle.core.model.AppError
 import it.allard.etincelle.core.model.DrmSpec
+import it.allard.etincelle.core.model.EpisodeButton
 import it.allard.etincelle.core.model.LoginResult
 import it.allard.etincelle.core.model.PlaybackSource
 import it.allard.etincelle.core.model.ProgramWindow
@@ -397,14 +398,17 @@ class FuboRepositoryTest {
 
     // A series' watch-now tab lists its recordings among its replays, where they aired; its folder of
     // recordings says which are the account's own. Here the tab's row of one has no tag of its own.
+    // The series and the airing both carry the button a series page has.
     private fun seriesWithRecordings(): Dispatcher {
+        val button = """{"type":"button","id":"id-play-mre-button","text":{"text":"Reprendre S2 E3"},
+          "actions":{"on_click":[{"type":"navigation","endpoint":{"url":"/papi/v1/program-details/program/VOD_3?x=1"}}]}}"""
         fun row(id: String, title: String) =
             """{"id":"$id-row","title":{"text":"$title"},
               "actions":{"on_click":[{"type":"navigation","endpoint":{"url":"program-details/program/$id"}}]}}"""
         return object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
                 "/papi/v1/program-details/series/100001?tabID=id-tab-about" -> MockResponse().setBody(
-                    """{"title":{"text":"Une série"},"content":{"metadata":{"id":"id-metadata-100001","ctas":[]},"sections":[
+                    """{"title":{"text":"Une série"},"content":{"metadata":{"id":"id-metadata-100001","ctas":[$button]},"sections":[
                       {"component_type":"tab","components":[{"slug":"tab-watch-now"}]}]}}""",
                 )
                 "/papi/v1/program-details/series/100001?tabID=id-tab-watch-now" -> MockResponse().setBody(
@@ -420,7 +424,7 @@ class FuboRepositoryTest {
                        "actions":{"on_click":[{"type":"navigation","endpoint":{"url":"program-details/program/LIVE_9"}}]}}]}]}}""",
                 )
                 "/papi/v1/program-details/program/LIVE_2?tabID=id-tab-about" -> MockResponse().setBody(
-                    """{"content":{"metadata":{"id":"id-metadata-12008536_2","ctas":[{"action_items":[
+                    """{"content":{"metadata":{"id":"id-metadata-12008536_2","ctas":[$button,{"action_items":[
                       {"actions":{"on_click":[{"type":"navigation","endpoint":{"url":"program-details/series/100001"}}]}}]}]}}}""",
                 )
                 "/papi/v1/program-details/program/LIVE_2" -> MockResponse().setBody("""{"content":{}}""")
@@ -441,6 +445,9 @@ class FuboRepositoryTest {
         assertEquals(listOf(null, "LIVE_2", null, "LIVE_9"), detail.episodes.map { it.recordingAssetId })
         assertEquals(listOf(null, "REC", null, "REC"), detail.episodes.map { it.tag?.label })
         assertTrue(detail.recordings.isEmpty())
+        assertEquals(EpisodeButton("Reprendre S2 E3", "VOD_3"), detail.episodeButton)
+        // Asked for alone, as when the page is come back to.
+        assertEquals(EpisodeButton("Reprendre S2 E3", "VOD_3"), repo.episodeButton("100001"))
     }
 
     @Test
@@ -453,6 +460,8 @@ class FuboRepositoryTest {
         assertEquals(listOf("LIVE_2"), detail.recordings.map { it.assetId })
         assertEquals(listOf("VOD_3", "VOD_1"), detail.episodes.map { it.vodId })
         assertTrue(detail.episodes.all { it.recordingAssetId == null })
+        // Only a series page's own button is one.
+        assertNull(detail.episodeButton)
     }
 
     // Waits for the tab in real time, as the two guide tests below do.

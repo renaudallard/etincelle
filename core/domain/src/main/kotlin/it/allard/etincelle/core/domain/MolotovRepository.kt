@@ -4,6 +4,7 @@
 package it.allard.etincelle.core.domain
 
 import it.allard.etincelle.core.model.ContentPage
+import it.allard.etincelle.core.model.EpisodeButton
 import it.allard.etincelle.core.model.FavoriteOrder
 import it.allard.etincelle.core.model.HomeProgram
 import it.allard.etincelle.core.model.LiveChannel
@@ -67,6 +68,9 @@ interface MolotovRepository {
      * (program, series, or channel). A channel detail is marked live so the watch button plays it directly.
      */
     suspend fun fetchProgramDetail(id: String, kind: DetailKind): ProgramDetail
+
+    /** A series page's own button as it stands now ([ProgramDetail.episodeButton]): null without one. */
+    suspend fun episodeButton(seriesId: String): EpisodeButton?
 
     /** Schedules a recording by replaying the backend's own record [action] (episode or whole series). */
     suspend fun record(action: RecordAction)

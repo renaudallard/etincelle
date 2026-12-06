@@ -113,6 +113,7 @@ import it.allard.etincelle.core.model.Avatar
 import it.allard.etincelle.core.model.CardShape
 import it.allard.etincelle.core.model.ContentCard
 import it.allard.etincelle.core.model.ContentRail
+import it.allard.etincelle.core.model.EpisodeButton
 import it.allard.etincelle.core.model.expandable
 import it.allard.etincelle.core.model.FavoriteOrder
 import it.allard.etincelle.core.model.listed
@@ -944,13 +945,18 @@ fun TvProgramDetailScreen(
     onRecord: (RecordAction) -> Unit,
     onWatchRecording: (String) -> Unit,
     onEpisode: (ContentCard) -> Unit,
+    onWatchEpisode: () -> Unit,
     isRecording: Boolean = false,
 ) {
     val watchFocus = remember { FocusRequester() }
     val showWatch = !(detail.isSeries && !isRecording) && detail.upcomingMessage == null
+    // A series page has its own button instead, to resume or begin its episode of the moment, and
+    // opens on it as another page does on Regarder.
+    val episodeButton = detail.episodeButton?.takeIf { !showWatch }
+    val headerFirst = showWatch || episodeButton != null
     // A page with no playable element at all (a series with no catch-up episodes and no recordings)
     // would otherwise leave the D-pad nothing to focus; make the column itself focusable as a fallback.
-    val nothingFocusable = !showWatch && detail.recordActions.isEmpty() &&
+    val nothingFocusable = !headerFirst && detail.recordActions.isEmpty() &&
         detail.episodes.isEmpty() && detail.recordings.isEmpty() && detail.upcoming.isEmpty()
     // A series may have a hundred episodes and more: only those on screen are laid out.
     val list = rememberLazyListState()
@@ -963,13 +969,13 @@ fun TvProgramDetailScreen(
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val openedFocus = remember { FocusRequester() }
     val shown = seasons.getOrNull(season.coerceIn(0, (seasons.size - 1).coerceAtLeast(0)))?.second.orEmpty()
-    // With no "Regarder", initial focus goes to the first recording, or to the first episode; to the
-    // first record button on a programme not aired yet, which can only be recorded, and on a page
-    // with neither recording nor episode.
-    val recordFirst = !showWatch && detail.recordActions.isNotEmpty() &&
+    // With neither "Regarder" nor a series' own button, initial focus goes to the first recording, or
+    // to the first episode; to the first record button on a programme not aired yet, which can only be
+    // recorded, and on a page with neither recording nor episode.
+    val recordFirst = !headerFirst && detail.recordActions.isNotEmpty() &&
         (detail.upcomingMessage != null || detail.recordings.isEmpty() && detail.episodes.isEmpty())
-    val recordingFocus = !showWatch && !recordFirst && detail.recordings.isNotEmpty()
-    val firstFocus = if (showWatch || recordFirst || detail.recordings.isNotEmpty()) null else watchFocus
+    val recordingFocus = !headerFirst && !recordFirst && detail.recordings.isNotEmpty()
+    val firstFocus = if (headerFirst || recordFirst || detail.recordings.isNotEmpty()) null else watchFocus
     // Where they are in the list: the recordings under their title after the header, then the
     // episodes under theirs.
     val firstRecordingRow = 2
@@ -1007,7 +1013,15 @@ fun TvProgramDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "header", contentType = "header") {
-                TvDetailHeader(detail, busy, error, info, showWatch, recordFirst, watchFocus, onWatch, onStartOver, onWatchReplay, onRecord)
+                // Back from what the button played, focus goes to it, not to an episode opened before.
+                TvDetailHeader(
+                    detail, busy, error, info, showWatch, episodeButton, recordFirst, watchFocus,
+                    onWatch, onStartOver, onWatchReplay, onRecord,
+                    onWatchEpisode = {
+                        opened = null
+                        onWatchEpisode()
+                    },
+                )
             }
             // Your own recordings first (what you came for), each played from its row; the available
             // episodes follow. By place as well: a page may list one id twice, which a key alone would not take.
@@ -1084,12 +1098,14 @@ private fun TvDetailHeader(
     error: String?,
     info: String?,
     showWatch: Boolean,
+    episodeButton: EpisodeButton?,
     recordFirst: Boolean,
     watchFocus: FocusRequester,
     onWatch: () -> Unit,
     onStartOver: () -> Unit,
     onWatchReplay: () -> Unit,
     onRecord: (RecordAction) -> Unit,
+    onWatchEpisode: () -> Unit,
 ) {
     // The text stays on the left, over the faded side of the artwork.
     Column(Modifier.fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1121,7 +1137,7 @@ private fun TvDetailHeader(
         }
         // A multi-episode series has no directly playable asset (its id is not a VOD), so it has
         // no "Regarder"; the user picks an episode. A recorded series keeps it (plays the recording).
-        if (showWatch || detail.recordActions.isNotEmpty()) {
+        if (showWatch || episodeButton != null || detail.recordActions.isNotEmpty()) {
             // Wrap so every action stays reachable when a live channel shows several buttons
             // (Regarder en direct + depuis le début + Enregistrer l'épisode + la série).
             FlowRow(
@@ -1132,6 +1148,9 @@ private fun TvDetailHeader(
                     TvButton(onClick = onWatch, enabled = !busy, modifier = Modifier.focusRequester(watchFocus)) {
                         Text(if (detail.isLive) "Regarder en direct" else "Regarder")
                     }
+                }
+                episodeButton?.let {
+                    TvButton(onClick = onWatchEpisode, enabled = !busy, modifier = Modifier.focusRequester(watchFocus)) { Text(it.label) }
                 }
                 // The same programme on demand: whole from its first minute, where the live stream only
                 // goes back as far as its rewind window, and without the adverts of the broadcast, which

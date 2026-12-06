@@ -968,18 +968,59 @@ class MainViewModel(
      * the list of episodes, so Back lands on it and its next episode follows.
      */
     fun watchReplay() {
-        val vodId = _state.value.detail?.replay?.vodId ?: return
+        playEpisodePage(_state.value.detail?.replay?.vodId ?: return, fromStart = true)
+    }
+
+    /**
+     * Plays the episode of the moment a series page offers ([ProgramDetail.episodeButton]), from where
+     * it was left: its own page opens under the player, as when it is chosen in the list of episodes.
+     */
+    fun watchEpisodeButton() {
+        playEpisodePage(_state.value.detail?.episodeButton?.vodId ?: return, fromStart = false)
+    }
+
+    // Plays the episode or programme whose page is [vodId], from its beginning or from where it was
+    // left, with that page opened under the player, so Back lands on it and its next episode follows.
+    // One not aired yet has nothing to play: its page alone opens, saying when it airs.
+    private fun playEpisodePage(vodId: String, fromStart: Boolean) {
         _state.update { it.copy(busy = true, error = null, info = null) }
         navLaunch {
             runCatchingNav {
                 val detail = repo.fetchProgramDetail(vodId, DetailKind.PROGRAM)
-                val source = resolveProgramme(vodId, detail).copy(startPositionMs = 0L, fromStart = true).withUpNext(detail.upNext)
-                DetailEntry(detail, null, vodId, DetailKind.PROGRAM) to source
+                val entry = DetailEntry(detail, null, vodId, DetailKind.PROGRAM)
+                if (detail.upcomingMessage != null) return@runCatchingNav entry to null
+                val resolved = resolveProgramme(vodId, detail)
+                entry to (if (fromStart) resolved.copy(startPositionMs = 0L, fromStart = true) else resolved).withUpNext(detail.upNext)
             }.onSuccess { (entry, src) ->
-                _state.update { it.copy(busy = false, playing = src, detailStack = it.detailStack + entry) }
+                _state.update { it.copy(busy = false, playing = src ?: it.playing, detailStack = it.detailStack + entry) }
             }.onFailure { e -> applyFailure(e, "Échec de lecture") }
         }
     }
+
+    // A series page come back to, from a page opened over it or from what played over it: its own
+    // button follows what was watched meanwhile, so it is asked for again. Quietly: when that fails,
+    // the page stays as it was, unless the session is gone. Nor does the answer land while something
+    // is under way (a record action holds on to its page as it was when it began).
+    private fun refreshEpisodeButton() {
+        val entry = _state.value.detailStack.lastOrNull()?.takeIf { it.kind == DetailKind.SERIES } ?: return
+        buttonJob?.cancel()
+        buttonJob = viewModelScope.launch {
+            val button = try {
+                repo.episodeButton(entry.id)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (e: Exception) {
+                if (e is AppError.Unauthorized && repo.currentSession() == null) applyFailure(e, "Échec de chargement")
+                return@launch
+            }
+            _state.update { st ->
+                if (st.busy) return@update st
+                st.copy(detailStack = st.detailStack.map { if (it.kind == DetailKind.SERIES && it.id == entry.id) it.copy(detail = it.detail.copy(episodeButton = button)) else it })
+            }
+        }
+    }
+
+    private var buttonJob: Job? = null
 
     /** Plays the live show on the detail page from the beginning of the current programme: resolves
      * the channel, then asks playback to start that far behind the live edge (within the DVR window)
@@ -1234,6 +1275,7 @@ class MainViewModel(
         cancelNav()
         _state.update { it.copy(detailStack = it.detailStack.dropLast(1), error = null, info = null) }
         reloadIfStale(STALE_ON_RETURN_MS)
+        refreshEpisodeButton()
     }
 
     private fun loadPageInto(url: String, replace: Boolean, fallbackTitle: String?, grid: Boolean = false) {
@@ -1262,6 +1304,7 @@ class MainViewModel(
         upNextJob?.cancel()
         _state.update { it.copy(playing = null) }
         reloadIfStale(STALE_ON_RETURN_MS)
+        refreshEpisodeButton()
     }
 
     /**
@@ -1286,7 +1329,12 @@ class MainViewModel(
 
     /** Reports progress to the server playhead (continue-watching); best-effort and a no-op for live. */
     fun reportProgress(source: PlaybackSource, positionMs: Long, durationMs: Long) {
-        saveScope.launch { runCatching { repo.reportProgress(source, positionMs, durationMs) } }
+        saveScope.launch {
+            runCatching { repo.reportProgress(source, positionMs, durationMs) }
+            // Sent as the player closes, on the TV after the page under it is back: what that page's
+            // own button follows is only known to the server now (see refreshEpisodeButton).
+            if (_state.value.playing == null) refreshEpisodeButton()
+        }
     }
 
     /** Re-resolves a stream (fresh tokens/URL): for a Cast transfer whose token has expired, or to bring
