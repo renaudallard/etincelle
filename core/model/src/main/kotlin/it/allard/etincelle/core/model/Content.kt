@@ -198,9 +198,15 @@ data class ProgramDetail(
     val recordActions: List<RecordAction> = emptyList(),
     /** This program's id ("{digits}_{digits}"), used to match its DVR recordings; null on series/channel. */
     val programId: String? = null,
-    /** DVR recordings of this very show, shown as a "Vos enregistrements" section. */
+    /**
+     * DVR recordings of this very show, shown as a "Vos enregistrements" section; none on a series
+     * page, whose recordings are among its [episodes], each carrying its recordingAssetId.
+     */
     val recordings: List<Recording> = emptyList(),
-    /** Catch-up episodes from the series' "Regarder maintenant" tab; empty when there is no catch-up. */
+    /**
+     * Catch-up episodes from the series' "Regarder maintenant" tab, and on a series page its recordings
+     * among them (those with a recordingAssetId, played from the DVR); empty when there are none.
+     */
     val episodes: List<ContentCard> = emptyList(),
     /**
      * The airings to come of a series, from its "À venir" tab, in the service's order: each opens its

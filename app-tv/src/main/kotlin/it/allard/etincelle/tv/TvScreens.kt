@@ -1027,11 +1027,14 @@ fun TvProgramDetailScreen(
                 }
             }
             itemsIndexed(shown, key = { i, ep -> "ep#$i#${ep.id}" }, contentType = { _, _ -> "episode" }) { i, ep ->
+                // A recording among them, on a series page, plays from its row, as one of "Vos
+                // enregistrements" does.
+                val recording = ep.recordingAssetId
                 TvEpisodeRow(
                     ep, enabled = !busy,
                     onClick = {
                         opened = ep.id
-                        onEpisode(ep)
+                        if (recording != null) onWatchRecording(recording) else onEpisode(ep)
                     },
                     focus = firstFocus.takeIf { i == 0 },
                     modifier = if (ep.id == opened) Modifier.focusRequester(openedFocus) else Modifier,

@@ -1131,8 +1131,14 @@ fun ProgramDetailScreen(
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) { EpisodesTitle(seasons, season, onSelect = { season = it }) }
             }
         }
+        // A recording among them, on a series page, plays from its row, as one of "Vos enregistrements" does.
         itemsIndexed(shown, key = { i, ep -> "ep#$i#${ep.id}" }, contentType = { _, _ -> "episode" }) { _, ep ->
-            EpisodeRow(ep, enabled = !busy, onClick = { onEpisode(ep) }, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
+            val recording = ep.recordingAssetId
+            EpisodeRow(
+                ep, enabled = !busy, mark = if (recording != null) "▶" else "›",
+                onClick = { if (recording != null) onWatchRecording(recording) else onEpisode(ep) },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+            )
         }
         if (shown.isNotEmpty() || detail.recordings.isNotEmpty()) item(key = "after-episodes", contentType = "spacer") { Spacer(Modifier.height(16.dp)) }
         // A channel's catalogue carousels (replays, most-viewed, live & upcoming) full width below the

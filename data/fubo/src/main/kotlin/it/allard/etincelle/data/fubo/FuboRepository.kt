@@ -617,17 +617,29 @@ class FuboRepository(
         }
     }
 
-    // This detail with its recordings, [matches], and those of [episodes] that are not among them.
-    private fun ProgramDetail.withRecordings(kind: DetailKind, episodes: List<ContentCard>, matches: List<Recording>) = copy(
-        recordings = matches,
-        // Drop episodes the user has already recorded: a recorded episode's card carries the
-        // recording's LIVE_ asset id as its vodId, and its catch-up VOD returns a 5xx for recorded
-        // content. They stay in "Vos enregistrements" below, which plays them from the DVR.
-        episodes = episodes.filterNot { ep -> ep.vodId != null && matches.any { it.assetId == ep.vodId } },
-        // When the show has no real poster, fall back to a recording's own image (a real thumbnail).
-        posterUrl = posterUrl ?: matches.firstOrNull()?.imageUrl,
-        isSeries = kind == DetailKind.SERIES,
-    )
+    // This detail with its recordings, [matches], and its [episodes]. A recorded episode's card carries
+    // the recording's LIVE_ asset id as its vodId, and its catch-up VOD returns a 5xx for recorded
+    // content: it is played from the DVR. On a series page each recording stays among the episodes,
+    // in its season and where the service lists it, as the official app shows them, those it does not
+    // list after the rest of their season; on another page, the recordings of that very programme are
+    // its "Vos enregistrements" and the episodes go without them.
+    private fun ProgramDetail.withRecordings(kind: DetailKind, episodes: List<ContentCard>, matches: List<Recording>): ProgramDetail {
+        val series = kind == DetailKind.SERIES
+        val recorded = matches.associateBy { it.assetId }
+        return copy(
+            recordings = if (series) emptyList() else matches,
+            episodes = if (series) {
+                val listed = episodes.mapNotNullTo(HashSet()) { it.vodId }
+                episodes.map { ep -> ep.vodId?.let { recorded[it] }?.let { ep.copy(recordingAssetId = it.assetId, tag = ep.tag ?: it.card.tag) } ?: ep } +
+                    matches.filter { it.assetId !in listed }.map { it.card.copy(recordingAssetId = it.assetId) }
+            } else {
+                episodes.filterNot { ep -> ep.vodId in recorded }
+            },
+            // When the show has no real poster, fall back to a recording's own image (a real thumbnail).
+            posterUrl = posterUrl ?: matches.firstOrNull()?.imageUrl,
+            isSeries = series,
+        )
+    }
 
     // The recording an airing's page plays, or null when it is none or the page cannot be had.
     private suspend fun recordingOf(id: String): String? = try {

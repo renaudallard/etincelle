@@ -245,8 +245,9 @@ quand les vignettes montrent l'émission revenue dès son début. Sur un **Chrom
   image : affiches en portrait, images en paysage, logos de chaînes sur un carré.
 - Une série en rattrapage liste ses **épisodes disponibles**, avec un **sélecteur de saison** quand
   elle en compte plusieurs : elle s'ouvre, comme l'application officielle, sur la **saison la plus
-  récente**. Une série **enregistrée** montre d'abord vos épisodes enregistrés, puis les épisodes
-  disponibles.
+  récente**. Vos épisodes **enregistrés** y figurent dans leur saison, à la place où le service les
+  liste (à la fin de la saison sinon), marqués REC ; une saison dont il ne reste que des
+  enregistrements figure aussi dans le choix.
 - À la fin d'un épisode, l'**épisode suivant** s'annonce par un compte à rebours (« Commence dans
   9 s ») puis démarre tout seul, sur le téléphone comme sur le Chromecast, application en arrière-plan
   comprise. **À suivre** le lance aussitôt, **Regarder le générique** laisse l'épisode se terminer. Un
@@ -265,9 +266,9 @@ quand les vignettes montrent l'émission revenue dès son début. Sur un **Chrom
   épisodes enregistrés, avec leur date. Une fine barre blanche au bas de l'image d'un épisode ou d'un
   programme commencé montre jusqu'où il a été regardé.
 - Un enregistrement se lit depuis le DVR où qu'on l'ouvre : onglet, rangées *Vos enregistrements* de
-  l'accueil, des films et des séries, fiche d'une série. Sur la fiche, chaque enregistrement montre son
-  image, avec REC et ce qui en a été regardé, son épisode sur deux lignes et sa date ; le toucher (OK
-  sur la TV) le lit.
+  l'accueil, des films et des séries, fiche d'une série ou d'un épisode. Sur la fiche, chaque
+  enregistrement montre son image, avec REC et ce qui en a été regardé, son épisode sur deux lignes et
+  sa date ; le toucher (OK sur la TV) le lit.
 - Les contenus à la demande (rattrapage, VOD, enregistrements) sont mis en **mémoire tampon** plus loin
   à l'avance, selon la mémoire de l'appareil, pour qu'une brève coupure réseau n'interrompe pas la
   lecture.

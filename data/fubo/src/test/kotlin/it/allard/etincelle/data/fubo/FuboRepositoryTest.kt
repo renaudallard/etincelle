@@ -395,6 +395,66 @@ class FuboRepositoryTest {
         assertEquals(listOf("VOD_1"), detail.episodes.map { it.id })
     }
 
+    // A series' watch-now tab lists its recordings among its replays, where they aired; its folder of
+    // recordings says which are the account's own. Here the tab's row of one has no tag of its own.
+    private fun seriesWithRecordings(): Dispatcher {
+        fun row(id: String, title: String) =
+            """{"id":"$id-row","title":{"text":"$title"},
+              "actions":{"on_click":[{"type":"navigation","endpoint":{"url":"program-details/program/$id"}}]}}"""
+        return object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                "/papi/v1/program-details/series/100001?tabID=id-tab-about" -> MockResponse().setBody(
+                    """{"title":{"text":"Une série"},"content":{"metadata":{"id":"id-metadata-100001","ctas":[]},"sections":[
+                      {"component_type":"tab","components":[{"slug":"tab-watch-now"}]}]}}""",
+                )
+                "/papi/v1/program-details/series/100001?tabID=id-tab-watch-now" -> MockResponse().setBody(
+                    """{"content":{"sections":[{"component_type":"list-item-wide","components":[
+                      ${row("VOD_3", "S2 E3 Lyon")},${row("LIVE_2", "S2 E2 Agde")}]},
+                      {"component_type":"list-item-wide","components":[${row("VOD_1", "S1 E1 Sète")}]}]}}""",
+                )
+                "/papi/v1/my-stuff/folder/seriesId/100001" -> MockResponse().setBody(
+                    """{"content":{"sections":[{"component_type":"list-item-wide","components":[
+                      {"id":"12008536_2-0","title":{"text":"S2 E2 Agde"},"tags":[{"label":"REC"}],
+                       "actions":{"on_click":[{"type":"navigation","endpoint":{"url":"program-details/program/LIVE_2"}}]}},
+                      {"id":"12008536_9-0","title":{"text":"S1 E9 Nîmes"},"tags":[{"label":"REC"}],
+                       "actions":{"on_click":[{"type":"navigation","endpoint":{"url":"program-details/program/LIVE_9"}}]}}]}]}}""",
+                )
+                "/papi/v1/program-details/program/LIVE_2?tabID=id-tab-about" -> MockResponse().setBody(
+                    """{"content":{"metadata":{"id":"id-metadata-12008536_2","ctas":[{"action_items":[
+                      {"actions":{"on_click":[{"type":"navigation","endpoint":{"url":"program-details/series/100001"}}]}}]}]}}}""",
+                )
+                "/papi/v1/program-details/program/LIVE_2" -> MockResponse().setBody("""{"content":{}}""")
+                else -> MockResponse().setResponseCode(404).setBody("404 page not found")
+            }
+        }
+    }
+
+    @Test
+    fun `a series detail keeps its recordings among its episodes, each played from the DVR`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        server.dispatcher = seriesWithRecordings()
+
+        val detail = repo.fetchProgramDetail("100001", DetailKind.SERIES)
+
+        // Where the tab lists it, and one it does not list after the rest, each with the folder's tag.
+        assertEquals(listOf("VOD_3", "LIVE_2", "VOD_1", "LIVE_9"), detail.episodes.map { it.vodId })
+        assertEquals(listOf(null, "LIVE_2", null, "LIVE_9"), detail.episodes.map { it.recordingAssetId })
+        assertEquals(listOf(null, "REC", null, "REC"), detail.episodes.map { it.tag?.label })
+        assertTrue(detail.recordings.isEmpty())
+    }
+
+    @Test
+    fun `an airing's detail lists its own recording apart and the episodes without it`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        server.dispatcher = seriesWithRecordings()
+
+        val detail = repo.fetchProgramDetail("LIVE_2", DetailKind.PROGRAM)
+
+        assertEquals(listOf("LIVE_2"), detail.recordings.map { it.assetId })
+        assertEquals(listOf("VOD_3", "VOD_1"), detail.episodes.map { it.vodId })
+        assertTrue(detail.episodes.all { it.recordingAssetId == null })
+    }
+
     // Waits for the tab in real time, as the two guide tests below do.
     @Test
     fun `a series detail lists the airings to come of its upcoming tab`() = runBlocking {
