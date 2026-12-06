@@ -250,13 +250,17 @@ quand les vignettes montrent l'émission revenue dès son début. Sur un **Chrom
   enregistrements figure aussi dans le choix.
   Le genre n'est écrit qu'une fois sous son titre (« Gastronomie • 5 saisons »).
 - En tête de la fiche d'une série, le bouton de l'application officielle (« Reprendre S16 E46 »,
-  « Commencez à regarder S16 E46 ») lit l'épisode du moment, repris là où cet appareil l'a laissé, et
-  suit ce qui a été regardé quand on revient sur la fiche ; sur le téléviseur, la fiche s'ouvre sur
-  lui. Un épisode pas encore diffusé ouvre sa fiche, qui dit quand il passera.
+  « Commencez à regarder S16 E46 ») lit l'épisode du moment, repris là où il a été laissé, et suit ce
+  qui a été regardé quand on revient sur la fiche ; sur le téléviseur, la fiche s'ouvre sur lui. Un
+  épisode pas encore diffusé ouvre sa fiche, qui dit quand il passera.
 - À la fin d'un épisode, l'**épisode suivant** s'annonce par un compte à rebours (« Commence dans
   9 s ») puis démarre tout seul, sur le téléphone comme sur le Chromecast, application en arrière-plan
   comprise. **À suivre** le lance aussitôt, **Regarder le générique** laisse l'épisode se terminer. Un
   épisode regardé jusqu'au générique reprend ensuite depuis le début.
+- Un replay, un film ou un enregistrement reprend là où il a été laissé, sur cet appareil, un autre ou
+  dans l'application officielle : etincelle part du plus avancé du point que Molotov garde pour le
+  profil et de celui de l'appareil, que Molotov peut ignorer (la fin d'une diffusion sur Chromecast),
+  et du début quand Molotov le dit terminé ou à moins de 15 s du générique.
 - Un programme **pas encore diffusé** indique quand il passera (« Ce programme sera en direct dans
   4 jours. ») au lieu d'un « Regarder » qui échouerait. Sur le téléviseur, sa fiche s'ouvre sur
   son bouton d'enregistrement.

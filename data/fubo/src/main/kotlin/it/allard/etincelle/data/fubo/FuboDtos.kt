@@ -181,6 +181,12 @@ data class PlaybackResponse(
     val thumbnails: Any? = null,
     /** The channel, `{id, displayName, ...}`, taken as it comes as [thumbnails] is. */
     val channel: Any? = null,
+    /**
+     * What is played, `{assetId, playbackDurationSec, userProperties: {lastOffset}, ...}`: where the
+     * user left it, in seconds, which the official app resumes from. Taken as it comes as
+     * [thumbnails] is.
+     */
+    val asset: Any? = null,
 )
 
 /** Per-mode air-windows and scrubbing rights on a live playback response; only [live] is used today. */

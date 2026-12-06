@@ -183,7 +183,7 @@ data class RecordAction(
 /**
  * The button a series page offers to watch its episode of the moment, as the official app does: [label]
  * in the backend's words ("Reprendre S16 E13" where it was left, "Commencez à regarder S16 E46"
- * otherwise), [vodId] that episode's own page, played from where this device left it.
+ * otherwise), [vodId] that episode's own page, played from where it was left.
  */
 data class EpisodeButton(val label: String, val vodId: String)
 

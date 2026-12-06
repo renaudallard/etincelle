@@ -761,8 +761,9 @@ class FuboRepository(
 
     override suspend fun resolveRecording(assetId: String): PlaybackSource = withRefresh {
         // A DVR recording is seekable VOD-like content, so remember and resume its position like VOD.
-        api.playbackAsset(id = assetId, type = "dvr").toPlaybackSource(ownHost)
-            .copy(resumeKey = assetId, startPositionMs = resumePosition(assetId), originRecordingAssetId = assetId)
+        val answer = api.playbackAsset(id = assetId, type = "dvr")
+        answer.toPlaybackSource(ownHost)
+            .copy(resumeKey = assetId, startPositionMs = answer.startFrom(resumePosition(assetId)), originRecordingAssetId = assetId)
     }
 
     override suspend fun resolveLiveChannel(channelId: String, programme: Boolean): PlaybackSource = withRefresh {
@@ -804,8 +805,9 @@ class FuboRepository(
     }
 
     override suspend fun resolveVod(vodId: String): PlaybackSource = withRefresh {
-        api.playbackAsset(id = vodId, type = "vod").toPlaybackSource(ownHost)
-            .copy(resumeKey = vodId, startPositionMs = resumePosition(vodId), originVodId = vodId)
+        val answer = api.playbackAsset(id = vodId, type = "vod")
+        answer.toPlaybackSource(ownHost)
+            .copy(resumeKey = vodId, startPositionMs = answer.startFrom(resumePosition(vodId)), originVodId = vodId)
     }
 
     // Resume points are each profile's own: a programme one profile left must not resume there for
@@ -1020,6 +1022,26 @@ internal fun AccessRightsV2WindowDto.toProgramWindow(): ProgramWindow? {
     val start = startTimeMs ?: rfc3339UtcToEpochMillis(startTime)
     val end = endTimeMs ?: rfc3339UtcToEpochMillis(endTime)
     return if (start != null && end != null && end > start) ProgramWindow(start, end) else null
+}
+
+/**
+ * Where to start what this answer plays, in ms, from where the service says the profile left it (as
+ * the official app resumes it, whichever device or app that was on) and this device's own point
+ * [localMs], 0 for none: the further along of the two, as either can lag behind (the service misses
+ * the end of a cast that outlived its token, this device what was watched elsewhere). From the
+ * beginning when the service says it is over: watched into its credits, which is told at its whole
+ * length (a recording's length here is the programme's, its stream can run on). A point of the
+ * service's under 10 s, or one it gives no length to judge by, does not count.
+ */
+internal fun PlaybackResponse.startFrom(localMs: Long): Long {
+    val asset = asset as? Map<*, *> ?: return localMs
+    val atMs = ((asset["userProperties"] as? Map<*, *>)?.get("lastOffset") as? Number)?.toLong()?.times(1000) ?: return localMs
+    val lengthMs = (asset["playbackDurationSec"] as? Number)?.toLong()?.times(1000)?.takeIf { it > 0 } ?: return localMs
+    return when {
+        atMs >= lengthMs - PROGRESS_END_MS -> 0L
+        atMs < PROGRESS_MIN_MS -> localMs
+        else -> maxOf(atMs, localMs)
+    }
 }
 
 internal fun PlaybackResponse.toPlaybackSource(ownHost: (String) -> Boolean = String::isTrustedApiHost): PlaybackSource {

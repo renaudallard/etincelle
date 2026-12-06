@@ -54,5 +54,9 @@ class PlaybackProgressTest {
         assertEquals(0L, episode.copy(startPositionMs = 176_000).withUpNext(upNext).startPositionMs)
         assertEquals(60_000L, episode.copy(startPositionMs = 60_000).withUpNext(upNext).startPositionMs)
         assertEquals(176_000L, episode.copy(startPositionMs = 176_000).withUpNext(null).startPositionMs)
+        // So little before the slate (167 s) that the credits are as good as reached: afresh too.
+        assertEquals(0L, episode.copy(startPositionMs = 157_000).withUpNext(upNext).startPositionMs)
+        assertEquals(0L, episode.copy(startPositionMs = 152_000).withUpNext(upNext).startPositionMs)
+        assertEquals(151_999L, episode.copy(startPositionMs = 151_999).withUpNext(upNext).startPositionMs)
     }
 }

@@ -521,6 +521,68 @@ class FuboRepositoryTest {
         assertEquals(42_000L, source.startPositionMs)
     }
 
+    // A playback answer whose asset says where it was left ([asset] is its JSON, or nothing).
+    private fun answer(asset: String?, type: String = "vod") = MockResponse().setBody(
+        """{"stream":{"url":"https://cdn/m.mpd","packagingProtocol":"dash","drmProtected":false,"live":false},"type":"$type"
+          ${asset?.let { ""","asset":$it""" } ?: ""}}""",
+    )
+
+    // An answer for VOD_7, 2410 s long, which the service says was left at [offset] s.
+    private fun leftAt(offset: Long) = answer("""{"assetId":"VOD_7","playbackDurationSec":2410,"userProperties":{"lastOffset":$offset}}""")
+
+    @Test
+    fun `a programme resumes from the further along of the service's point and this device's own`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        progress.positions["p1/VOD_7"] = 42_000L
+        server.enqueue(leftAt(1204))
+        assertEquals(1_204_000L, repo.resolveVod("VOD_7").startPositionMs)
+
+        // This device further along, as when the service missed the end of a cast: its own point.
+        progress.positions["p1/VOD_7"] = 1_500_000L
+        server.enqueue(leftAt(1204))
+        assertEquals(1_500_000L, repo.resolveVod("VOD_7").startPositionMs)
+
+        // Watched into its credits, told at its whole length: from its beginning, whatever this device says.
+        server.enqueue(leftAt(2410))
+        assertEquals(0L, repo.resolveVod("VOD_7").startPositionMs)
+
+        // Barely begun or nothing on the service, no length to judge it by, or an asset of another
+        // shape: this device's own point.
+        val others = listOf(
+            """{"assetId":"VOD_7","playbackDurationSec":2410,"userProperties":{"lastOffset":4}}""",
+            """{"assetId":"VOD_7","playbackDurationSec":2410,"userProperties":{"lastOffset":0}}""",
+            null,
+            """{"assetId":"VOD_7","playbackDurationSec":2410}""",
+            """{"userProperties":{"lastOffset":1204}}""",
+            "\"VOD_7\"",
+        )
+        for (asset in others) {
+            server.enqueue(answer(asset))
+            assertEquals(1_500_000L, repo.resolveVod("VOD_7").startPositionMs)
+        }
+    }
+
+    @Test
+    fun `the service's point counts from 10 s to 15 s before the end`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        for ((offset, expected) in listOf(9L to 0L, 10L to 10_000L, 2394L to 2_394_000L, 2395L to 0L)) {
+            server.enqueue(leftAt(offset))
+            assertEquals(expected, repo.resolveVod("VOD_7").startPositionMs)
+        }
+    }
+
+    @Test
+    fun `a recording resumes from the further along of the service's point and this device's own`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        val recording = """{"assetId":"LIVE_42","playbackDurationSec":3420,"userProperties":{"lastOffset":2621}}"""
+        server.enqueue(answer(recording, type = "dvr"))
+        assertEquals(2_621_000L, repo.resolveRecording("LIVE_42").startPositionMs)
+
+        progress.positions["p1/LIVE_42"] = 3_000_000L
+        server.enqueue(answer(recording, type = "dvr"))
+        assertEquals(3_000_000L, repo.resolveRecording("LIVE_42").startPositionMs)
+    }
+
     @Test
     fun `resolveRecording requests the dvr asset and keeps its origin for re-resolving`() = runTest {
         server.enqueue(

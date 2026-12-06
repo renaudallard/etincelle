@@ -907,7 +907,8 @@ class MainViewModel(
                     st.copy(busy = if (busy) false else st.busy, playing = src, detailStack = stack)
                 }
                 // Left in its credits, the episode before is watched: it starts over next time. On a
-                // cast nothing else says so, the phone only having sampled where it was now and then.
+                // cast the phone has only sampled where it was now and then, and the service may have
+                // last heard of it a little before the credits, which withUpNext takes as reached.
                 if (_state.value.playing === src) savePlaybackPosition(current.resumeKey, 0)
             }.onFailure { e ->
                 // Stopped, or something else chosen, meanwhile: nobody waits for this episode any more,
@@ -958,7 +959,7 @@ class MainViewModel(
         }
     }
 
-    // Where the phone was, rather than this TV's own resume point.
+    // Where the phone was, rather than the resume point this TV would take.
     private fun PlaybackSource.startingAt(positionMs: Long, fromStart: Boolean) =
         if (positionMs > 0 || fromStart) copy(startPositionMs = positionMs.coerceAtLeast(0)) else this
 

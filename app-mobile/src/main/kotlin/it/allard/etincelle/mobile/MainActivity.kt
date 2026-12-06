@@ -250,8 +250,9 @@ class MainActivity : ComponentActivity() {
         mediaSession = session
         PlaybackService.session = session
         lifecycleScope.launch { playerFlow.collect { session.player = it } }
-        // The phone resumes from its own store, which nothing writes during a cast, and most ends of a
-        // cast (stopped on the TV, TV off, receiver giving up) leave no position to read: keep it as it goes.
+        // The phone's own store, which nothing writes during a cast, counts when it is further along
+        // than what the service last heard, and most ends of a cast (stopped on the TV, TV off, receiver
+        // giving up, its token run out) leave no position to read: keep it as it goes.
         // Only while a cast is up: nothing else gives a position to keep.
         if (controller != null) {
             lifecycleScope.launch {

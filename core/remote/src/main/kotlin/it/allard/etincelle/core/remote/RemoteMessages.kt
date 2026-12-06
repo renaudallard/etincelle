@@ -8,7 +8,7 @@ package it.allard.etincelle.core.remote
  *
  * Phone to TV: [PLAY] (kind live/vod/recording, id, where a recording played from the page of its
  * episode is asked for as that page, a vod, which is where its next episode is; pos ms, where 0 leaves
- * the TV its own resume point unless start is true; rewind ms behind live, req: a number the
+ * the TV its resume point unless start is true; rewind ms behind live, req: a number the
  * TV echoes in its status, so the phone knows the error there is about this request), [PAUSE], [RESUME],
  * [SEEK] (pos ms in the stream, or -1 for the live edge), [STOP], [KEY] (k: up, down, left, right, ok,
  * back, or skip for the ad break the TV offers to skip), [VOLUME] (dir: up, down, or mute).

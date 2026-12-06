@@ -150,8 +150,13 @@ data class LiveThumbnails(val baseUrl: String, val intervalSec: Int)
  */
 fun PlaybackSource.withUpNext(next: UpNext?): PlaybackSource = copy(
     upNext = next,
-    startPositionMs = if (next != null && startPositionMs >= next.atSec * 1000) 0L else startPositionMs,
+    // A resume point at the slate, or so little before it that the credits are as good as reached,
+    // starts afresh: the service's last word on an episode left from its slate on a cast can be ten
+    // seconds before it, the receiver telling it where it is only every ten.
+    startPositionMs = if (next != null && startPositionMs >= next.atSec * 1000 - UP_NEXT_LEAD_MS) 0L else startPositionMs,
 )
+
+private const val UP_NEXT_LEAD_MS = 15_000L
 
 /**
  * The next episode, as the backend's "up next" slate offers it: shown once playback reaches [atSec]
