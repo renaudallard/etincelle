@@ -129,7 +129,8 @@ class AiredLibrary(directory: File, channel: String) {
  * Reads the sizes of the frames of a live stream about its breaks by the blacks, from the header
  * of each segment of the lowest of its renditions that [Separators.BLACKS] lists: learns into
  * [library] those the pictures placed surely, as far as they placed them, from the second black
- * (before it, the end of a programme can pass for the break's start) to where the programme was
+ * (before it, the end of a programme can pass for the break's start, which is not to be kept
+ * and found again, even where the pictures begin the break at its first) to where the programme was
  * seen back, and tells what aired before in and about the others (see [AiredBefore]). The headers
  * are read again where [SeparatorBreaks] read them for their blacks, of which it keeps only those.
  * One instance per stream watched; calls to [around] are taken one at a time.
@@ -166,7 +167,7 @@ internal class AiredReader(private val library: AiredLibrary) {
         val now = SystemClock.elapsedRealtime()
         val near = breaks.filter { maxOf(it.range.last, it.placed?.last ?: 0L) > atMs - FAR_MS && it.firstMs < atMs + FAR_MS }
         val sure = near.filter { it.placed != null && !it.weak }
-        val toLearn = sure.mapNotNull { it.placed }.filter { it.first !in learnt && it.last <= untilMs }
+        val toLearn = sure.mapNotNull { s -> s.placed?.let { s.range.first..it.last } }.filter { it.first !in learnt && it.last <= untilMs }
         // Nothing is asked about while nothing is kept to set it against: only what is to be learnt is read.
         val asked = if (library.stretches().isEmpty()) {
             emptyList()

@@ -303,7 +303,7 @@ class AdBreaksTest {
         // A break by six blacks is placed as before, and none is found over it.
         val six = SeparatedBreak(232_000L..368_000L, 216_000L)
         val more = listOf(216_000L, 232_000L, 260_000L, 300_000L, 368_000L, 380_000L)
-        assertEquals(listOf(six.copy(placed = 232_000L..388_000L)), AdBreaks.liveSeparated(listOf(six), more, pictures, channel = true, place = true, placing = true))
+        assertEquals(listOf(six.copy(placed = 216_000L..388_000L)), AdBreaks.liveSeparated(listOf(six), more, pictures, channel = true, place = true, placing = true))
         // Not before the programme is back in the pictures read, while one by more blacks is kept as it is.
         val ending = pictures.take(100)
         assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), ends, ending, channel = true, place = true, placing = true))
@@ -342,7 +342,7 @@ class AdBreaksTest {
         }
         val awayCut = listOf(208_500L, 229_000L, 249_500L, 270_000L, 300_500L, 321_000L, 351_500L, 372_000L, 392_500L)
         assertEquals(
-            listOf(SeparatedBreak(229_000L..270_000L, 208_500L, placed = 229_000L..404_000L)),
+            listOf(SeparatedBreak(229_000L..270_000L, 208_500L, placed = 208_500L..404_000L)),
             AdBreaks.liveSeparated(emptyList(), awayCut, awayMarked, channel = true, place = true, placing = true),
         )
         assertEquals(emptyList<SeparatedBreak>(), AdBreaks.liveSeparated(emptyList(), awayCut - 321_000L + 318_000L, awayMarked, channel = true, place = true, placing = true))

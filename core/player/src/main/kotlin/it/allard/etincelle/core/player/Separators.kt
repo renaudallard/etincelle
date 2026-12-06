@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
  * separator to the one before its last, and [firstMs] where its first one ends (ms since 1970, or the
  * position in a recording), for where the break began. [placed] where its pictures place it (see
  * [PlacedBreaks]): in a recording from where the programme stops, live from its second separator,
- * to where the programme comes back, two pictures sooner live or with a faint logo. [weak] where they
+ * or its first where the pictures have the logo away between the two, to where the programme comes back, two pictures sooner live or with a faint logo. [weak] where they
  * place it by a logo learnt too faintly to skip it unasked as a sure one (see PlacedBreaks.live).
  * [sure], of one not placed, read live by a show's own logo or by the channel's where it is seen
  * long only past its blacks: the stretches of it that its blacks alone tell are adverts (see

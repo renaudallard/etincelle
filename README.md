@@ -123,7 +123,15 @@ Les coupures sont trouvées de quatre façons :
   pouvant commencer avant que son logo se montre, et seulement d'après le logo de la chaîne, celui
   d'une émission pouvant revenir bien après elle ; avec **Signalées et presque sûres**, elle n'est passée
   sans le demander qu'une fois ce retour vu, les noirs continuant parfois dans l'émission, et par un logo de la chaîne appris assez
-  nettement : un logo appris trop faiblement peut sembler absent alors qu'il est à l'image. Quand seul
+  nettement : un logo appris trop faiblement peut sembler absent alors qu'il est à l'image. En direct,
+  sur le téléphone et le téléviseur, une coupure de ces chaînes placée d'après les vignettes par un
+  logo appris nettement commence dès son premier noir quand le deuxième le suit à la durée d'une
+  publicité (un multiple de 5 s, 30 s au plus, plus le noir, ou de deux) et que toutes les vignettes de dix secondes
+  avant le premier noir (une vignette montre ce qui passe jusqu'à dix secondes après son heure)
+  jusqu'au deuxième, sans qu'il en manque une, sont sans le logo de la chaîne : ce qui passe entre
+  deux noirs sans logo, après autant sans lui, est une publicité, comme plus loin dans la coupure
+  (340 des 772 coupures de cinq jours, vingt secondes plus tôt en général ; sinon, avant le deuxième
+  noir, la fin d'une émission ou son générique peuvent passer pour le début). Quand seul
   le logo d'une émission a pu être appris, comme sur M6 dont le logo en filigrane se perd sur un plateau
   clair, la coupure reste proposée par le bouton, et seules ses suites de publicités que les noirs
   désignent à eux seuls (trois au moins d'affilée, chacune à la durée d'une publicité de la précédente,
