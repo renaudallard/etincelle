@@ -22,12 +22,15 @@ data class ContentRail(
     val seeAllUrl: String? = null,
 )
 
-/** Groups episode cards by season (parsed from their "Sx Ey ..." title), ordered by season number. */
+/**
+ * Groups episode cards by season (parsed from their "Sx Ey ..." title), the newest season first, as
+ * the official app opens a series on it, those of no season last; each in the order given.
+ */
 fun List<ContentCard>.groupBySeason(): List<Pair<String, List<ContentCard>>> {
     val regex = Regex("""^S(\d+)""")
     return groupBy { card -> card.title?.let { regex.find(it)?.groupValues?.get(1)?.toIntOrNull() } }
         .toList()
-        .sortedBy { it.first ?: Int.MAX_VALUE }
+        .sortedByDescending { it.first ?: Int.MIN_VALUE }
         .map { (n, eps) -> (if (n != null) "Saison $n" else "Épisodes") to eps }
 }
 

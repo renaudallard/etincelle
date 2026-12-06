@@ -244,8 +244,9 @@ quand les vignettes montrent l'émission revenue dès son début. Sur un **Chrom
   diffusion pour *Ce soir*) et le **logo de la chaîne** qui le propose. Elles gardent la forme de leur
   image : affiches en portrait, images en paysage, logos de chaînes sur un carré.
 - Une série en rattrapage liste ses **épisodes disponibles**, avec un **sélecteur de saison** quand
-  elle en compte plusieurs. Une série **enregistrée** montre d'abord vos épisodes enregistrés, puis les
-  épisodes disponibles.
+  elle en compte plusieurs : elle s'ouvre, comme l'application officielle, sur la **saison la plus
+  récente**. Une série **enregistrée** montre d'abord vos épisodes enregistrés, puis les épisodes
+  disponibles.
 - À la fin d'un épisode, l'**épisode suivant** s'annonce par un compte à rebours (« Commence dans
   9 s ») puis démarre tout seul, sur le téléphone comme sur le Chromecast, application en arrière-plan
   comprise. **À suivre** le lance aussitôt, **Regarder le générique** laisse l'épisode se terminer. Un
