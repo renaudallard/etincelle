@@ -133,10 +133,11 @@ Les coupures sont trouvées de quatre façons :
   (340 des 772 coupures de cinq jours, vingt secondes plus tôt en général ; sinon, avant le deuxième
   noir, la fin d'une émission ou son générique peuvent passer pour le début). Quand seul
   le logo d'une émission a pu être appris, comme sur M6 dont le logo en filigrane se perd sur un plateau
-  clair, la coupure reste proposée par le bouton, et seules ses suites de publicités que les noirs
+  clair, ou celui de la chaîne trop faiblement, ou tant que le retour de l'émission n'a pas été vu,
+  la coupure reste proposée par le bouton, et seules ses suites de publicités que les noirs
   désignent à eux seuls (trois au moins d'affilée, chacune à la durée d'une publicité de la précédente,
-  de la deuxième de la suite à la dernière) sont passées sans le demander, une fois le retour de ce
-  logo vu et s'il a été appris assez nettement, chacune tant que toutes ses vignettes ont pu être
+  de la deuxième de la suite à la dernière) sont passées sans le demander, d'un seul tenant avec ce
+  qui y a déjà été diffusé (plus bas), chacune tant que toutes ses vignettes ont pu être
   lues et que ce logo ne s'y montre pas, ni dans les 32 s autour, plus de 32 s d'affilée (un court
   programme entre les publicités et le retour de l'émission ne retire rien aux publicités qui le
   précèdent) : ce qui sépare deux suites, qu'un logo d'émission ne
@@ -182,10 +183,13 @@ Les coupures sont trouvées de quatre façons :
   Sur ces chaînes, l'application retient aussi ce que la chaîne diffuse dans ses coupures : pour chaque
   coupure que le logo de la chaîne a placée sans doute possible, la taille de ses images, lue dans
   l'en-tête des segments de la plus petite qualité (4 ko par segment, environ 400 ko par coupure, un
-  peu plus autour de celles qui ne sont pas placées, une fois quelque chose retenu de la chaîne), du deuxième noir à la fin placée. Une publicité, une bande-annonce ou un carton de la chaîne rediffusés
+  peu plus autour de celles qui ne sont pas placées, une fois quelque chose retenu), du deuxième noir à la fin placée. Une publicité, une bande-annonce ou un carton de la chaîne rediffusés
   donnent des images dont la taille monte et descend de la même façon, ce qu'une émission ne fait
   jamais deux fois : neuf secondes de suite semblables à un passage retenu, au même décalage, désignent
-  une rediffusion. Dans une coupure que les vignettes n'ont pas placée, ou pas encore (seul le logo
+  une rediffusion, sur cette chaîne ou une autre : les mêmes publicités passent sur plusieurs
+  chaînes et donnent les mêmes tailles d'images (celles de M6 reconnaissent 74 % des coupures de
+  Paris Première, 69 % de celles d'AB 1 et 68 % de celles d'Automoto, sans rien des émissions).
+  Dans une coupure que les vignettes n'ont pas placée, ou pas encore (seul le logo
   d'une émission appris, ou celui de la chaîne trop faiblement) et autour d'elle, d'une minute avant son premier noir
   à trois minutes après son dernier, ce qui a déjà été diffusé est passé sans le demander avec
   **Signalées et presque sûres** : quatre secondes à l'intérieur de chaque bord que rien de sûr ne
@@ -196,10 +200,15 @@ Les coupures sont trouvées de quatre façons :
   et touche la coupure, à deux secondes près, en fait partie, qui commence alors là, quatre secondes
   à l'intérieur du passage et jamais plus de 45 s avant le premier noir (sur M6, 21 coupures sur 41
   commencent ainsi 25 s plus tôt en général, jusqu'à 41 s) ; ce qui y est reconnu sans la toucher
-  est passé comme ailleurs (publicités, carton « publicité », bandes-annonces de la chaîne). Ce qui est retenu l'est par chaîne, sur l'appareil,
-  et ne sert que trois jours (le fichier d'une chaîne qui n'a rien appris depuis trois jours est
-  supprimé à la lecture suivante, en différé, d'une de ces chaînes), jamais comparé à sa propre diffusion : cela ne sert qu'après
-  quelques coupures regardées sur la chaîne, et de plus en plus ensuite.
+  est passé comme ailleurs (publicités, carton « publicité », bandes-annonces de la chaîne). Les
+  trois minutes qui suivent sa fin placée sont lues de même : ce qui y a déjà été diffusé et la
+  touche, à deux secondes près, la prolonge, quand le logo a semblé revenir trop tôt (sur M6, 6
+  coupures sur 48 continuaient ainsi de 29 à 114 s, toujours des publicités ou des bandes-annonces de
+  la chaîne). Ce qui est retenu l'est par chaîne, sur l'appareil, mais comparé pour toutes ces
+  chaînes, 250 000 valeurs au plus en tout, les plus récentes, et ne sert que trois jours (le fichier
+  d'une chaîne qui n'a rien appris depuis trois jours est supprimé à la lecture suivante, en différé,
+  d'une de ces chaînes), jamais comparé à la diffusion même de la coupure : cela sert dès les
+  premières coupures regardées sur l'une de ces chaînes, et de plus en plus ensuite.
 - **Logo de la chaîne**, dans les vignettes que le service garde de chaque chaîne (les autres chaînes,
   sauf Arte, qui n'a pas de publicité) : une estimation, proposée dès le départ du logo, ou dès le
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces

@@ -74,7 +74,8 @@ everything. Your password is not kept.
 For the live channels whose advert breaks the app finds by itself, it
 also keeps, per channel, the sizes of the video frames of the breaks
 around what you watch and when they aired, to recognise an advert or a
-trailer that airs again. This holds no picture and no sound and never
+trailer that airs again, on that channel or another of them. This holds
+no picture and no sound and never
 leaves the device. It is not erased by signing out. What is older than
 three days is no longer used, and a channel's file is deleted once it
 has learnt nothing for three days, the next time one of these channels
@@ -186,7 +187,8 @@ Pour les chaînes en direct dont l'application trouve elle-même les
 coupures publicitaires, elle retient aussi, par chaîne, la taille des
 images des coupures autour de ce que vous regardez et l'heure de leur
 diffusion, afin de reconnaître une publicité ou une bande-annonce
-rediffusée. Cela ne contient ni image ni son et ne quitte jamais
+rediffusée, sur cette chaîne ou une autre d'entre elles. Cela ne contient
+ni image ni son et ne quitte jamais
 l'appareil. La déconnexion ne l'efface pas. Ce qui a plus de trois jours
 ne sert plus, et le fichier d'une chaîne est supprimé quand elle n'a
 rien appris depuis trois jours, à la prochaine lecture d'une de ces

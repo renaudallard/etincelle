@@ -28,18 +28,47 @@ import kotlinx.coroutines.withContext
  * file of [directory] named after [channel] from one viewing to the next: what aired in the last
  * [KEPT_MS], [MOST_VALUES] at the most, the newest kept. [directory] is the libraries' own: a file
  * of it not written for that long, as that of a channel that learnt nothing since, is removed when
- * any is first read. For one thread at a time, not the main one: it reads and writes its file.
+ * any is first read. What the other channels' files hold is set against too (see [all]): the same
+ * adverts air on many channels, and come out the same in their frames. For one thread at a time,
+ * not the main one: it reads and writes its file.
  */
 class AiredLibrary(directory: File, channel: String) {
     private val file = File(directory, channel.filter { it.isLetterOrDigit() }.take(NAME_MOST).ifEmpty { "channel" })
     private var loaded: ArrayList<AiredBefore.Stretch>? = null
+
+    // What the other channels' files held when first asked for, and all that is set against, as
+    // it stood at version.
+    private var others: List<AiredBefore.Stretch>? = null
+    private var every: List<AiredBefore.Stretch>? = null
+    private var everyOf = -1
 
     /** Raised each time what is kept changes. */
     internal var version = 0
         private set
 
     /** The stretches kept, in order. */
-    internal fun stretches(): List<AiredBefore.Stretch> = loaded ?: read().also { loaded = it }
+    internal fun stretches(): List<AiredBefore.Stretch> = loaded ?: read(file).also { loaded = it }
+
+    /**
+     * The stretches kept and those the other channels' files of the directory hold, in order:
+     * [MOST_VALUES] at the most in all, the newest, as a window is set against each value. Those
+     * of the other channels are read once: none is learnt while this one is watched.
+     */
+    internal fun all(): List<AiredBefore.Stretch> {
+        every?.takeIf { everyOf == version }?.let { return it }
+        val theirs = others ?: file.parentFile?.listFiles()?.filter { it.isFile && it.name != file.name && !it.name.endsWith(BESIDE) }.orEmpty().flatMap { read(it) }.also { others = it }
+        val out = ArrayList<AiredBefore.Stretch>()
+        var left = MOST_VALUES
+        for (stretch in (stretches() + theirs).sortedByDescending { it.startMs }) {
+            if (stretch.values.size > left) break
+            left -= stretch.values.size
+            out += stretch
+        }
+        out.sortBy { it.startMs }
+        every = out
+        everyOf = version
+        return out
+    }
 
     /**
      * Keeps [stretch], in place of what was kept of the same time; false when it could not be
@@ -47,7 +76,7 @@ class AiredLibrary(directory: File, channel: String) {
      */
     internal fun learn(stretch: AiredBefore.Stretch): Boolean {
         if (stretch.values.isEmpty()) return true
-        val all = loaded ?: read().also { loaded = it }
+        val all = loaded ?: read(file).also { loaded = it }
         // Learnt again as it was, as when the screen comes back: nothing changes.
         if (all.any { it.startMs == stretch.startMs && it.values.size == stretch.values.size }) return true
         all.removeAll { it.startMs < stretch.endMs && it.endMs > stretch.startMs }
@@ -60,8 +89,8 @@ class AiredLibrary(directory: File, channel: String) {
         return write(all)
     }
 
-    // What the file holds; nothing when there is none or it is not what was written.
-    private fun read(): ArrayList<AiredBefore.Stretch> {
+    // What [file] holds; nothing when there is none or it is not what was written.
+    private fun read(file: File): ArrayList<AiredBefore.Stretch> {
         val out = ArrayList<AiredBefore.Stretch>()
         // What was kept before a long pause is too old by now, whatever was the newest then: a
         // file not written since holds nothing else, this channel's or another's.
@@ -93,7 +122,7 @@ class AiredLibrary(directory: File, channel: String) {
     private fun write(all: List<AiredBefore.Stretch>): Boolean = synchronized(WRITING) {
         try {
             file.parentFile?.mkdirs()
-            val beside = File(file.path + ".new")
+            val beside = File(file.path + BESIDE)
             DataOutputStream(beside.outputStream().buffered()).use { data ->
                 data.writeInt(MAGIC)
                 data.writeInt(all.size)
@@ -113,6 +142,7 @@ class AiredLibrary(directory: File, channel: String) {
     private companion object {
         const val MAGIC = 0x41495231
         const val NAME_MOST = 40
+        const val BESIDE = ".new"
 
         // Three days: a channel's trailers and cards air again for days, its adverts for weeks.
         const val KEPT_MS = 72 * 3_600_000L
@@ -161,7 +191,8 @@ internal class AiredReader(private val library: AiredLibrary) {
      * [atMs], the playhead, and not placed surely, from [BEFORE_MS] before the first black of each
      * to [AFTER_MS] past where its blacks end it, as [AiredBefore.runs] gives it, with the live
      * point at [liveMs] (ms since 1970); of one placed surely, only what lies before where it is
-     * placed from (see [about]). Reads the segments it
+     * placed from and after where it is placed to (see [about]), set against what this channel or
+     * another kept (see [AiredLibrary.all]). Reads the segments it
      * still needs, one that cannot be read asked for again as [SeparatorBreaks.again] has it, and
      * asks about the windows not asked about yet for [BUDGET_MS] at the most, the rest at the next
      * calls: for an IO thread.
@@ -173,7 +204,7 @@ internal class AiredReader(private val library: AiredLibrary) {
         val sure = near.filter { it.placed != null && !it.weak }
         val toLearn = sure.mapNotNull { s -> s.placed?.let { s.range.first..it.last } }.filter { it.first !in learnt && it.last <= untilMs }
         // Nothing is asked about while nothing is kept to set it against: only what is to be learnt is read.
-        val asked = if (library.stretches().isEmpty()) emptyList() else near.map { about(it, untilMs) }
+        val asked = if (library.all().isEmpty()) emptyList() else near.flatMap { about(it, untilMs) }
         val listed = (toLearn + asked).flatMap { SeparatorBreaks.segments(dash, it.first, it.last) }
         val lowest = listed.minOfOrNull { it.height }
         // None older than what is kept: it would be dropped below, and read again at each call.
@@ -209,7 +240,7 @@ internal class AiredReader(private val library: AiredLibrary) {
             apart.clear()
             hitsOf = library.version
         }
-        val known = library.stretches()
+        val known = library.all()
         if (known.isEmpty() || asked.isEmpty()) return@withLock emptyList()
         // Only what is asked about now counts: what was found in a break since placed surely is
         // that break's.
@@ -219,7 +250,7 @@ internal class AiredReader(private val library: AiredLibrary) {
         // whatever the pictures make of it by now, placed or not: only against what aired at
         // another time. A window's hits are kept with the stretches it was not set against, and it
         // is asked about again only when those change, not each time its break gains a black.
-        val own = near.map { about(it, untilMs) to it.firstMs..maxOf(it.range.last, it.placed?.last ?: 0L) }
+        val own = near.flatMap { s -> about(s, untilMs).map { it to s.firstMs..maxOf(s.range.last, s.placed?.last ?: 0L) } }
         val leftOutBy = HashMap<List<LongRange>, List<Long>>()
         fun leftOut(whenMs: Long): List<Long> {
             val itself = own.filter { whenMs in it.first }.map { it.second }
@@ -285,14 +316,20 @@ internal class AiredReader(private val library: AiredLibrary) {
         /**
          * What is asked about of the break [s], none of it past [untilMs]: from [BEFORE_MS] before
          * its first black to [AFTER_MS] past where its blacks end it, or where a logo learnt
-         * faintly placed it; of one placed surely, to where it is placed from only, its first black
-         * or its second: what aired before there and touches it leads into it (see
-         * [AdBreaks.guessedBreak]), what does not is skipped on its own as elsewhere, and the rest
-         * of it is known.
+         * faintly placed it; of one placed surely, to where it is placed from, its first black or
+         * its second, and from where it is placed to for [AFTER_MS]: what aired before there and
+         * touches it leads into it or follows on from it, as where its logo was seen back too soon
+         * (see [AdBreaks.guessedBreak]), what does not is skipped on its own as elsewhere, and the
+         * rest of it is known.
          */
-        fun about(s: SeparatedBreak, untilMs: Long): LongRange {
-            val to = if (s.placed != null && !s.weak) s.placed.first else maxOf(s.range.last, s.placed?.last ?: 0L) + AFTER_MS
-            return (s.firstMs - BEFORE_MS)..minOf(to, untilMs)
+        fun about(s: SeparatedBreak, untilMs: Long): List<LongRange> {
+            val placed = s.placed?.takeIf { !s.weak }
+            val asked = if (placed != null) {
+                listOf(s.firstMs - BEFORE_MS..placed.first, placed.last..placed.last + AFTER_MS)
+            } else {
+                listOf(s.firstMs - BEFORE_MS..maxOf(s.range.last, s.placed?.last ?: 0L) + AFTER_MS)
+            }
+            return asked.map { it.first..minOf(it.last, untilMs) }.filter { it.first <= it.last }
         }
 
         private const val AT_ONCE = 6
@@ -306,8 +343,8 @@ internal class AiredReader(private val library: AiredLibrary) {
         private const val NOT_YET_MS = 10_000L
 
         // What is asked about of a break: from a minute before its first black, as adverts begin
-        // before it, to three minutes past where its blacks end it, over the channel's trailers,
-        // when it is not placed surely (see about).
+        // before it, to three minutes past where its blacks end it, over the channel's trailers;
+        // of one placed surely, the same on either side of it (see about).
         const val BEFORE_MS = 60_000L
         const val AFTER_MS = 180_000L
 

@@ -489,8 +489,15 @@ class PlacedBreaksTest {
         // learnt faintly, the same chains but weak.
         assertEquals(shown.copy(placed = 216_000L..388_000L), PlacedBreaks.live(shown, plain, 4_000L, channel = true, ends = cut))
         assertEquals(shown.copy(sure = listOf(231_500L..364_500L), weak = true), PlacedBreaks.live(shown, plain, 4_000L, channel = false, placing = false, ends = cut))
-        // Not before the show's logo is back in the pictures read: nothing tells yet.
-        assertEquals(shown, show(pictures("P".repeat(50) + "A".repeat(100)), cut))
+        // By the channel's learnt faintly, placed but not surely, with those chains too.
+        assertEquals(shown.copy(placed = 231_500L..388_000L, weak = true, sure = listOf(231_500L..364_500L)), PlacedBreaks.live(shown, plain, 4_000L, channel = true, placing = false, ends = cut))
+        // Before the logo is back in the pictures read, by a show's or the channel's, the chains of
+        // what aired of it so far, where every picture over them was read.
+        val going = pictures("P".repeat(50) + "A".repeat(100))
+        assertEquals(shown.copy(sure = listOf(231_500L..364_500L)), show(going, cut))
+        assertEquals(shown.copy(sure = listOf(231_500L..364_500L)), PlacedBreaks.live(shown, going, 4_000L, channel = true, ends = cut))
+        assertEquals(shown, show(pictures("P".repeat(50) + "A".repeat(30)), cut))
+        assertEquals(shown, show(going.filter { it.atMs != 300_000L }, cut))
         // A gap that is no advert's slot, 53.5 s here, as a piece of another programme would leave,
         // parts two chains: what lies between them is not sure, and the second begins at its own
         // second black, its first being where that piece ends, or a fade in it.

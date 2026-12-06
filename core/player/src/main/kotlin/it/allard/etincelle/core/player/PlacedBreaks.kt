@@ -383,8 +383,8 @@ internal object PlacedBreaks {
      * some of it. Where they show it that long only past its blacks, the programme was on for a
      * while with a logo too faint to land on (on M6 in December 2026 a weather forecast, the
      * landing eight minutes after the last advert): the break is real but not placed, with its
-     * sure stretches as by a show's logo, below;
-     * [s] itself where they do not tell yet, as before the programme is back, or where the logo is
+     * sure stretches as by a show's logo, below; so is it, with those of what aired of it so far,
+     * where they do not tell yet, as before the programme is back; [s] itself where the logo is
      * away too late and its blacks do not tell adverts begin it. Where the logo they were read by is
      * not the channel's, learnt in an upper corner ([channel]), but a show's own, which may come back
      * long after its programme does (on M6 in December 2026, up to 156 s after the channel's) and
@@ -397,28 +397,42 @@ internal object PlacedBreaks {
      * 70 s that pass for the logo) takes nothing from the adverts before it. By a logo learnt
      * weaker than [PLACING_LOGO] ([placing]), which scores little over some of the programme and
      * so can see it back late, the same but [SeparatedBreak.weak]: offered, skipped unasked only
-     * where every break is. It begins at its second black, as before that the end of a programme
+     * where every break is, but for its sure stretches, which its blacks tell whatever the logo.
+     * It begins at its second black, as before that the end of a programme
      * and its credits can pass for its start, or at its first where the pictures have the logo
      * away about it and from there on (see [begins]), which one learnt weaker than [PLACING_LOGO],
      * away over some of the programme too, does not tell.
      */
     fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel, ends: List<Long> = emptyList()): SeparatedBreak? {
         val p = placed(s, pictures)
-        val to = back(p, stepMs, strong = false) ?: return s
         // The logo's landing may lie past another programme, whose own pictures say nothing of the
-        // adverts before it: each chain answers for itself.
-        fun unplaced(): SeparatedBreak {
-            val sure = chains(s, to, ends).filter { chain ->
-                pictures.none { it.atMs in chain && it.logo == null } && shownMs(pictures, chain.first - INNER_MS..chain.last + INNER_MS, ends) <= INNER_MS
-            }
+        // adverts before it: each chain answers for itself, where every picture in it, one each
+        // stepMs, was read.
+        fun told(to: Long): List<LongRange> = chains(s, to, ends).filter { chain ->
+            readOver(pictures, chain, stepMs) && shownMs(pictures, chain.first - INNER_MS..chain.last + INNER_MS, ends) <= INNER_MS
+        }
+        fun unplaced(to: Long): SeparatedBreak {
+            val sure = told(to)
             return if (sure.isEmpty()) s else s.copy(sure = sure, weak = !placing)
         }
-        if (!channel) return if (to <= s.range.first || !(agree(p) || led(s, p, pictures, to, ends))) s else unplaced()
+        // The programme not back yet in the pictures read, as before it is: the break as it stands,
+        // with the chains of what aired of it so far.
+        val to = back(p, stepMs, strong = false) ?: return unplaced(Long.MAX_VALUE)
+        if (!channel) return if (to <= s.range.first || !(agree(p) || led(s, p, pictures, to, ends))) s else unplaced(to)
         val kept = to > s.range.first && shownMs(pictures, s.range.first..to, ends) <= INNER_MS
-        val out = s.copy(placed = (if (placing) begins(s, pictures, stepMs) else s.range.first)..to, weak = !placing)
+        // By a logo learnt faintly, placed but not surely: its chains too.
+        val out = if (placing) s.copy(placed = begins(s, pictures, stepMs)..to) else s.copy(placed = s.range.first..to, weak = true, sure = told(to))
         if (!agree(p)) return if (led(s, p, pictures, to, ends) && kept) out else s
         if (kept) return out
-        return if (to > s.range.last && shownMs(pictures, s.range, ends) <= INNER_MS) unplaced() else null
+        return if (to > s.range.last && shownMs(pictures, s.range, ends) <= INNER_MS) unplaced(to) else null
+    }
+
+    // Whether every picture in range, one each stepMs, was read: from one less than stepMs after its
+    // start to one less than stepMs before its end, none further apart.
+    private fun readOver(pictures: List<Picture>, range: LongRange, stepMs: Long): Boolean {
+        val inside = pictures.filter { it.atMs in range }
+        return inside.isNotEmpty() && inside.first().atMs - range.first < stepMs && range.last - inside.last().atMs < stepMs &&
+            inside.all { it.logo != null } && inside.zipWithNext().all { (a, b) -> b.atMs - a.atMs <= stepMs }
     }
 
     // Where a live break placed by its pictures begins: at its second black, or at its first

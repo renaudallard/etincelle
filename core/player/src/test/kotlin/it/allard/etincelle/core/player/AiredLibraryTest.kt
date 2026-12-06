@@ -119,15 +119,36 @@ class AiredLibraryTest {
     }
 
     @Test
-    fun `a break is asked about from a minute before it, one placed surely only up to where it begins`() {
+    fun `a break is asked about from a minute before it, one placed surely only on either side of it`() {
         val found = SeparatedBreak(232_000L..368_000L, 216_000L)
         // Not placed: to three minutes past its blacks, or past where a faint logo placed it, and
         // never past what can be read yet.
-        assertEquals(156_000L..548_000L, AiredReader.about(found, 900_000L))
-        assertEquals(156_000L..568_000L, AiredReader.about(found.copy(placed = 232_000L..388_000L, weak = true), 900_000L))
-        assertEquals(156_000L..400_000L, AiredReader.about(found, 400_000L))
-        // Placed surely: what leads into it only, to its second black or its first.
-        assertEquals(156_000L..232_000L, AiredReader.about(found.copy(placed = 232_000L..388_000L), 900_000L))
-        assertEquals(156_000L..216_000L, AiredReader.about(found.copy(placed = 216_000L..388_000L), 900_000L))
+        assertEquals(listOf(156_000L..548_000L), AiredReader.about(found, 900_000L))
+        assertEquals(listOf(156_000L..568_000L), AiredReader.about(found.copy(placed = 232_000L..388_000L, weak = true), 900_000L))
+        assertEquals(listOf(156_000L..400_000L), AiredReader.about(found, 400_000L))
+        // Placed surely: what leads into it, to its second black or its first, and what follows on
+        // from it for three minutes, none of it past what can be read yet.
+        assertEquals(listOf(156_000L..232_000L, 388_000L..568_000L), AiredReader.about(found.copy(placed = 232_000L..388_000L), 900_000L))
+        assertEquals(listOf(156_000L..216_000L, 388_000L..568_000L), AiredReader.about(found.copy(placed = 216_000L..388_000L), 900_000L))
+        assertEquals(listOf(156_000L..232_000L, 388_000L..400_000L), AiredReader.about(found.copy(placed = 232_000L..388_000L), 400_000L))
+        assertEquals(listOf(156_000L..232_000L), AiredReader.about(found.copy(placed = 232_000L..388_000L), 300_000L))
+    }
+
+    @Test
+    fun `what the other channels kept is set against too, the newest, as much as one channel keeps`() {
+        AiredLibrary(directory, "600045").learn(stretch(now - 3 * hour, 1_000))
+        AiredLibrary(directory, "600021").learn(stretch(now - 2 * hour, 2_000, fill = 150))
+        // A file being written beside its own is not read.
+        File(directory, "600058.new").writeBytes(File(directory, "600045").readBytes())
+        val pp = AiredLibrary(directory, "600021")
+        assertEquals(listOf(now - 2 * hour), pp.stretches().map { it.startMs })
+        assertEquals(listOf(now - 3 * hour, now - 2 * hour), pp.all().map { it.startMs })
+        // As much in all as one channel keeps, the newest: here the oldest left out.
+        AiredLibrary(directory, "600058").learn(stretch(now - hour, 248_500))
+        val again = AiredLibrary(directory, "600021")
+        assertEquals(listOf(now - hour), again.all().map { it.startMs })
+        // What it learns since counts at once, the others as read first.
+        again.learn(stretch(now - hour / 2, 500))
+        assertEquals(listOf(now - hour, now - hour / 2), again.all().map { it.startMs })
     }
 }
