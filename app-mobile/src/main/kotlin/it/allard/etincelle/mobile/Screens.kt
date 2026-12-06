@@ -108,6 +108,7 @@ import it.allard.etincelle.core.model.ContentRail
 import it.allard.etincelle.core.model.FavoriteOrder
 import it.allard.etincelle.core.model.expandable
 import it.allard.etincelle.core.model.listed
+import it.allard.etincelle.core.model.subline
 import it.allard.etincelle.core.model.MfaChallenge
 import it.allard.etincelle.core.model.Profile
 import it.allard.etincelle.core.model.ProgramDetail
@@ -1209,7 +1210,7 @@ private fun DetailHeader(
                 Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(detail.title ?: "", style = MaterialTheme.typography.headlineSmall)
-            val sub = listOfNotNull(detail.subtitle, detail.genre).joinToString(" • ")
+            val sub = detail.subline
             if (sub.isNotBlank()) {
                 Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

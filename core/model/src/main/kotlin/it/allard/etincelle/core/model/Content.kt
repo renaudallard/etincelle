@@ -34,6 +34,13 @@ fun List<ContentCard>.groupBySeason(): List<Pair<String, List<ContentCard>>> {
         .map { (n, eps) -> (if (n != null) "Saison $n" else "Épisodes") to eps }
 }
 
+/**
+ * The line under a detail's title: its subtitle and its genre, the genre once where the subtitle
+ * already names it as one of its parts ("Gastronomie • 5 saisons" on a series page).
+ */
+val ProgramDetail.subline: String
+    get() = listOfNotNull(subtitle, genre?.takeUnless { g -> subtitle?.split('•')?.any { it.trim() == g } == true }).joinToString(" • ")
+
 /** The name of a series' airings to come among what its page lists (see [ProgramDetail.listed]). */
 const val UPCOMING = "À venir"
 

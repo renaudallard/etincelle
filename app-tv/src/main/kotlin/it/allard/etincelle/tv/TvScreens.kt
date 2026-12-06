@@ -116,6 +116,7 @@ import it.allard.etincelle.core.model.ContentRail
 import it.allard.etincelle.core.model.expandable
 import it.allard.etincelle.core.model.FavoriteOrder
 import it.allard.etincelle.core.model.listed
+import it.allard.etincelle.core.model.subline
 import it.allard.etincelle.core.model.MfaChallenge
 import it.allard.etincelle.core.model.Profile
 import it.allard.etincelle.core.model.ProgramDetail
@@ -1108,7 +1109,7 @@ private fun TvDetailHeader(
             Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.7f))
         }
         Text(detail.title ?: "", style = MaterialTheme.typography.displaySmall)
-        val sub = listOfNotNull(detail.subtitle, detail.genre).joinToString(" • ")
+        val sub = detail.subline
         if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.titleMedium, color = Color.White)
         if (detail.tags.isNotEmpty()) {
             Text(detail.tags.joinToString("   "), style = MaterialTheme.typography.titleSmall, color = BrandYellow)

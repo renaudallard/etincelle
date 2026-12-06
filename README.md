@@ -248,6 +248,7 @@ quand les vignettes montrent l'émission revenue dès son début. Sur un **Chrom
   récente**. Vos épisodes **enregistrés** y figurent dans leur saison, à la place où le service les
   liste (à la fin de la saison sinon), marqués REC ; une saison dont il ne reste que des
   enregistrements figure aussi dans le choix.
+  Le genre n'est écrit qu'une fois sous son titre (« Gastronomie • 5 saisons »).
 - À la fin d'un épisode, l'**épisode suivant** s'annonce par un compte à rebours (« Commence dans
   9 s ») puis démarre tout seul, sur le téléphone comme sur le Chromecast, application en arrière-plan
   comprise. **À suivre** le lance aussitôt, **Regarder le générique** laisse l'épisode se terminer. Un

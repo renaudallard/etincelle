@@ -3,13 +3,27 @@
 
 package it.allard.etincelle.data.fubo
 
+import com.squareup.moshi.Moshi
 import it.allard.etincelle.core.model.ContentCard
 import it.allard.etincelle.core.model.groupBySeason
+import it.allard.etincelle.core.model.subline
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** How a series page lists its episodes. */
+/** What heads a series page and how its episodes are listed (shape captured on the live backend). */
 class SeriesPageTest {
+    private val adapter = Moshi.Builder().build().adapter(PageResponse::class.java)
+
+    private fun detail(subtitle: String, ctas: String) = adapter.fromJson(
+        """{"content":{"metadata":{"id":"id-metadata-100001564","title":{"text":"Très très bon"},
+          "subtitle":{"text":"$subtitle"},"ctas":[$ctas]},
+          "sections":[{"component_type":"about","components":[{"about_fields":[
+            {"label":{"text":"Genre"},"value":{"text":"Gastronomie"}}]}]}]}}""",
+    )!!.toProgramDetail(null, "100001564", false)
+
+    private val record =
+        """{"id":"id-pdp-action-item-group","action_items":[{"text":{"text":"Enregistrer la série"}}]}"""
+
     @Test
     fun theNewestSeasonComesFirstAndEpisodesOfNoSeasonLast() {
         fun card(title: String) = ContentCard(title, title, null, false, null, null, null, null)
@@ -19,5 +33,18 @@ class SeriesPageTest {
         // Each in the order given.
         assertEquals(listOf("S16 E46", "S16 E45"), seasons[0].second.map { it.title })
         assertEquals(listOf("S15 E2", "S15 E1"), seasons[1].second.map { it.title })
+    }
+
+    @Test
+    fun aSeriesPageNamesItsGenreOnce() {
+        // It is already in the line under the title.
+        assertEquals("Gastronomie • 5 saisons", detail("Gastronomie • 5 saisons", record).subline)
+    }
+
+    @Test
+    fun anEpisodePageNamesItsGenreAfterItsSubtitle() {
+        assertEquals("S16 E46 • Gastronomie", detail("S16 E46", record).subline)
+        // Only a whole part of the line names it.
+        assertEquals("Gastronomies du monde • 2 saisons • Gastronomie", detail("Gastronomies du monde • 2 saisons", record).subline)
     }
 }
