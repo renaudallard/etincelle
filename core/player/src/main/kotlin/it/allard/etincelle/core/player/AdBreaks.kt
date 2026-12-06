@@ -20,7 +20,8 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * [LiveBreaks]): for a button to offer, and to skip unasked when [sure] and the settings allow it,
  * or when they ask for every one (see [SkipAds]). [separated] when found by the blacks between its
  * adverts (see [Separators]): both its ends are then in the adverts, or where its pictures place
- * them (see [PlacedBreaks]), and it is sure only once so placed, or over the adverts of one not
+ * them (see [PlacedBreaks]), its start sooner where what aired before leads into it (see
+ * [AdBreaks.guessedBreak]), and it is sure only once so placed, or over the adverts of one not
  * placed that its blacks alone tell (see [SeparatedBreak.sure]), to their end. A
  * skip asked for goes to [askedEndMs], which is [endMs] but where such a break lies in one by the
  * logo that is taken to end later (see [AdBreaks.askedEnd]), or where it is such adverts of a break
@@ -306,16 +307,22 @@ class AdBreaks {
          * to its own end, the button going where it does for the break, which it is still part of:
          * gone back into, it is left to the button as the break is. So is, joined to those, what
          * [aired] before there (see [AiredBefore.sure]), in such a break, before or after it, in a
-         * break by the logo that is not sure, or in none.
+         * break by the logo that is not sure, or in none. A break placed surely begins with what
+         * aired before and leads into it (see [ledInto]).
          */
         fun guessedBreak(at: Long, start: Long, live: Long, guessed: List<Guess>, separated: List<SeparatedBreak>, aired: List<LongRange> = emptyList()): AdBreak? {
             // The blacks between the adverts, whose ends are in them, and as the break began up to
             // SEPARATED_LEAD_MS before its first black, one gone back into there was gone back into.
-            val spans = separated.map { s -> s.placed?.let { s.copy(range = it) } ?: s }
+            // Placed, a break runs from its second black as far as a break by the logo is concerned,
+            // even when it begins at its first (see from, below).
+            val spans = separated.map { s -> s.placed?.let { s.copy(range = maxOf(it.first, s.range.first)..it.last) } ?: s }
             // A break by the logo runs into one by the blacks only once placed: the blacks' own end
             // may lie in the programme.
             val placed = spans.filter { it.placed != null }.map { it.range }
-            val span = spans.firstOrNull { at >= it.range.first - start && at < it.range.last - start }
+            // One placed begins where its pictures say, and placed surely with what aired before
+            // and leads into it.
+            fun from(s: SeparatedBreak) = s.placed?.let { if (s.weak) it.first else ledInto(s, it, aired) } ?: s.range.first
+            val span = spans.firstOrNull { at >= from(it) - start && at < it.range.last - start }
             val asked = span?.let { s -> (if (s.placed != null) s.range.last else askedEnd(s, guessed) { liveEnd(it, placed) })?.minus(start)?.takeIf { it <= live - LIVE_MARGIN_MS } }
             val guess = guessed.firstOrNull { at >= offeredFrom(it, spans) - start && at < liveEnd(it) - start }
             if (if (span != null) span.placed == null || span.weak else guess?.sure != true) {
@@ -334,7 +341,7 @@ class AdBreaks {
                 }
             }
             if (span != null) {
-                return liveBreak(at, live, span.range.first - start, span.range.last - start, span.firstMs - SEPARATED_LEAD_MS, guessed = true, sure = span.placed != null && !span.weak, separated = true, askedTo = asked)
+                return liveBreak(at, live, from(span) - start, span.range.last - start, span.firstMs - SEPARATED_LEAD_MS, guessed = true, sure = span.placed != null && !span.weak, separated = true, askedTo = asked)
             }
             return guess?.let { liveBreak(at, live, offeredFrom(it, spans) - start, liveEnd(it, placed) - start, it.range.first, guessed = true, sure = it.sure) }
         }
@@ -358,6 +365,17 @@ class AdBreaks {
                 }
             }
             return null
+        }
+
+        // Where the break [s], [placed] surely, begins by what [aired] before and leads into it:
+        // the first moment sure of what AiredBefore.sure joins to it, an advert or a card of the
+        // channel aired again before its first blacks (on M6 in December 2026, in 21 breaks of 41,
+        // 25 s sooner by the median and up to 41 s; all of them adverts there). No sooner than
+        // SEPARATED_LEAD_MS before its first black, where it began at the earliest: one gone back
+        // into after that is left to the button.
+        private fun ledInto(s: SeparatedBreak, placed: LongRange, aired: List<LongRange>): Long {
+            val from = AiredBefore.sure(listOf(placed), aired).firstOrNull { placed.first in it }?.first ?: placed.first
+            return maxOf(from, s.firstMs - SEPARATED_LEAD_MS)
         }
 
         // A break of a live stream from [from] to [to], positions in its window, with playback at [at]

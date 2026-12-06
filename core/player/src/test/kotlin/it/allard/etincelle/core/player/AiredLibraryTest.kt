@@ -117,4 +117,17 @@ class AiredLibraryTest {
         file.writeBytes(whole)
         assertEquals(1, kept().size)
     }
+
+    @Test
+    fun `a break is asked about from a minute before it, one placed surely only up to where it begins`() {
+        val found = SeparatedBreak(232_000L..368_000L, 216_000L)
+        // Not placed: to three minutes past its blacks, or past where a faint logo placed it, and
+        // never past what can be read yet.
+        assertEquals(156_000L..548_000L, AiredReader.about(found, 900_000L))
+        assertEquals(156_000L..568_000L, AiredReader.about(found.copy(placed = 232_000L..388_000L, weak = true), 900_000L))
+        assertEquals(156_000L..400_000L, AiredReader.about(found, 400_000L))
+        // Placed surely: what leads into it only, to its second black or its first.
+        assertEquals(156_000L..232_000L, AiredReader.about(found.copy(placed = 232_000L..388_000L), 900_000L))
+        assertEquals(156_000L..216_000L, AiredReader.about(found.copy(placed = 216_000L..388_000L), 900_000L))
+    }
 }

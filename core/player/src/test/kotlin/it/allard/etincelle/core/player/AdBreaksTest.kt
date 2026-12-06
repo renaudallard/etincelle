@@ -281,6 +281,31 @@ class AdBreaksTest {
         val whole = told.copy(placed = t(19, 3, 20)..t(19, 7, 12), sure = emptyList())
         val placedOne = AdBreaks.guessedBreak(at(19, 4, 10), start, live, listOf(logo), listOf(whole), listOf(t(19, 4, 0)..t(19, 4, 40)))!!
         assertEquals(at(19, 3, 20) to at(19, 7, 12), placedOne.startMs to placedOne.endMs)
+        // It begins with what aired before and leads into it, no further than 2 s from it, four
+        // seconds in: an advert before its first blacks. Its id stays, as the break began no later.
+        val into = AdBreaks.guessedBreak(at(19, 2, 50), start, live, emptyList(), listOf(whole), listOf(t(19, 2, 40)..t(19, 3, 19)))!!
+        assertTrue(into.sure && into.separated && into.skippable)
+        assertEquals(at(19, 2, 44) to at(19, 7, 12), into.startMs to into.endMs)
+        assertEquals(byBlacks.id, into.id)
+        assertNull(AdBreaks.guessedBreak(at(19, 2, 43), start, live, emptyList(), listOf(whole), listOf(t(19, 2, 40)..t(19, 3, 19))))
+        // No sooner than 45 s before its first black, where it began at the earliest.
+        assertEquals(t(19, 2, 58) - 45_000 - start, AdBreaks.guessedBreak(at(19, 2, 30), start, live, emptyList(), listOf(whole), listOf(t(19, 2, 0)..t(19, 3, 19)))!!.startMs)
+        // One placed from its first black, as where the logo is away about it, leaves a break by the
+        // logo that ends before its second black as it was, and is itself from that first black on.
+        val fromFirst = blacks.copy(placed = t(19, 2, 58)..t(19, 7, 12))
+        val before = Guess(t(19, 0, 0)..t(19, 3, 10))
+        assertEquals(at(19, 0, 0), AdBreaks.guessedBreak(at(19, 1, 0), start, live, listOf(before), listOf(fromFirst))!!.startMs)
+        val atFirst = AdBreaks.guessedBreak(at(19, 3, 0), start, live, listOf(before), listOf(fromFirst))!!
+        assertTrue(atFirst.sure)
+        assertEquals(at(19, 2, 58) to at(19, 7, 12), atFirst.startMs to atFirst.endMs)
+        // A break by the logo that ends within what leads into it is offered as without that.
+        val offered = AdBreaks.guessedBreak(at(19, 1, 0), start, live, listOf(before), listOf(whole), listOf(t(19, 2, 20)..t(19, 3, 19)))!!
+        assertFalse(offered.separated)
+        assertEquals(offered.startMs to offered.endMs, AdBreaks.guessedBreak(at(19, 1, 0), start, live, listOf(before), listOf(whole))!!.let { it.startMs to it.endMs })
+        // What aired before further from it is not part of it, nor is any of one placed by a logo
+        // learnt faintly.
+        assertEquals(at(19, 3, 20), AdBreaks.guessedBreak(at(19, 3, 25), start, live, emptyList(), listOf(whole), listOf(t(19, 2, 30)..t(19, 3, 17)))!!.startMs)
+        assertEquals(at(19, 3, 20), AdBreaks.guessedBreak(at(19, 3, 25), start, live, emptyList(), listOf(whole.copy(weak = true)), listOf(t(19, 2, 40)..t(19, 3, 19)))!!.startMs)
         val faint = AdBreaks.guessedBreak(at(19, 4, 10), start, live, listOf(logo), listOf(whole.copy(weak = true)), listOf(t(19, 4, 0)..t(19, 4, 40)))!!
         assertTrue(faint.sure)
         assertEquals(at(19, 4, 4) to at(19, 4, 36), faint.startMs to faint.endMs)

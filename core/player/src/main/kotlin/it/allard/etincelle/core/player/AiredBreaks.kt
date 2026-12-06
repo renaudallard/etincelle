@@ -131,7 +131,8 @@ class AiredLibrary(directory: File, channel: String) {
  * [library] those the pictures placed surely, as far as they placed them, from the second black
  * (before it, the end of a programme can pass for the break's start, which is not to be kept
  * and found again, even where the pictures begin the break at its first) to where the programme was
- * seen back, and tells what aired before in and about the others (see [AiredBefore]). The headers
+ * seen back, and tells what aired before in and about the others, and before those (see
+ * [AiredBefore]). The headers
  * are read again where [SeparatorBreaks] read them for their blacks, of which it keeps only those.
  * One instance per stream watched; calls to [around] are taken one at a time.
  */
@@ -146,8 +147,10 @@ internal class AiredReader(private val library: AiredLibrary) {
     private val read = TreeMap<Long, Frames>()
     private val missed = HashMap<Long, SeparatorBreaks.Miss>()
 
-    // The hits of each window asked about, by where it begins, as [library] stood at [hitsOf].
+    // The hits of each window asked about, by where it begins, as [library] stood at [hitsOf], and
+    // the stretches of it each was not set against, by their start (see around).
     private val hits = TreeMap<Long, List<AiredBefore.Hit>>()
+    private val apart = HashMap<Long, List<Long>>()
     private var hitsOf = -1
 
     // The breaks learnt, by their second black.
@@ -157,7 +160,8 @@ internal class AiredReader(private val library: AiredLibrary) {
      * What aired before in and about the [breaks] of the stream [dash] describes that are near
      * [atMs], the playhead, and not placed surely, from [BEFORE_MS] before the first black of each
      * to [AFTER_MS] past where its blacks end it, as [AiredBefore.runs] gives it, with the live
-     * point at [liveMs] (ms since 1970); nothing about one placed surely. Reads the segments it
+     * point at [liveMs] (ms since 1970); of one placed surely, only what lies before where it is
+     * placed from (see [about]). Reads the segments it
      * still needs, one that cannot be read asked for again as [SeparatorBreaks.again] has it, and
      * asks about the windows not asked about yet for [BUDGET_MS] at the most, the rest at the next
      * calls: for an IO thread.
@@ -169,11 +173,7 @@ internal class AiredReader(private val library: AiredLibrary) {
         val sure = near.filter { it.placed != null && !it.weak }
         val toLearn = sure.mapNotNull { s -> s.placed?.let { s.range.first..it.last } }.filter { it.first !in learnt && it.last <= untilMs }
         // Nothing is asked about while nothing is kept to set it against: only what is to be learnt is read.
-        val asked = if (library.stretches().isEmpty()) {
-            emptyList()
-        } else {
-            (near - sure.toSet()).map { (it.firstMs - BEFORE_MS)..minOf(maxOf(it.range.last, it.placed?.last ?: 0L) + AFTER_MS, untilMs) }
-        }
+        val asked = if (library.stretches().isEmpty()) emptyList() else near.map { about(it, untilMs) }
         val listed = (toLearn + asked).flatMap { SeparatorBreaks.segments(dash, it.first, it.last) }
         val lowest = listed.minOfOrNull { it.height }
         // None older than what is kept: it would be dropped below, and read again at each call.
@@ -195,6 +195,7 @@ internal class AiredReader(private val library: AiredLibrary) {
         read.headMap(atMs - KEPT_MS).clear()
         missed.keys.removeAll { it < atMs - KEPT_MS }
         hits.headMap(atMs - KEPT_MS).clear()
+        apart.keys.retainAll(hits.keys)
         val pieces = pieces()
         for (range in toLearn) {
             // Only once read whole: a piece that holds it all, to the last frames of its last
@@ -205,23 +206,39 @@ internal class AiredReader(private val library: AiredLibrary) {
         }
         if (library.version != hitsOf) {
             hits.clear()
+            apart.clear()
             hitsOf = library.version
         }
         val known = library.stretches()
         if (known.isEmpty() || asked.isEmpty()) return@withLock emptyList()
-        // Only what is asked about now counts: what was found about a break since placed surely is
+        // Only what is asked about now counts: what was found in a break since placed surely is
         // that break's.
         hits.keys.removeAll { whenMs -> asked.none { whenMs in it } }
+        apart.keys.retainAll(hits.keys)
+        // What is asked about a break is not set against what is kept of that break itself,
+        // whatever the pictures make of it by now, placed or not: only against what aired at
+        // another time. A window's hits are kept with the stretches it was not set against, and it
+        // is asked about again only when those change, not each time its break gains a black.
+        val own = near.map { about(it, untilMs) to it.firstMs..maxOf(it.range.last, it.placed?.last ?: 0L) }
+        val leftOutBy = HashMap<List<LongRange>, List<Long>>()
+        fun leftOut(whenMs: Long): List<Long> {
+            val itself = own.filter { whenMs in it.first }.map { it.second }
+            return leftOutBy.getOrPut(itself) { known.filter { k -> itself.any { k.startMs < it.last && k.endMs > it.first } }.map { it.startMs } }
+        }
         // The windows not asked about yet, those from the playhead on first: what is behind it is
         // of use only once gone back to.
         class Window(val piece: AiredBefore.Stretch, val at: Int, val whenMs: Long)
         val todo = pieces.filter { piece -> asked.any { it.first < piece.endMs && it.last > piece.startMs } }.flatMap { piece ->
-            AiredBefore.starts(piece).map { Window(piece, it, AiredBefore.timeOf(piece, it)) }.filter { w -> w.whenMs !in hits && asked.any { w.whenMs in it } }
+            AiredBefore.starts(piece).map { Window(piece, it, AiredBefore.timeOf(piece, it)) }.filter { w ->
+                asked.any { w.whenMs in it } && (w.whenMs !in hits || apart[w.whenMs] != leftOut(w.whenMs))
+            }
         }.sortedWith(compareBy({ it.whenMs < atMs - AiredBefore.WINDOW_MS }, { it.whenMs }))
         val began = SystemClock.elapsedRealtime()
         for (window in todo) {
             coroutineContext.ensureActive()
-            hits[window.whenMs] = AiredBefore.hits(window.piece, window.at, known)
+            val out = leftOut(window.whenMs)
+            hits[window.whenMs] = AiredBefore.hits(window.piece, window.at, if (out.isEmpty()) known else known.filter { it.startMs !in out })
+            apart[window.whenMs] = out
             if (SystemClock.elapsedRealtime() - began > BUDGET_MS) break
         }
         val frameMs = pieces.firstOrNull()?.frameMs ?: return@withLock emptyList()
@@ -264,29 +281,42 @@ internal class AiredReader(private val library: AiredLibrary) {
         return AiredBefore.Stretch(AiredBefore.timeOf(piece, from), piece.frameMs, piece.values.copyOfRange(from, to))
     }
 
-    private companion object {
-        const val AT_ONCE = 6
+    companion object {
+        /**
+         * What is asked about of the break [s], none of it past [untilMs]: from [BEFORE_MS] before
+         * its first black to [AFTER_MS] past where its blacks end it, or where a logo learnt
+         * faintly placed it; of one placed surely, to where it is placed from only, its first black
+         * or its second: what aired before there and touches it leads into it (see
+         * [AdBreaks.guessedBreak]), what does not is skipped on its own as elsewhere, and the rest
+         * of it is known.
+         */
+        fun about(s: SeparatedBreak, untilMs: Long): LongRange {
+            val to = if (s.placed != null && !s.weak) s.placed.first else maxOf(s.range.last, s.placed?.last ?: 0L) + AFTER_MS
+            return (s.firstMs - BEFORE_MS)..minOf(to, untilMs)
+        }
+
+        private const val AT_ONCE = 6
 
         // Kept as long as the blacks are (see SeparatorBreaks), and read half as far from the
         // playhead, as they are.
-        const val KEPT_MS = SeparatorBreaks.KEPT_MS
-        const val FAR_MS = KEPT_MS / 2
+        private const val KEPT_MS = SeparatorBreaks.KEPT_MS
+        private const val FAR_MS = KEPT_MS / 2
 
         // Nothing is read this close to the live point: its segments are not all there yet.
-        const val NOT_YET_MS = 10_000L
+        private const val NOT_YET_MS = 10_000L
 
-        // What is asked about of a break not placed: from a minute before its first black, as
-        // adverts begin before it, to three minutes past where its blacks end it, over the
-        // channel's trailers.
+        // What is asked about of a break: from a minute before its first black, as adverts begin
+        // before it, to three minutes past where its blacks end it, over the channel's trailers,
+        // when it is not placed surely (see about).
         const val BEFORE_MS = 60_000L
         const val AFTER_MS = 180_000L
 
         // The windows are asked about this long at a call, the rest at the next, four seconds on:
         // a quarter of one processor while there are some left.
-        const val BUDGET_MS = 1_000L
+        private const val BUDGET_MS = 1_000L
 
         // How long a frame of video lasts, in ms: from 100 a second to 10.
-        val FRAME_MS = 10.0..100.0
+        private val FRAME_MS = 10.0..100.0
     }
 }
 

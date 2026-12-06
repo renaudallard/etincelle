@@ -190,7 +190,13 @@ Les coupures sont trouvées de quatre façons :
   à trois minutes après son dernier, ce qui a déjà été diffusé est passé sans le demander avec
   **Signalées et presque sûres** : quatre secondes à l'intérieur de chaque bord que rien de sûr ne
   touche, deux passages séparés de deux secondes au plus n'en faisant qu'un, de dix secondes au
-  moins, et tant qu'il en reste cinq à passer. Ce qui est retenu l'est par chaîne, sur l'appareil,
+  moins, et tant qu'il en reste cinq à passer. Devant une coupure placée sans doute possible, ce
+  qui précède son début, d'une minute avant son premier noir jusqu'à lui ou jusqu'au deuxième quand
+  elle ne commence pas au premier, est lu de même (70 à 100 ko de plus) : ce qui y a déjà été diffusé, à un autre moment que cette coupure,
+  et touche la coupure, à deux secondes près, en fait partie, qui commence alors là, quatre secondes
+  à l'intérieur du passage et jamais plus de 45 s avant le premier noir (sur M6, 21 coupures sur 41
+  commencent ainsi 25 s plus tôt en général, jusqu'à 41 s) ; ce qui y est reconnu sans la toucher
+  est passé comme ailleurs (publicités, carton « publicité », bandes-annonces de la chaîne). Ce qui est retenu l'est par chaîne, sur l'appareil,
   et ne sert que trois jours (le fichier d'une chaîne qui n'a rien appris depuis trois jours est
   supprimé à la lecture suivante, en différé, d'une de ces chaînes), jamais comparé à sa propre diffusion : cela ne sert qu'après
   quelques coupures regardées sur la chaîne, et de plus en plus ensuite.
