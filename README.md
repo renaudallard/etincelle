@@ -141,9 +141,11 @@ Les coupures sont trouvées de quatre façons :
   lues et que ce logo ne s'y montre pas, ni dans les 32 s autour, plus de 32 s d'affilée (un court
   programme entre les publicités et le retour de l'émission ne retire rien aux publicités qui le
   précèdent) : ce qui sépare deux suites, qu'un logo d'émission ne
-  distingue pas d'une autre émission, et les bandes-annonces de la chaîne après la dernière publicité
-  sont laissés : le bouton, toujours proposé là, les passe comme pour toute coupure devinée, jusqu'à
-  une demi-minute avant le retour de ce logo.
+  distingue pas d'une autre émission, n'est passé avec elles que s'il dure 30 s au plus et se trouve
+  entre le deuxième noir de la coupure et son avant-dernier (un court programme peut séparer deux
+  écrans de publicités) ; plus long ou hors de ces noirs, il est laissé, comme les bandes-annonces de
+  la chaîne après la dernière publicité : le bouton, toujours proposé là, les passe comme pour toute
+  coupure devinée, jusqu'à une demi-minute avant le retour de ce logo.
   Pour trouver ce retour, une vignette où le logo
   se voit à peine (0,4 de sa part habituelle) compte comme l'émission, comme au générique en noir et
   blanc d'un documentaire, et une ou deux vignettes sans logo ne comptent pas quand il se montre juste
@@ -193,8 +195,10 @@ Les coupures sont trouvées de quatre façons :
   d'une émission appris, ou celui de la chaîne trop faiblement) et autour d'elle, d'une minute avant son premier noir
   à trois minutes après son dernier, ce qui a déjà été diffusé est passé sans le demander avec
   **Signalées et presque sûres** : quatre secondes à l'intérieur de chaque bord que rien de sûr ne
-  touche, deux passages séparés de deux secondes au plus n'en faisant qu'un, de dix secondes au
-  moins, et tant qu'il en reste cinq à passer. Devant une coupure placée sans doute possible, ce
+  touche, deux passages séparés de deux secondes au plus n'en faisant qu'un, ou de 30 s au plus entre
+  le deuxième noir de la coupure et son avant-dernier (sur M6, une après-midi et une soirée de
+  coupures non placées passent ainsi en 40 fois au lieu de 60), de dix secondes au moins, et tant
+  qu'il en reste cinq à passer. Devant une coupure placée sans doute possible, ce
   qui précède son début, d'une minute avant son premier noir jusqu'à lui ou jusqu'au deuxième quand
   elle ne commence pas au premier, est lu de même (70 à 100 ko de plus) : ce qui y a déjà été diffusé, à un autre moment que cette coupure,
   et touche la coupure, à deux secondes près, en fait partie, qui commence alors là, quatre secondes

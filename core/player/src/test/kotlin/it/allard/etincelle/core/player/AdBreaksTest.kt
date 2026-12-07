@@ -241,6 +241,11 @@ class AdBreaksTest {
         assertEquals(byBlacks.askedEndMs, second.askedEndMs)
         // So they are whatever logo its pictures were read by, the blacks telling them alone.
         assertTrue(AdBreaks.guessedBreak(at(19, 4, 0), start, live, listOf(logo), listOf(told.copy(weak = true)))!!.sure)
+        // Twenty seconds apart within its blacks, and nothing else between them: one.
+        val close = blacks.copy(sure = listOf(t(19, 3, 20)..t(19, 4, 30), t(19, 4, 50)..t(19, 6, 36)))
+        val both = AdBreaks.guessedBreak(at(19, 4, 0), start, live, listOf(logo), listOf(close))!!
+        assertTrue(both.sure)
+        assertEquals(at(19, 3, 20) to at(19, 6, 36), both.startMs to both.endMs)
         // Past its last black, over the channel's trailers, the logo's own break is offered still, to
         // 32 s before the logo is back: never skipped unasked.
         val trailers = AdBreaks.guessedBreak(at(19, 7, 0), start, live, listOf(logo), listOf(told))!!

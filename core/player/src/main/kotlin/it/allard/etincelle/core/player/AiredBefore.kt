@@ -38,6 +38,11 @@ internal object AiredBefore {
     const val JOIN_MS = 2_000L
     const val LEAST_MS = 10_000L
 
+    // The most a gap within a break's blacks may last to be joined (see [sure]): two blocks of
+    // adverts there may have a short programme between them, up to [Separators.WIDE_GAP_MS], which
+    // the pictures do not tell from adverts where only a show's logo was learnt.
+    const val BLACKS_JOIN_MS = 30_000L
+
     // A value is the logarithm times this, in a byte: sixteenths tell as much as the logarithm does.
     private const val SCALE = 16.0
 
@@ -203,11 +208,15 @@ internal object AiredBefore {
     /**
      * What is sure of [chains], stretches known to the moment (see [PlacedBreaks.live]), and
      * [runs], what aired before (see [runs]): those that touch, or lie no further than [JOIN_MS]
-     * apart, as two adverts aired before do about the black between them, joined as one, in
+     * apart, as two adverts aired before do about the black between them, or than [BLACKS_JOIN_MS]
+     * with nothing between them but what lies within one of [blacks], a break from its second black
+     * to the one before its last (see [SeparatedBreak.range]), where its blacks tell adverts (on M6
+     * from the afternoon of 6 December 2026 into the night, the 22 breaks not placed went from 60
+     * skips to 40 so, the 25 gaps joined all adverts or the channel's cards), joined as one, in
      * order, each from its first moment sure to its last, a run's own being [TRIM_MS] in from each
      * of its ends, and none shorter than [LEAST_MS], not worth a seek.
      */
-    fun sure(chains: List<LongRange>, runs: List<LongRange>): List<LongRange> {
+    fun sure(chains: List<LongRange>, runs: List<LongRange>, blacks: List<LongRange> = emptyList()): List<LongRange> {
         // Each as what it spans, and what of it is sure.
         class Part(val span: LongRange, val sure: LongRange)
         val parts = (chains.map { Part(it, it) } + runs.map { Part(it, it.first + TRIM_MS..it.last - TRIM_MS) }).sortedBy { it.span.first }
@@ -218,7 +227,7 @@ internal object AiredBefore {
             var from = parts[k].sure.first
             var to = parts[k].sure.last
             var n = k + 1
-            while (n < parts.size && parts[n].span.first <= reach + JOIN_MS) {
+            while (n < parts.size && (parts[n].span.first <= reach + JOIN_MS || (parts[n].span.first <= reach + BLACKS_JOIN_MS && blacks.any { reach >= it.first && parts[n].span.first <= it.last }))) {
                 reach = maxOf(reach, parts[n].span.last)
                 from = minOf(from, parts[n].sure.first)
                 to = maxOf(to, parts[n].sure.last)

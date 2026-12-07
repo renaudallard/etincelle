@@ -135,4 +135,21 @@ class AiredBeforeTest {
         assertEquals(listOf(70_000L..97_000L, 104_000L..136_000L), AiredBefore.sure(listOf(70_000L..97_000L), listOf(100_000L..140_000L)))
         assertEquals(listOf(10_000L..20_000L), AiredBefore.sure(listOf(10_000L..20_000L), emptyList()))
     }
-}
+
+    @Test
+    fun `parts further apart are one where only a break's blacks lie between them`() {
+        val runs = listOf(100_000L..120_000L, 124_000L..144_000L)
+        assertEquals(listOf(104_000L..116_000L, 128_000L..140_000L), AiredBefore.sure(emptyList(), runs))
+        assertEquals(listOf(104_000L..140_000L), AiredBefore.sure(emptyList(), runs, listOf(95_000L..150_000L)))
+        assertEquals(listOf(104_000L..140_000L), AiredBefore.sure(emptyList(), runs, listOf(120_000L..124_000L)))
+        // Not where what lies between them reaches out of the blacks, on either side: before the
+        // second black or past the one before the last may be programme.
+        assertEquals(listOf(104_000L..116_000L, 128_000L..140_000L), AiredBefore.sure(emptyList(), runs, listOf(121_000L..150_000L)))
+        assertEquals(listOf(104_000L..116_000L, 128_000L..140_000L), AiredBefore.sure(emptyList(), runs, listOf(95_000L..123_000L)))
+        // Thirty seconds apart at the most: a short programme may lie between two blocks of adverts.
+        assertEquals(listOf(104_000L..166_000L), AiredBefore.sure(emptyList(), listOf(100_000L..120_000L, 150_000L..170_000L), listOf(95_000L..200_000L)))
+        assertEquals(listOf(104_000L..116_000L, 154_100L..166_100L), AiredBefore.sure(emptyList(), listOf(100_000L..120_000L, 150_100L..170_100L), listOf(95_000L..200_000L)))
+        // A chain and a run so too.
+        assertEquals(listOf(90_000L..110_000L, 119_000L..136_000L), AiredBefore.sure(listOf(90_000L..110_000L), listOf(115_000L..140_000L)))
+        assertEquals(listOf(90_000L..136_000L), AiredBefore.sure(listOf(90_000L..110_000L), listOf(115_000L..140_000L), listOf(80_000L..150_000L)))
+    }}
