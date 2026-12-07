@@ -159,6 +159,13 @@ fun PlaybackSource.withUpNext(next: UpNext?): PlaybackSource = copy(
 private const val UP_NEXT_LEAD_MS = 15_000L
 
 /**
+ * The resume point kept for a programme watched to its end on this device: it starts over next time,
+ * whatever point the service kept from before, as one a cast's receiver stopped updating once its
+ * token ran out.
+ */
+const val WATCHED_TO_END = -1L
+
+/**
  * The next episode, as the backend's "up next" slate offers it: shown once playback reaches [atSec]
  * (from the start of the content), counting down [showSec] seconds before [nextVodId] plays.
  */

@@ -13,6 +13,7 @@ import it.allard.etincelle.core.model.PlaybackSource
 import it.allard.etincelle.core.model.ProgramWindow
 import it.allard.etincelle.core.model.UpNext
 import it.allard.etincelle.core.model.UserSession
+import it.allard.etincelle.core.model.WATCHED_TO_END
 import it.allard.etincelle.core.network.ProfilePick
 import it.allard.etincelle.core.network.ProgressStore
 import it.allard.etincelle.core.network.SessionManager
@@ -546,6 +547,15 @@ class FuboRepositoryTest {
         server.enqueue(leftAt(2410))
         assertEquals(0L, repo.resolveVod("VOD_7").startPositionMs)
 
+        // Watched to its end here, as a cast the service stopped hearing of when the receiver's token
+        // ran out: from its beginning, whatever point the service kept, or none.
+        progress.positions["p1/VOD_7"] = WATCHED_TO_END
+        server.enqueue(leftAt(1204))
+        assertEquals(0L, repo.resolveVod("VOD_7").startPositionMs)
+        server.enqueue(answer(null))
+        assertEquals(0L, repo.resolveVod("VOD_7").startPositionMs)
+        progress.positions["p1/VOD_7"] = 1_500_000L
+
         // Barely begun or nothing on the service, no length to judge it by, or an asset of another
         // shape: this device's own point.
         val others = listOf(
@@ -676,6 +686,10 @@ class FuboRepositoryTest {
 
         repo.savePlaybackPosition("VOD_7", 0L)
         assertTrue(progress.positions.isEmpty())
+
+        // Watched to its end here: kept as such.
+        repo.savePlaybackPosition("VOD_7", WATCHED_TO_END)
+        assertEquals(mapOf("p1/VOD_7" to WATCHED_TO_END), progress.positions)
     }
 
     @Test

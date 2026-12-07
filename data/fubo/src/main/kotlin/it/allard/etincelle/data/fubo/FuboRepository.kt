@@ -30,6 +30,7 @@ import it.allard.etincelle.core.model.RecordAction
 import it.allard.etincelle.core.model.Recording
 import it.allard.etincelle.core.model.PairingCode
 import it.allard.etincelle.core.model.UserSession
+import it.allard.etincelle.core.model.WATCHED_TO_END
 import it.allard.etincelle.core.model.coerceWholeNumbers
 import it.allard.etincelle.core.network.NetworkClient
 import it.allard.etincelle.core.network.ProfilePick
@@ -816,14 +817,14 @@ class FuboRepository(
 
     // Those saved before they were per profile, under the bare key, still count until they are replaced.
     private suspend fun resumePosition(key: String): Long =
-        profileKey(key)?.let { progress.read(it) }?.takeIf { it > 0 } ?: progress.read(key)
+        profileKey(key)?.let { progress.read(it) }?.takeIf { it != 0L } ?: progress.read(key)
 
     override suspend fun savePlaybackPosition(key: String, positionMs: Long) {
         // Signed out, as when the session died under a programme, there is no one to save for: the
         // store was just wiped for the next account.
         val own = profileKey(key) ?: return
         progress.clear(key)
-        if (positionMs > 0) progress.save(own, positionMs) else progress.clear(own)
+        if (positionMs > 0 || positionMs == WATCHED_TO_END) progress.save(own, positionMs) else progress.clear(own)
     }
 
     override suspend fun reportProgress(source: PlaybackSource, positionMs: Long, durationMs: Long) {
@@ -1030,10 +1031,12 @@ internal fun AccessRightsV2WindowDto.toProgramWindow(): ProgramWindow? {
  * [localMs], 0 for none: the further along of the two, as either can lag behind (the service misses
  * the end of a cast that outlived its token, this device what was watched elsewhere). From the
  * beginning when the service says it is over: watched into its credits, which is told at its whole
- * length (a recording's length here is the programme's, its stream can run on). A point of the
+ * length (a recording's length here is the programme's, its stream can run on), or when this device
+ * saw it to its end ([WATCHED_TO_END]), whatever point the service kept from before. A point of the
  * service's under 10 s, or one it gives no length to judge by, does not count.
  */
 internal fun PlaybackResponse.startFrom(localMs: Long): Long {
+    if (localMs == WATCHED_TO_END) return 0L
     val asset = asset as? Map<*, *> ?: return localMs
     val atMs = ((asset["userProperties"] as? Map<*, *>)?.get("lastOffset") as? Number)?.toLong()?.times(1000) ?: return localMs
     val lengthMs = (asset["playbackDurationSec"] as? Number)?.toLong()?.times(1000)?.takeIf { it > 0 } ?: return localMs

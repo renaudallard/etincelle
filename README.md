@@ -278,7 +278,8 @@ quand les vignettes montrent l'émission revenue dès son début. Sur un **Chrom
 - Un replay, un film ou un enregistrement reprend là où il a été laissé, sur cet appareil, un autre ou
   dans l'application officielle : etincelle part du plus avancé du point que Molotov garde pour le
   profil et de celui de l'appareil, que Molotov peut ignorer (la fin d'une diffusion sur Chromecast),
-  et du début quand Molotov le dit terminé ou à moins de 15 s du générique.
+  et du début quand Molotov le dit terminé ou à moins de 15 s du générique, ou quand il a été vu
+  jusqu'au bout sur cet appareil, quel que soit le point que Molotov a gardé d'avant.
 - Un programme **pas encore diffusé** indique quand il passera (« Ce programme sera en direct dans
   4 jours. ») au lieu d'un « Regarder » qui échouerait. Sur le téléviseur, sa fiche s'ouvre sur
   son bouton d'enregistrement.

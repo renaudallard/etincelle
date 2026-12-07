@@ -420,7 +420,7 @@ class MainActivity : ComponentActivity() {
                 // Persist the resume point now too, playing or paused, and tell the server: the player
                 // surface only does so on dispose, which a kill of the backgrounded process skips,
                 // losing the position. Only ever save a real position here, never clear (positionToSave
-                // returns 0 near the start/end), so a background blip cannot wipe a valid resume point;
+                // returns 0 near the start, WATCHED_TO_END at the end), so a background blip cannot wipe a valid resume point;
                 // clearing is the dispose path's job. (No-op while casting: the local player is idle.)
                 viewModel.state.value.playing?.let { src ->
                     val pos = PlaybackProgress.positionToSave(src, it.currentPosition, it.duration)

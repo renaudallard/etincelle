@@ -6,6 +6,7 @@ package it.allard.etincelle.core.player
 import it.allard.etincelle.core.model.DrmSpec
 import it.allard.etincelle.core.model.PlaybackSource
 import it.allard.etincelle.core.model.UpNext
+import it.allard.etincelle.core.model.WATCHED_TO_END
 import it.allard.etincelle.core.model.withUpNext
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -18,8 +19,8 @@ class PlaybackProgressTest {
     fun episodeIsOverOnceItsSlateIsDue() {
         val withNext = episode.copy(upNext = upNext)
         assertEquals(120_000L, PlaybackProgress.positionToSave(withNext, 120_000, 200_000))
-        assertEquals(0L, PlaybackProgress.positionToSave(withNext, 167_000, 200_000))
-        assertEquals(0L, PlaybackProgress.positionToSave(withNext, 176_000, 200_000))
+        assertEquals(WATCHED_TO_END, PlaybackProgress.positionToSave(withNext, 167_000, 200_000))
+        assertEquals(WATCHED_TO_END, PlaybackProgress.positionToSave(withNext, 176_000, 200_000))
         // Without a slate the usual rule applies: 176 s of 200 s is still worth resuming.
         assertEquals(176_000L, PlaybackProgress.positionToSave(episode, 176_000, 200_000))
     }
@@ -31,9 +32,9 @@ class PlaybackProgressTest {
         assertEquals(null, PlaybackProgress.sampledToSave(withNext, 0, 200_000))
         assertEquals(null, PlaybackProgress.sampledToSave(withNext, 9_999, 200_000))
         assertEquals(120_000L, PlaybackProgress.sampledToSave(withNext, 120_000, 200_000))
-        // Into the credits or near the end, the episode starts over next time.
-        assertEquals(0L, PlaybackProgress.sampledToSave(withNext, 170_000, 200_000))
-        assertEquals(0L, PlaybackProgress.sampledToSave(episode, 190_000, 200_000))
+        // Into the credits or near the end, it is watched to its end, and starts over next time.
+        assertEquals(WATCHED_TO_END, PlaybackProgress.sampledToSave(withNext, 170_000, 200_000))
+        assertEquals(WATCHED_TO_END, PlaybackProgress.sampledToSave(episode, 190_000, 200_000))
         // Without a duration yet, nothing is known about the end: keep the saved point.
         assertEquals(null, PlaybackProgress.sampledToSave(episode, 120_000, -1))
     }
@@ -45,7 +46,7 @@ class PlaybackProgressTest {
         assertEquals(null, PlaybackProgress.closingToSave(episode, 120_000, 0))
         // Loaded, it follows the usual rule.
         assertEquals(120_000L, PlaybackProgress.closingToSave(episode, 120_000, 200_000))
-        assertEquals(0L, PlaybackProgress.closingToSave(episode, 190_000, 200_000))
+        assertEquals(WATCHED_TO_END, PlaybackProgress.closingToSave(episode, 190_000, 200_000))
         assertEquals(0L, PlaybackProgress.closingToSave(episode, 5_000, 200_000))
     }
 

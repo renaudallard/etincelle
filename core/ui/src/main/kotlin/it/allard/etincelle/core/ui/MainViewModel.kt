@@ -24,6 +24,7 @@ import it.allard.etincelle.core.model.ProgramWindow
 import it.allard.etincelle.core.model.RecordAction
 import it.allard.etincelle.core.model.UpNext
 import it.allard.etincelle.core.model.UserSession
+import it.allard.etincelle.core.model.WATCHED_TO_END
 import it.allard.etincelle.core.model.withUpNext
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -909,7 +910,7 @@ class MainViewModel(
                 // Left in its credits, the episode before is watched: it starts over next time. On a
                 // cast the phone has only sampled where it was now and then, and the service may have
                 // last heard of it a little before the credits, which withUpNext takes as reached.
-                if (_state.value.playing === src) savePlaybackPosition(current.resumeKey, 0)
+                if (_state.value.playing === src) savePlaybackPosition(current.resumeKey, WATCHED_TO_END)
             }.onFailure { e ->
                 // Stopped, or something else chosen, meanwhile: nobody waits for this episode any more,
                 // and only the spinner it put up is taken down.

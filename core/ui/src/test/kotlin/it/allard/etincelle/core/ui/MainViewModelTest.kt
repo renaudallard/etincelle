@@ -23,6 +23,7 @@ import it.allard.etincelle.core.model.UpNext
 import it.allard.etincelle.core.model.UserSession
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import it.allard.etincelle.core.model.WATCHED_TO_END
 import java.io.File
 import java.lang.reflect.Proxy
 import java.nio.file.Files
@@ -175,6 +176,18 @@ class MainViewModelTest {
 
         assertNull(vm.state.value.error)
         assertFalse(vm.state.value.busy)
+    }
+
+    @Test
+    fun anEpisodeLeftForTheNextIsWatchedToItsEnd() {
+        val repo = FakeRepo()
+        repo.recording = { SOURCE.copy(resumeKey = it) }
+        val vm = viewModel(repo)
+        vm.watchRecording("REC_1")
+        vm.playUpNext()
+
+        assertEquals(NEXT, vm.state.value.playing)
+        assertTrue("save REC_1 $WATCHED_TO_END" in repo.saved)
     }
 
     @Test
@@ -889,9 +902,10 @@ class MainViewModelTest {
         val resolvedRecordings = mutableListOf<String>()
         var vod: suspend (String) -> PlaybackSource = { NEXT }
         override suspend fun resolveVod(vodId: String) = vod(vodId)
+        var recording: (String) -> PlaybackSource = { SOURCE }
         override suspend fun resolveRecording(assetId: String): PlaybackSource {
             resolvedRecordings += assetId
-            return SOURCE
+            return recording(assetId)
         }
         val saved = mutableListOf<String>()
         override suspend fun savePlaybackPosition(key: String, positionMs: Long) {

@@ -132,7 +132,10 @@ interface MolotovRepository {
     /** Resolves a DVR recording [assetId] to a playable stream. */
     suspend fun resolveRecording(assetId: String): PlaybackSource
 
-    /** Remembers (or, when [positionMs] is 0, forgets) the resume position for a VOD/replay. */
+    /**
+     * Remembers (or, when [positionMs] is 0, forgets) the resume position for a VOD/replay, or that
+     * it was watched to its end here (WATCHED_TO_END, see PlaybackProgress).
+     */
     suspend fun savePlaybackPosition(key: String, positionMs: Long)
 
     /** Reports playback progress to the server playhead (continue-watching). No-op for live and for

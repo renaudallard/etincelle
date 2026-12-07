@@ -685,7 +685,7 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
             // Persist the resume point now too, playing or paused, and tell the server, which Watch Next
             // is read from: the player surface only does so on dispose, which a kill of the backgrounded
             // process or a TV switched off skips, losing the position. Only ever save a real position
-            // here, never clear (positionToSave returns 0 near the start/end), so a background blip
+            // here, never clear (positionToSave returns 0 near the start, WATCHED_TO_END at the end), so a background blip
             // cannot wipe a valid resume point; clearing is the dispose path's job.
             viewModel.state.value.playing?.let { src ->
                 val pos = PlaybackProgress.positionToSave(src, it.currentPosition, it.duration)

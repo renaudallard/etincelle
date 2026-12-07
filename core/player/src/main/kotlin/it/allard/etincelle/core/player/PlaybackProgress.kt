@@ -4,6 +4,7 @@
 package it.allard.etincelle.core.player
 
 import it.allard.etincelle.core.model.PlaybackSource
+import it.allard.etincelle.core.model.WATCHED_TO_END
 
 /** Decides which playback position is worth remembering as a resume point. */
 object PlaybackProgress {
@@ -11,19 +12,24 @@ object PlaybackProgress {
     private const val END_MS = 15_000L
 
     /**
-     * The position to persist for [positionMs] in a stream of [durationMs], or 0 to start fresh
-     * next time. Returns 0 when barely started, near the end, or the duration is unknown
-     * (durationMs <= 0). Live playback is filtered out upstream by a null resume key, not here.
+     * The position to persist for [positionMs] in a stream of [durationMs]: itself, 0 to keep none
+     * when barely started or the duration is unknown (durationMs <= 0), or [WATCHED_TO_END] near the
+     * end, so it starts over next time. Live playback is filtered out upstream by a null resume key,
+     * not here.
      */
-    fun positionToSave(positionMs: Long, durationMs: Long): Long =
-        if (positionMs >= MIN_MS && durationMs > 0 && positionMs < durationMs - END_MS) positionMs else 0L
+    fun positionToSave(positionMs: Long, durationMs: Long): Long = when {
+        positionMs < MIN_MS || durationMs <= 0 -> 0L
+        positionMs >= durationMs - END_MS -> WATCHED_TO_END
+        else -> positionMs
+    }
 
     /**
-     * As above for [source], where an episode is over once its next-episode slate is due: the credits
-     * are rolling, so it starts fresh next time instead of jumping straight to the next one.
+     * As above for [source], where an episode is watched to its end once its next-episode slate is
+     * due: the credits are rolling, so it starts over next time instead of jumping straight to the
+     * next one.
      */
     fun positionToSave(source: PlaybackSource, positionMs: Long, durationMs: Long): Long =
-        if (source.upNext?.let { positionMs >= it.atSec * 1000 } == true) 0L else positionToSave(positionMs, durationMs)
+        if (source.upNext?.let { positionMs >= it.atSec * 1000 } == true) WATCHED_TO_END else positionToSave(positionMs, durationMs)
 
     /**
      * As above for a player being closed, or null to keep the saved point: closed before its stream has
