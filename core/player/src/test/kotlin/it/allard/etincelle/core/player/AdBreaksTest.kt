@@ -200,6 +200,24 @@ class AdBreaksTest {
     }
 
     @Test
+    fun `live, what aired before is joined over the blacks no further than where the pictures end the break`() {
+        val start = t(18, 0, 0)
+        fun at(h: Int, m: Int, s: Int) = t(h, m, s) - start
+        val live = at(19, 30, 0)
+        // Placed surely to 19:05:00, its blacks going on to 19:06:36: two runs aired before past that
+        // end, 20 s apart, each its own.
+        val placed = blacks.copy(placed = t(19, 3, 14)..t(19, 5, 0))
+        val runs = listOf(t(19, 5, 10)..t(19, 5, 30), t(19, 5, 50)..t(19, 6, 10))
+        val first = AdBreaks.guessedBreak(at(19, 5, 20), start, live, listOf(logo), listOf(placed), runs)!!
+        assertTrue(first.sure)
+        assertEquals(at(19, 5, 14) to at(19, 5, 26), first.startMs to first.endMs)
+        // Not placed, the same runs are one over its blacks.
+        val joined = AdBreaks.guessedBreak(at(19, 5, 20), start, live, listOf(logo), listOf(blacks), runs)!!
+        assertTrue(joined.sure)
+        assertEquals(at(19, 5, 14) to at(19, 6, 6), joined.startMs to joined.endMs)
+    }
+
+    @Test
     fun `live, a break by the blacks not placed is offered to their end, asked as far as the logo's once reached`() {
         // That break in a window begun at 18:00, its live point at 19:30.
         val start = t(18, 0, 0)

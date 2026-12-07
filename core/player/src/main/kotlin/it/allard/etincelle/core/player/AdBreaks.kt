@@ -333,11 +333,13 @@ class AdBreaks {
                 // What is sure where no break is surely placed or guessed: the adverts the blacks
                 // alone tell, whatever logo the pictures were read by, and what aired before, in a
                 // break by the blacks or the logo or in none, joined over what lies between a
-                // break's second black and the one before its last. While WORTH_MS of them is left, the break itself
+                // break's second black and the one before its last, no further than where its
+                // pictures place its end: its blacks may go on into the programme. While WORTH_MS of them is left, the break itself
                 // being offered after: the button stays, and goes as far as that break's does. It began
                 // when the break it is in or leads to did, or SEPARATED_LEAD_MS before itself, as
                 // more of it may be found later: gone back into there, it was gone back into.
-                AiredBefore.sure(separated.flatMap { it.sure }, aired, separated.map { it.range }).firstOrNull { at >= it.first - start && at < it.last - start - WORTH_MS }?.let { adverts ->
+                val blacks = separated.map { s -> s.placed?.let { s.range.first..minOf(s.range.last, it.last) } ?: s.range }
+                AiredBefore.sure(separated.flatMap { it.sure }, aired, blacks).firstOrNull { at >= it.first - start && at < it.last - start - WORTH_MS }?.let { adverts ->
                     val to = adverts.last - start
                     val whole = if (span != null) asked ?: (until(span) - start) else guess?.let { liveEnd(it, placed) - start }
                     val leads = span ?: spans.firstOrNull { at >= it.firstMs - SEPARATED_LEAD_MS - start && at < it.range.last - start }
