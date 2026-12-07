@@ -135,7 +135,7 @@ class AiredLibraryTest {
     }
 
     @Test
-    fun `what the other channels kept is set against too, the newest, as much as one channel keeps`() {
+    fun `what the other channels kept is set against too, after this channel's own, as much as one channel keeps`() {
         AiredLibrary(directory, "600045").learn(stretch(now - 3 * hour, 1_000))
         AiredLibrary(directory, "600021").learn(stretch(now - 2 * hour, 2_000, fill = 150))
         // A file being written beside its own is not read.
@@ -143,12 +143,15 @@ class AiredLibraryTest {
         val pp = AiredLibrary(directory, "600021")
         assertEquals(listOf(now - 2 * hour), pp.stretches().map { it.startMs })
         assertEquals(listOf(now - 3 * hour, now - 2 * hour), pp.all().map { it.startMs })
-        // As much in all as one channel keeps, the newest: here the oldest left out.
+        // As much in all as one channel keeps, its own first, then the others' newest: here another's
+        // newer one too big for what is left, and with it the older ones.
         AiredLibrary(directory, "600058").learn(stretch(now - hour, 248_500))
         val again = AiredLibrary(directory, "600021")
-        assertEquals(listOf(now - hour), again.all().map { it.startMs })
+        assertEquals(listOf(now - 2 * hour), again.all().map { it.startMs })
         // What it learns since counts at once, the others as read first.
         again.learn(stretch(now - hour / 2, 500))
-        assertEquals(listOf(now - hour, now - hour / 2), again.all().map { it.startMs })
+        assertEquals(listOf(now - 2 * hour, now - hour / 2), again.all().map { it.startMs })
+        // Without its own, the others' newest, as much as fits.
+        assertEquals(listOf(now - hour, now - hour / 2), AiredLibrary(directory, "600137").all().map { it.startMs })
     }
 }

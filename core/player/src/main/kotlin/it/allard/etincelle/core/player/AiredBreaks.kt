@@ -51,7 +51,8 @@ class AiredLibrary(directory: File, channel: String) {
 
     /**
      * The stretches kept and those the other channels' files of the directory hold, in order:
-     * [MOST_VALUES] at the most in all, the newest, as a window is set against each value. Those
+     * [MOST_VALUES] at the most in all, as a window is set against each value, this channel's own
+     * first, newest first, as its trailers and cards air on it alone, then the others' newest. Those
      * of the other channels are read once: none is learnt while this one is watched.
      */
     internal fun all(): List<AiredBefore.Stretch> {
@@ -59,7 +60,7 @@ class AiredLibrary(directory: File, channel: String) {
         val theirs = others ?: file.parentFile?.listFiles()?.filter { it.isFile && it.name != file.name && !it.name.endsWith(BESIDE) }.orEmpty().flatMap { read(it) }.also { others = it }
         val out = ArrayList<AiredBefore.Stretch>()
         var left = MOST_VALUES
-        for (stretch in (stretches() + theirs).sortedByDescending { it.startMs }) {
+        for (stretch in stretches().sortedByDescending { it.startMs } + theirs.sortedByDescending { it.startMs }) {
             if (stretch.values.size > left) break
             left -= stretch.values.size
             out += stretch
