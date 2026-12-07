@@ -217,7 +217,7 @@ Les coupures sont trouvées de quatre façons :
   chaînes, 250 000 valeurs au plus en tout, celles de la chaîne regardée d'abord puis les plus récentes
   des autres, et ne sert que trois jours (le fichier
   d'une chaîne qui n'a rien appris depuis trois jours est supprimé à la lecture suivante, en différé,
-  d'une de ces chaînes, ou de W9 et 6ter), jamais comparé à la diffusion même de la coupure : cela sert dès les
+  d'une de ces chaînes, ou de W9 et 6ter avec **Signalées et presque sûres** ou **Toutes**), jamais comparé à la diffusion même de la coupure : cela sert dès les
   premières coupures regardées sur l'une de ces chaînes, et de plus en plus ensuite. Sur W9 et 6ter,
   qui n'ont pas de noirs entre leurs publicités mais diffusent celles de ces chaînes, ce que l'appareil
   a retenu de celles-ci est cherché de même autour des coupures devinées par le logo, d'une minute
