@@ -86,7 +86,7 @@ rien demander, sauf dans une coupure où l'on est revenu en arrière :
 |---|---|
 | **Non** (par défaut) | rien : le bouton est toujours proposé |
 | **Coupures signalées** | les coupures que la chaîne signale : groupes TF1 et France Télévisions exactement, groupe RMC et BFMTV d'après la forme de leurs coupures, ou d'après les publicités que le service place lui-même dans une coupure diffusée pendant qu'on regarde |
-| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris (ou, en direct, quand le logo n'a été appris que faiblement, ou seul celui d'une émission, ou que le retour de l'émission n'a pas été vu, leurs suites de publicités que les noirs désignent à eux seuls et ce que l'une de ces chaînes a déjà diffusé dans ses coupures) : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18 ; en direct sur W9 et 6ter, ce que ces chaînes-là ont déjà diffusé ; et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
+| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris (ou, en direct, quand le logo n'a été appris que faiblement, ou seul celui d'une émission, ou que le retour de l'émission n'a pas été vu, leurs suites de publicités que les noirs désignent à eux seuls et ce que l'une de ces chaînes a déjà diffusé dans ses coupures) : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18 ; en direct sur W9 et 6ter, les publicités déjà vues sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 ou Automoto ; et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
 | **Toutes** | en plus, toutes celles que le bouton propose, dès leur début et là où il mène : une estimation peut couper la fin ou le début d'une émission (avec les autres réglages, une coupure devinée par le logo n'est passée qu'une fois commencée depuis 12 s, la fin de l'émission pouvant encore s'y trouver) |
 
 Les coupures sont trouvées de quatre façons :
@@ -217,14 +217,15 @@ Les coupures sont trouvées de quatre façons :
   chaînes, 250 000 valeurs au plus en tout, celles de la chaîne regardée d'abord puis les plus récentes
   des autres, et ne sert que trois jours (le fichier
   d'une chaîne qui n'a rien appris depuis trois jours est supprimé à la lecture suivante, en différé,
-  d'une de ces chaînes), jamais comparé à la diffusion même de la coupure : cela sert dès les
+  d'une de ces chaînes, ou de W9 et 6ter), jamais comparé à la diffusion même de la coupure : cela sert dès les
   premières coupures regardées sur l'une de ces chaînes, et de plus en plus ensuite. Sur W9 et 6ter,
   qui n'ont pas de noirs entre leurs publicités mais diffusent celles de ces chaînes, ce que l'appareil
   a retenu de celles-ci est cherché de même autour des coupures devinées par le logo, d'une minute
-  avant son départ à une minute après son retour (seulement autour de ces deux moments pour une
-  coupure que le logo désigne sans doute possible, passée en entier) : ce qui y a déjà été diffusé est
-  passé sans le demander avec **Signalées et presque sûres** ou **Toutes**, morceau par morceau ; rien
-  n'en est lu avec les autres réglages, ni sur un Chromecast. Au mieux, comparé à plus de cent coupures
+  avant son départ à une minute après son retour (seulement avant son départ et autour de son retour
+  pour une coupure passée en entier : celle que le logo désigne sans doute possible, ou toutes avec
+  **Toutes**) : ce qui y a déjà été diffusé est passé sans le demander avec **Signalées et presque
+  sûres**, morceau par morceau, et avec **Toutes** autour des coupures que ce réglage passe déjà en
+  entier ; rien n'en est lu avec les autres réglages, ni sur un Chromecast. Au mieux, comparé à plus de cent coupures
   de ces chaînes sur une journée de décembre 2026, 36 à 77 % du temps de leurs coupures, 59 à 77 %
   l'après-midi et le soir, et rien de leurs émissions que la taille des images n'écarte ; sur un
   téléphone qui en retenait une trentaine, sept morceaux en trois coupures de W9, deux minutes environ,

@@ -342,8 +342,8 @@ internal class AiredReader(private val library: AiredLibrary) {
         /**
          * What is asked about of the break by the logo [guess], none of it past [untilMs]: from
          * [BEFORE_MS] before the logo went, as adverts may begin before the pictures tell it gone,
-         * to as long after it came back; of one sure, which is skipped whole, only that much on
-         * either side of where the logo went and of where it came back, where the skip lands short of
+         * to as long after it came back; of one sure, which is skipped whole, only that much before
+         * where the logo went and on either side of where it came back, where the skip lands short of
          * it (see AdBreaks.guessedBreak).
          */
         fun aboutGuess(guess: Guess, untilMs: Long): List<LongRange> {
