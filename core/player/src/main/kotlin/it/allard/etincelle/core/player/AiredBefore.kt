@@ -245,7 +245,8 @@ internal object AiredBefore {
      * [runs], what aired before (see [runs]): those that touch, or lie no further than [JOIN_MS]
      * apart, as two adverts aired before do about the black between them, or than [BLACKS_JOIN_MS]
      * with nothing between them but what lies within one of [blacks], a break from its second black
-     * to the one before its last (see [SeparatedBreak.range]), where its blacks tell adverts (on M6
+     * to the one before its last (see [SeparatedBreak.range]), or to where its pictures place its end
+     * when sooner, where its blacks tell adverts (on M6
      * from the afternoon of 6 December 2026 into the night, the 22 breaks not placed went from 60
      * skips to 40 so, the 25 gaps joined all adverts or the channel's cards), joined as one, in
      * order, each from its first moment sure to its last, a run's own being [TRIM_MS] in from each

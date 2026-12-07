@@ -160,8 +160,8 @@ private const val UP_NEXT_LEAD_MS = 15_000L
 
 /**
  * The resume point kept for a programme watched to its end on this device: it starts over next time,
- * whatever point the service kept from before, as one a cast's receiver stopped updating once its
- * token ran out.
+ * whatever point the service keeps, as one a cast's receiver stopped updating once its token ran out,
+ * or a newer one of another device: the mark carries no time.
  */
 const val WATCHED_TO_END = -1L
 

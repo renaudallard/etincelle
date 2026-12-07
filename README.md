@@ -201,7 +201,7 @@ Les coupures sont trouvées de quatre façons :
   à trois minutes après son dernier, ce qui a déjà été diffusé est passé sans le demander avec
   **Signalées et presque sûres** : quatre secondes à l'intérieur de chaque bord que rien de sûr ne
   touche, deux passages séparés de deux secondes au plus n'en faisant qu'un, ou de 30 s au plus entre
-  le deuxième noir de la coupure et son avant-dernier (sur M6, une après-midi et une soirée de
+  le deuxième noir de la coupure et son avant-dernier, sans dépasser la fin que ses vignettes placent (sur M6, une après-midi et une soirée de
   coupures non placées passent ainsi en 40 fois au lieu de 60), de dix secondes au moins, et tant
   qu'il en reste cinq à passer. Devant une coupure placée sans doute possible, ce
   qui précède son début, d'une minute avant son premier noir jusqu'à lui ou jusqu'au deuxième quand
@@ -214,7 +214,8 @@ Les coupures sont trouvées de quatre façons :
   touche, à deux secondes près, la prolonge, quand le logo a semblé revenir trop tôt (sur M6, 6
   coupures sur 48 continuaient ainsi de 29 à 114 s, toujours des publicités ou des bandes-annonces de
   la chaîne). Ce qui est retenu l'est par chaîne, sur l'appareil, mais comparé pour toutes ces
-  chaînes, 250 000 valeurs au plus en tout, les plus récentes, et ne sert que trois jours (le fichier
+  chaînes, 250 000 valeurs au plus en tout, celles de la chaîne regardée d'abord puis les plus récentes
+  des autres, et ne sert que trois jours (le fichier
   d'une chaîne qui n'a rien appris depuis trois jours est supprimé à la lecture suivante, en différé,
   d'une de ces chaînes), jamais comparé à la diffusion même de la coupure : cela sert dès les
   premières coupures regardées sur l'une de ces chaînes, et de plus en plus ensuite.
@@ -279,7 +280,8 @@ quand les vignettes montrent l'émission revenue dès son début. Sur un **Chrom
   dans l'application officielle : etincelle part du plus avancé du point que Molotov garde pour le
   profil et de celui de l'appareil, que Molotov peut ignorer (la fin d'une diffusion sur Chromecast),
   et du début quand Molotov le dit terminé ou à moins de 15 s du générique, ou quand il a été vu
-  jusqu'au bout sur cet appareil, quel que soit le point que Molotov a gardé d'avant.
+  jusqu'au bout sur cet appareil, quel que soit le point que Molotov garde, même un point plus récent
+  venu d'un autre appareil.
 - Un programme **pas encore diffusé** indique quand il passera (« Ce programme sera en direct dans
   4 jours. ») au lieu d'un « Regarder » qui échouerait. Sur le téléviseur, sa fiche s'ouvre sur
   son bouton d'enregistrement.

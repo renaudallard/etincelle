@@ -1038,7 +1038,7 @@ internal fun AccessRightsV2WindowDto.toProgramWindow(): ProgramWindow? {
  * the end of a cast that outlived its token, this device what was watched elsewhere). From the
  * beginning when the service says it is over: watched into its credits, which is told at its whole
  * length (a recording's length here is the programme's, its stream can run on), or when this device
- * saw it to its end ([WATCHED_TO_END]), whatever point the service kept from before. A point of the
+ * saw it to its end ([WATCHED_TO_END]), whatever point the service keeps, older or newer. A point of the
  * service's under 10 s, or one it gives no length to judge by, does not count.
  */
 internal fun PlaybackResponse.startFrom(localMs: Long): Long {
