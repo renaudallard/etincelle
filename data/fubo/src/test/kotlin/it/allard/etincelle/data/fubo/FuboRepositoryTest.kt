@@ -687,9 +687,14 @@ class FuboRepositoryTest {
         repo.savePlaybackPosition("VOD_7", 0L)
         assertTrue(progress.positions.isEmpty())
 
-        // Watched to its end here: kept as such.
+        // Watched to its end here: kept as such, through a play begun again and left at once too.
         repo.savePlaybackPosition("VOD_7", WATCHED_TO_END)
         assertEquals(mapOf("p1/VOD_7" to WATCHED_TO_END), progress.positions)
+        repo.savePlaybackPosition("VOD_7", 0L)
+        assertEquals(mapOf("p1/VOD_7" to WATCHED_TO_END), progress.positions)
+        // Played on past ten seconds, it has a point again.
+        repo.savePlaybackPosition("VOD_7", 30_000L)
+        assertEquals(mapOf("p1/VOD_7" to 30_000L), progress.positions)
     }
 
     @Test

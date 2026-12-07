@@ -824,7 +824,13 @@ class FuboRepository(
         // store was just wiped for the next account.
         val own = profileKey(key) ?: return
         progress.clear(key)
-        if (positionMs > 0 || positionMs == WATCHED_TO_END) progress.save(own, positionMs) else progress.clear(own)
+        when {
+            positionMs > 0 || positionMs == WATCHED_TO_END -> progress.save(own, positionMs)
+            // Begun again and left at once, it is still watched to its end here: the service was told
+            // nothing of so short a play, and its older point would come back.
+            progress.read(own) == WATCHED_TO_END -> Unit
+            else -> progress.clear(own)
+        }
     }
 
     override suspend fun reportProgress(source: PlaybackSource, positionMs: Long, durationMs: Long) {

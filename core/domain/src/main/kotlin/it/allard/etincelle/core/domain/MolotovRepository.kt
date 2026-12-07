@@ -134,7 +134,8 @@ interface MolotovRepository {
 
     /**
      * Remembers (or, when [positionMs] is 0, forgets) the resume position for a VOD/replay, or that
-     * it was watched to its end here (WATCHED_TO_END, see PlaybackProgress).
+     * it was watched to its end here (WATCHED_TO_END, see PlaybackProgress), which a play begun again
+     * and left at once (0) does not undo.
      */
     suspend fun savePlaybackPosition(key: String, positionMs: Long)
 
