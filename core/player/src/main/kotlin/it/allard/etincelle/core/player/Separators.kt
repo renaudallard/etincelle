@@ -568,6 +568,9 @@ internal fun DataSource.Factory.frames(segment: Segment): IntArray? {
         DataSourceInputStream(createDataSource(), spec).use { it.readBytes() }
     } catch (e: IOException) {
         null
+    } catch (e: RuntimeException) {
+        // What a manifest gives for an address or a range may be anything, as a negative offset.
+        null
     }
     var bytes = fetch(HEAD_BYTES) ?: return null
     val end = Separators.moofEnd(bytes) ?: return null
