@@ -292,6 +292,12 @@ class AdBreaksTest {
         assertTrue(inLogo.sure && inLogo.skippable && !logoOnly.sure)
         assertEquals(at(19, 3, 4) to at(19, 3, 36), inLogo.startMs to inLogo.endMs)
         assertEquals(logoOnly.askedEndMs to logoOnly.id, inLogo.askedEndMs to inLogo.id)
+        // Still part of it past where it is taken to end (19:07:20), so that gone back into it, it
+        // is left to the button there too.
+        val pastItsEnd = AdBreaks.guessedBreak(at(19, 7, 25), start, live, listOf(logo), emptyList(), listOf(t(19, 7, 0)..t(19, 7, 40)))!!
+        assertTrue(pastItsEnd.sure)
+        assertEquals(at(19, 7, 4) to at(19, 7, 36), pastItsEnd.startMs to pastItsEnd.endMs)
+        assertEquals(logoOnly.id, pastItsEnd.id)
         // In no break at all, it is one of its own.
         val alone = AdBreaks.guessedBreak(at(19, 10, 10), start, live, emptyList(), emptyList(), listOf(t(19, 10, 0)..t(19, 10, 30)))!!
         assertTrue(alone.sure && alone.skippable)
