@@ -103,8 +103,8 @@ data class PlaybackSource(
 
     /**
      * Whether what this live channel airs again is looked for in and about its breaks by the logo,
-     * set against what the channels of [separatedBreaks] kept of theirs: the same adverts air on it,
-     * which has no blacks between its own.
+     * set against what the channels whose breaks the pictures place ([placedBreaks]) kept of theirs:
+     * the same adverts air on it, which has no blacks between its own.
      */
     val airedByLogo: Boolean
         get() = isLive && originChannelId in LOGO_AIRED_CHANNELS

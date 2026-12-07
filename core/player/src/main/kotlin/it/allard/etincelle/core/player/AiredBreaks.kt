@@ -163,7 +163,8 @@ class AiredLibrary(directory: File, channel: String) {
  * (before it, the end of a programme can pass for the break's start, which is not to be kept
  * and found again, even where the pictures begin the break at its first) to where the programme was
  * seen back, and tells what aired before in and about the others, and before and after those (see
- * [AiredBefore]). The headers
+ * [AiredBefore]); on a channel without blacks that airs the same adverts, in and about its breaks
+ * by the logo only (see PlaybackSource.airedByLogo). The headers
  * are read again where [SeparatorBreaks] read them for their blacks, of which it keeps only those.
  * One instance per stream watched; calls to [around] are taken one at a time.
  */
