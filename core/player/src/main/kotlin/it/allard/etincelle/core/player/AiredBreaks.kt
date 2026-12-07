@@ -162,7 +162,7 @@ class AiredLibrary(directory: File, channel: String) {
  * [library] those the pictures placed surely, as far as they placed them, from the second black
  * (before it, the end of a programme can pass for the break's start, which is not to be kept
  * and found again, even where the pictures begin the break at its first) to where the programme was
- * seen back, and tells what aired before in and about the others, and before those (see
+ * seen back, and tells what aired before in and about the others, and before and after those (see
  * [AiredBefore]). The headers
  * are read again where [SeparatorBreaks] read them for their blacks, of which it keeps only those.
  * One instance per stream watched; calls to [around] are taken one at a time.

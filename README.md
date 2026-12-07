@@ -210,7 +210,7 @@ Les coupures sont trouvées de quatre façons :
   à l'intérieur du passage et jamais plus de 45 s avant le premier noir (sur M6, 21 coupures sur 41
   commencent ainsi 25 s plus tôt en général, jusqu'à 41 s) ; ce qui y est reconnu sans la toucher
   est passé comme ailleurs (publicités, carton « publicité », bandes-annonces de la chaîne). Les
-  trois minutes qui suivent sa fin placée sont lues de même : ce qui y a déjà été diffusé et la
+  trois minutes qui suivent sa fin placée sont lues de même (190 ko de plus environ) : ce qui y a déjà été diffusé et la
   touche, à deux secondes près, la prolonge, quand le logo a semblé revenir trop tôt (sur M6, 6
   coupures sur 48 continuaient ainsi de 29 à 114 s, toujours des publicités ou des bandes-annonces de
   la chaîne). Ce qui est retenu l'est par chaîne, sur l'appareil, mais comparé pour toutes ces

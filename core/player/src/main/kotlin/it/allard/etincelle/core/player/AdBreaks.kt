@@ -22,7 +22,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * adverts (see [Separators]): both its ends are then in the adverts, or where its pictures place
  * them (see [PlacedBreaks]), its start sooner where what aired before leads into it (see
  * [AdBreaks.guessedBreak]), and it is sure only once so placed, or over the adverts of one not
- * placed that its blacks alone tell (see [SeparatedBreak.sure]), to their end. A
+ * placed surely that its blacks alone tell (see [SeparatedBreak.sure]), to their end. A
  * skip asked for goes to [askedEndMs], which is [endMs] but where such a break lies in one by the
  * logo that is taken to end later (see [AdBreaks.askedEnd]), or where it is such adverts of a break
  * that goes on. [markedEndMs] is where the stream's mark

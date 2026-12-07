@@ -54,7 +54,7 @@ internal object PlacedBreaks {
     // programme's opening and a break was placed 20 s into it; the 13 other breaks placed by one
     // under 30, on M6 and Gulli, landed before the programme, most in the adverts. Not a marked
     // break's tail: the 12 so ended by one under 30 on TF1 and TFX, of 256, ended in the adverts.
-    // Nor are the adverts a break's blacks alone tell sure by a show's own logo learnt weaker.
+    // The adverts a break's blacks alone tell are sure whatever logo was learnt (see live).
     const val PLACING_LOGO = 30.0
 
     // A break placed by its pictures must have the logo away within this long of its second black:
@@ -493,7 +493,8 @@ internal object PlacedBreaks {
     // chance, as the break's own first; nor to the black after the break's last, which may be the
     // programme's. What lies between two chains, longer or other than an advert's slot, may be
     // anything, as a piece of programme that a show's logo does not tell from the adverts, and is
-    // not theirs. On M6 in December 2026, the 17 breaks read by a show's logo that its pictures
+    // not theirs, but where it lasts no longer than AiredBefore.BLACKS_JOIN_MS within the break's
+    // blacks (see AiredBefore.sure). On M6 in December 2026, the 17 breaks read by a show's logo that its pictures
     // agreed with held 12 such gaps, 33 to 88 s long, all of them adverts by their pictures: the
     // chains held 57 % of what lay between each break's second black and the end of its last
     // advert. On the 559 breaks the channel's logo placed there and on the other channels read by
