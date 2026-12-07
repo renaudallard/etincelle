@@ -69,6 +69,9 @@ class SeriesPageTest {
 
         assertNull(page.episodeButton)
         assertEquals("Gastronomie • 5 saisons", page.subtitle)
+        // Nor does a button whose id is not text.
+        val boxed = """{"type":"button","id":{"name":"id-play-mre-button"},"text":"Reprendre","actions":[]}"""
+        assertEquals("Gastronomie • 5 saisons", detail("Gastronomie • 5 saisons", "$boxed,$record").subtitle)
     }
 
     @Test

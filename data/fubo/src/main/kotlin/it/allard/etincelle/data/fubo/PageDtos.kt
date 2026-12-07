@@ -106,12 +106,12 @@ data class MetadataDto(
 // items of a "record options" dropdown (id "id-record-options-…") on a live-channel page. Either way,
 // each carries the api_call (endpoint url + payload) that schedules the recording.
 // A series page also has its own button there to watch its episode of the moment (id
-// "id-play-mre-button"), a navigation to that episode's page. Its words and actions are taken as they
-// come: no page is to be refused over a button it can do without.
+// "id-play-mre-button"), a navigation to that episode's page. Its id, words and actions are taken as
+// they come: no page is to be refused over a button it can do without.
 @JsonClass(generateAdapter = true)
 data class CtaDto(
     @Json(name = "action_items") val actionItems: List<CtaActionItemDto>?,
-    val id: String? = null,
+    val id: Any? = null,
     val text: Any? = null,
     val actions: Any? = null,
 )
