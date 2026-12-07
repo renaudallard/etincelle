@@ -309,6 +309,13 @@ class AdBreaksTest {
         assertTrue(lead.sure)
         assertEquals(at(19, 2, 44) to at(19, 3, 6), lead.startMs to lead.endMs)
         assertEquals(byBlacks.id, lead.id)
+        // Begun further before the break than it can begin, it keeps its own id as the playhead
+        // nears the break: gone back into, it stays gone back into.
+        val early = listOf(t(19, 1, 58)..t(19, 2, 30))
+        val farther = AdBreaks.guessedBreak(at(19, 2, 5), start, live, emptyList(), listOf(blacks), early)!!
+        val nearer = AdBreaks.guessedBreak(at(19, 2, 15), start, live, emptyList(), listOf(blacks), early)!!
+        assertEquals(t(19, 2, 2) - 45_000, farther.id)
+        assertEquals(farther.id, nearer.id)
         // In a break the logo guesses surely, that one is skipped whole.
         val guessedSure = Guess(logo.range, sure = true)
         val inSure = AdBreaks.guessedBreak(at(19, 6, 50), start, live, listOf(guessedSure), listOf(told), listOf(t(19, 6, 40)..t(19, 7, 10)))!!

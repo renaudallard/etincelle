@@ -345,7 +345,10 @@ class AdBreaks {
                     val whole = if (span != null) asked ?: (until(span) - start) else guess?.let { liveEnd(it, placed) - start }
                     val leads = span ?: spans.firstOrNull { at >= it.firstMs - SEPARATED_LEAD_MS - start && at < it.range.last - start }
                     val within = guess ?: guessed.firstOrNull { adverts.first < it.range.last && adverts.last > it.range.first }
-                    val id = leads?.let { it.firstMs - SEPARATED_LEAD_MS } ?: minOf(within?.range?.first ?: Long.MAX_VALUE, adverts.first - SEPARATED_LEAD_MS)
+                    // One begun before the break it leads to can begin, its first black less
+                    // SEPARATED_LEAD_MS, keeps its own id as the playhead nears that break.
+                    val led = leads?.let { it.firstMs - SEPARATED_LEAD_MS }?.takeIf { adverts.first >= it }
+                    val id = led ?: minOf(within?.range?.first ?: Long.MAX_VALUE, adverts.first - SEPARATED_LEAD_MS)
                     return liveBreak(at, live, adverts.first - start, to, id, guessed = true, sure = true, separated = true, askedTo = maxOf(whole?.takeIf { it <= live - LIVE_MARGIN_MS } ?: to, to))
                 }
             }
