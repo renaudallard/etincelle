@@ -187,8 +187,13 @@ Les coupures sont trouvées de quatre façons :
   l'en-tête des segments de la plus petite qualité (4 ko par segment, environ 400 ko par coupure, un
   peu plus autour de celles qui ne sont pas placées, une fois quelque chose retenu), du deuxième noir à la fin placée. Une publicité, une bande-annonce ou un carton de la chaîne rediffusés
   donnent des images dont la taille monte et descend de la même façon, ce qu'une émission ne fait
-  jamais deux fois : neuf secondes de suite semblables à un passage retenu, au même décalage, désignent
-  une rediffusion, sur cette chaîne ou une autre : les mêmes publicités passent sur plusieurs
+  jamais deux fois : neuf secondes de suite semblables à un passage retenu, au même décalage, et
+  d'images de tailles proches en moyenne (à 5/16 de logarithme près, environ 37 % : une scène
+  d'émission peut monter et descendre comme une publicité, rarement avec des images de la même
+  taille ; sur une journée de W9, 6ter et TF1, cela écarte les 24 scènes d'émissions qui
+  ressemblaient ainsi à une publicité, pour un point au plus de la part reconnue des coupures, là
+  comme sur les chaînes à noirs, sauf AB 1 : cinq points, sur trois coupures), désignent une
+  rediffusion, sur cette chaîne ou une autre : les mêmes publicités passent sur plusieurs
   chaînes et donnent les mêmes tailles d'images (celles de M6 reconnaissent 74 % des coupures de
   Paris Première, 69 % de celles d'AB 1 et 68 % de celles d'Automoto, sans rien des émissions).
   Dans une coupure que les vignettes n'ont pas placée, ou pas encore (seul le logo

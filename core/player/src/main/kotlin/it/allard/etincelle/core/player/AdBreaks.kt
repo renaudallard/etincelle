@@ -115,7 +115,8 @@ class AdBreaks {
 
     /**
      * What the live channel being played airs again about the playhead, by the sizes of its frames
-     * (see [AiredReader]), as [AiredBefore.runs] gives it: none before any was found.
+     * (see [AiredReader]), as [AiredBefore.runs] gives it and [AiredBefore.same] keeps it: none
+     * before any was found.
      */
     internal var aired: List<LongRange> = emptyList()
 

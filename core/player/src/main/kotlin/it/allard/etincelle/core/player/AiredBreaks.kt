@@ -189,13 +189,13 @@ internal class AiredReader(private val library: AiredLibrary) {
     /**
      * What aired before in and about the [breaks] of the stream [dash] describes that are near
      * [atMs], the playhead, and not placed surely, from [BEFORE_MS] before the first black of each
-     * to [AFTER_MS] past where its blacks end it, as [AiredBefore.runs] gives it, with the live
-     * point at [liveMs] (ms since 1970); of one placed surely, only what lies before where it is
-     * placed from and after where it is placed to (see [about]), set against what this channel or
-     * another kept (see [AiredLibrary.all]). Reads the segments it
-     * still needs, one that cannot be read asked for again as [SeparatorBreaks.again] has it, and
-     * asks about the windows not asked about yet for [BUDGET_MS] at the most, the rest at the next
-     * calls: for an IO thread.
+     * to [AFTER_MS] past where its blacks end it, as [AiredBefore.runs] gives it and
+     * [AiredBefore.same] keeps it, with the live point at [liveMs] (ms since 1970); of one placed
+     * surely, only what lies before where it is placed from and after where it is placed to (see
+     * [about]), set against what this channel or another kept (see [AiredLibrary.all]). Reads the
+     * segments it still needs, one that cannot be read asked for again as [SeparatorBreaks.again]
+     * has it, and asks about the windows not asked about yet for [BUDGET_MS] at the most, the rest
+     * at the next calls: for an IO thread.
      */
     suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, breaks: List<SeparatedBreak>): List<LongRange> = lock.withLock {
         val untilMs = liveMs - NOT_YET_MS
@@ -273,7 +273,7 @@ internal class AiredReader(private val library: AiredLibrary) {
             if (SystemClock.elapsedRealtime() - began > BUDGET_MS) break
         }
         val frameMs = pieces.firstOrNull()?.frameMs ?: return@withLock emptyList()
-        AiredBefore.runs(hits, frameMs)
+        AiredBefore.runs(hits, frameMs).filter { AiredBefore.same(it, pieces, known) }.map { it.span }
     }
 
     // The segments read, those in a row joined as one stretch each.

@@ -18,7 +18,7 @@ import kotlin.math.sqrt
  * key frame that opens a segment taken as a P), which follows what the pictures hold and not how
  * each frame was encoded. A window of it, [WINDOW_MS] long, is alike another by their correlation;
  * [RUN] windows in a row, [EVERY_MS] apart, each [ALIKE] alike to one earlier stretch at the same
- * shift within [SHIFT] frames, aired before with it.
+ * shift within [SHIFT] frames, and of frames as large on average (see [same]), aired before with it.
  *
  * Over four hours of M6, Gulli, TIJI and Paris Première in December 2026 (24 breaks), set against
  * what the other breaks of each channel held between their first black and where the channel's
@@ -42,6 +42,14 @@ internal object AiredBefore {
     // adverts there may have a short programme between them, up to [Separators.WIDE_GAP_MS], which
     // the pictures do not tell from adverts where only a show's logo was learnt.
     const val BLACKS_JOIN_MS = 30_000L
+
+    // How far apart on average the values of a run and those of what it aired as may lie (see
+    // [same]): over a day of W9, 6ter and TF1 in December 2026 set against the adverts of seven
+    // channels found by their blacks, the 24 runs in programme lay 5.6 to 19.5 apart, those of
+    // adverts 1.1 to 4.4 but a few up to 9.8; 5 or less took a point at most of the break time
+    // recognised there, and on the seven set against each other, but for AB 1, five over three
+    // breaks.
+    const val LEVEL = 5.0
 
     // A value is the logarithm times this, in a byte: sixteenths tell as much as the logarithm does.
     private const val SCALE = 16.0
@@ -97,6 +105,9 @@ internal object AiredBefore {
 
     /** [stretch] holds a window like the one asked about, [shiftMs] after it. */
     class Hit(val stretch: Long, val shiftMs: Long)
+
+    /** What aired before over [span], as [stretch] holds it [shiftMs] later (see [runs]). */
+    class Run(val span: LongRange, val stretch: Long, val shiftMs: Long)
 
     /**
      * The values of segments in a row, each given as the sizes of its frames (see [AiredBefore]):
@@ -170,22 +181,22 @@ internal object AiredBefore {
      * What aired before by [windows], the hits of each window by where it begins (see [hits]), at a
      * value each [frameMs]: from the first window of a run to the end of its last, a run being
      * [RUN] windows or more in a row, [EVERY_MS] apart, that hit the same stretch at the same
-     * shift within [SHIFT] frames of the first's.
+     * shift within [SHIFT] frames of the first's, with that stretch and its first shift.
      */
-    fun runs(windows: SortedMap<Long, List<Hit>>, frameMs: Double): List<LongRange> {
+    fun runs(windows: SortedMap<Long, List<Hit>>, frameMs: Double): List<Run> {
         val everyMs = (every(frameMs) * frameMs).roundToLong()
         val lengthMs = (window(frameMs) * frameMs).roundToLong()
         val within = (SHIFT * frameMs).roundToLong() + 1
         // Of each stretch hit, the run going on: where it began, where its last window does, its
         // first shift and how many windows it has.
-        class Run(val fromMs: Long, var lastMs: Long, val shiftMs: Long, var count: Int)
-        val going = HashMap<Long, Run>()
-        val out = ArrayList<LongRange>()
-        fun close(run: Run) {
-            if (run.count >= RUN) out += run.fromMs..run.lastMs + lengthMs
+        class Going(val fromMs: Long, var lastMs: Long, val shiftMs: Long, var count: Int)
+        val going = HashMap<Long, Going>()
+        val out = ArrayList<Run>()
+        fun close(stretch: Long, run: Going) {
+            if (run.count >= RUN) out += Run(run.fromMs..run.lastMs + lengthMs, stretch, run.shiftMs)
         }
         for ((atMs, hits) in windows) {
-            val next = HashMap<Long, Run>()
+            val next = HashMap<Long, Going>()
             for (hit in hits) {
                 val run = going.remove(hit.stretch)
                 if (run != null && abs(atMs - run.lastMs - everyMs) <= 1 && abs(hit.shiftMs - run.shiftMs) <= within) {
@@ -193,17 +204,41 @@ internal object AiredBefore {
                     run.count++
                     next[hit.stretch] = run
                 } else {
-                    run?.let(::close)
-                    next[hit.stretch] = Run(atMs, atMs, hit.shiftMs, 1)
+                    run?.let { close(hit.stretch, it) }
+                    next[hit.stretch] = Going(atMs, atMs, hit.shiftMs, 1)
                 }
             }
-            going.values.forEach(::close)
+            for ((stretch, run) in going) close(stretch, run)
             going.clear()
             going.putAll(next)
         }
-        going.values.forEach(::close)
-        return out.sortedBy { it.first }
+        for ((stretch, run) in going) close(stretch, run)
+        return out.sortedBy { it.span.first }
     }
+
+    /**
+     * Whether [run] (see [runs]), found in the stretches read [here], is the same pictures aired
+     * again and not a shape alike by chance: its values no further on average than [LEVEL] from
+     * those of the stretch of [library] it hit, at the shift of its first window. Encoded again,
+     * the same pictures come out with frames of much the same sizes; a scene of a programme alike
+     * an advert in shape seldom is in size too. False where either does not hold a window of it,
+     * as one no longer kept.
+     */
+    fun same(run: Run, here: List<Stretch>, library: List<Stretch>): Boolean {
+        val there = library.firstOrNull { it.startMs == run.stretch } ?: return false
+        val piece = here.firstOrNull { run.span.first >= it.startMs && run.span.first < it.endMs } ?: return false
+        val i = index(piece, run.span.first)
+        val j = index(there, run.span.first + run.shiftMs)
+        if (i < 0 || j < 0) return false
+        val count = minOf(index(piece, run.span.last) - i, piece.values.size - i, there.values.size - j)
+        if (count < window(piece.frameMs)) return false
+        var apart = 0L
+        for (k in 0 until count) apart += abs((piece.values[i + k].toInt() and 0xFF) - (there.values[j + k].toInt() and 0xFF))
+        return apart <= LEVEL * count
+    }
+
+    // The value of [stretch] at [whenMs], as [timeOf] has it.
+    private fun index(stretch: Stretch, whenMs: Long): Int = ((whenMs / stretch.frameMs).roundToLong() - (stretch.startMs / stretch.frameMs).roundToLong()).toInt()
 
     /**
      * What is sure of [chains], stretches known to the moment (see [PlacedBreaks.live]), and

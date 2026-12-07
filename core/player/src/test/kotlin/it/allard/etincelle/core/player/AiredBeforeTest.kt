@@ -27,11 +27,12 @@ class AiredBeforeTest {
 
     private fun stretch(startMs: Long, sizes: IntArray) = AiredBefore.Stretch(startMs, 40.0, AiredBefore.values(sizes.toList().chunked(96).map { it.toIntArray() }))
 
-    // What aired before in `query` by `library`, every window of it asked about.
+    // What aired before in `query` by `library`, every window of it asked about, as the reader
+    // keeps it.
     private fun aired(query: AiredBefore.Stretch, library: List<AiredBefore.Stretch>): List<LongRange> {
         val windows = TreeMap<Long, List<AiredBefore.Hit>>()
         for (at in AiredBefore.starts(query)) windows[AiredBefore.timeOf(query, at)] = AiredBefore.hits(query, at, library)
-        return AiredBefore.runs(windows, query.frameMs)
+        return AiredBefore.runs(windows, query.frameMs).filter { AiredBefore.same(it, listOf(query), library) }.map { it.span }
     }
 
     @Test
@@ -102,19 +103,42 @@ class AiredBeforeTest {
         fun windows(vararg hits: Pair<Long, Long?>) = TreeMap<Long, List<AiredBefore.Hit>>().apply {
             for ((atMs, shift) in hits) this[atMs] = if (shift == null) emptyList() else listOf(AiredBefore.Hit(1, shift))
         }
+        fun spans(windows: TreeMap<Long, List<AiredBefore.Hit>>) = AiredBefore.runs(windows, 40.0).map { it.span }
         val six: List<Pair<Long, Long?>> = (0L until 6).map { it * 1_000 to 500_000L }
-        assertEquals(listOf(0L..9_000L), AiredBefore.runs(windows(*six.toTypedArray()), 40.0))
-        assertEquals(emptyList<LongRange>(), AiredBefore.runs(windows(*six.drop(1).toTypedArray()), 40.0))
+        assertEquals(listOf(0L..9_000L), spans(windows(*six.toTypedArray())))
+        assertEquals(emptyList<LongRange>(), spans(windows(*six.drop(1).toTypedArray())))
         // Two frames off the first's shift goes on, three does not; nor does a window missing, or
         // one that hit nothing.
-        assertEquals(listOf(0L..9_000L), AiredBefore.runs(windows(*six.dropLast(1).toTypedArray(), 5_000L to 500_080L), 40.0))
-        assertEquals(emptyList<LongRange>(), AiredBefore.runs(windows(*six.dropLast(1).toTypedArray(), 5_000L to 500_121L), 40.0))
-        assertEquals(emptyList<LongRange>(), AiredBefore.runs(windows(*(six.take(3) + six.drop(3).map { it.first + 1_000 to it.second }).toTypedArray()), 40.0))
-        assertEquals(emptyList<LongRange>(), AiredBefore.runs(windows(*(six.take(3) + (3_000L to null) + six.drop(3).map { it.first + 1_000 to it.second }).toTypedArray()), 40.0))
-        // Two stretches hit by the same windows each make their own run.
+        assertEquals(listOf(0L..9_000L), spans(windows(*six.dropLast(1).toTypedArray(), 5_000L to 500_080L)))
+        assertEquals(emptyList<LongRange>(), spans(windows(*six.dropLast(1).toTypedArray(), 5_000L to 500_121L)))
+        assertEquals(emptyList<LongRange>(), spans(windows(*(six.take(3) + six.drop(3).map { it.first + 1_000 to it.second }).toTypedArray())))
+        assertEquals(emptyList<LongRange>(), spans(windows(*(six.take(3) + (3_000L to null) + six.drop(3).map { it.first + 1_000 to it.second }).toTypedArray())))
+        // Two stretches hit by the same windows each make their own run, with the stretch and the
+        // shift of its first window.
         val both = TreeMap<Long, List<AiredBefore.Hit>>()
-        for (k in 0L until 8) both[k * 1_000] = listOfNotNull(AiredBefore.Hit(1, 0), AiredBefore.Hit(2, 90_000).takeIf { k >= 2 })
-        assertEquals(listOf(0L..11_000L, 2_000L..11_000L), AiredBefore.runs(both, 40.0))
+        for (k in 0L until 8) both[k * 1_000] = listOfNotNull(AiredBefore.Hit(1, 0), AiredBefore.Hit(2, 90_000 + (k + 1) % 2 * 40).takeIf { k >= 2 })
+        assertEquals(listOf(0L..11_000L, 2_000L..11_000L), spans(both))
+        assertEquals(listOf(1L to 0L, 2L to 90_040L), AiredBefore.runs(both, 40.0).map { it.stretch to it.shiftMs })
+    }
+
+    @Test
+    fun `alike in shape but not in frame sizes is not what aired before`() {
+        // The same frames a fifth larger, as another encoding may have them, come out three steps
+        // up; half again as large, six and a half: a shape alike only.
+        val sizes = frames(7, 2000, 1)
+        val library = stretch(1_000_000_000_000L, sizes)
+        fun scaled(by: Double) = stretch(1_000_003_600_000L, IntArray(sizes.size) { (sizes[it] * by).toInt() })
+        assertEquals(1, aired(scaled(1.2), listOf(library)).size)
+        assertEquals(emptyList<LongRange>(), aired(scaled(1.5), listOf(library)))
+        // Nor is a run whose stretch is no longer kept, or whose own pictures are not.
+        val query = scaled(1.0)
+        val windows = TreeMap<Long, List<AiredBefore.Hit>>()
+        for (at in AiredBefore.starts(query)) windows[AiredBefore.timeOf(query, at)] = AiredBefore.hits(query, at, listOf(library))
+        val run = AiredBefore.runs(windows, 40.0).single()
+        assertTrue(AiredBefore.same(run, listOf(query), listOf(library)))
+        assertTrue(!AiredBefore.same(run, listOf(query), emptyList()))
+        assertTrue(!AiredBefore.same(run, emptyList(), listOf(library)))
+        assertTrue(!AiredBefore.same(run, listOf(AiredBefore.Stretch(query.startMs + 60_000, 40.0, query.values)), listOf(library)))
     }
 
     @Test
@@ -152,4 +176,5 @@ class AiredBeforeTest {
         // A chain and a run so too.
         assertEquals(listOf(90_000L..110_000L, 119_000L..136_000L), AiredBefore.sure(listOf(90_000L..110_000L), listOf(115_000L..140_000L)))
         assertEquals(listOf(90_000L..136_000L), AiredBefore.sure(listOf(90_000L..110_000L), listOf(115_000L..140_000L), listOf(80_000L..150_000L)))
-    }}
+    }
+}
