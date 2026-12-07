@@ -285,6 +285,13 @@ class AdBreaksTest {
         assertTrue(after.sure && after.skippable)
         assertEquals(at(19, 6, 44) to at(19, 7, 6), after.startMs to after.endMs)
         assertEquals(trailers.askedEndMs to trailers.id, after.askedEndMs to after.id)
+        // In a break by the logo alone, as on W9 and 6ter, which have no blacks: part of that one,
+        // the button going as far as for it.
+        val logoOnly = AdBreaks.guessedBreak(at(19, 3, 10), start, live, listOf(logo), emptyList())!!
+        val inLogo = AdBreaks.guessedBreak(at(19, 3, 10), start, live, listOf(logo), emptyList(), listOf(t(19, 3, 0)..t(19, 3, 40)))!!
+        assertTrue(inLogo.sure && inLogo.skippable && !logoOnly.sure)
+        assertEquals(at(19, 3, 4) to at(19, 3, 36), inLogo.startMs to inLogo.endMs)
+        assertEquals(logoOnly.askedEndMs to logoOnly.id, inLogo.askedEndMs to inLogo.id)
         // In no break at all, it is one of its own.
         val alone = AdBreaks.guessedBreak(at(19, 10, 10), start, live, emptyList(), emptyList(), listOf(t(19, 10, 0)..t(19, 10, 30)))!!
         assertTrue(alone.sure && alone.skippable)

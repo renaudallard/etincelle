@@ -7,6 +7,7 @@ import java.io.File
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -132,6 +133,14 @@ class AiredLibraryTest {
         assertEquals(listOf(156_000L..216_000L, 388_000L..568_000L), AiredReader.about(found.copy(placed = 216_000L..388_000L), 900_000L))
         assertEquals(listOf(156_000L..232_000L, 388_000L..400_000L), AiredReader.about(found.copy(placed = 232_000L..388_000L), 400_000L))
         assertEquals(listOf(156_000L..232_000L), AiredReader.about(found.copy(placed = 232_000L..388_000L), 300_000L))
+    }
+
+    @Test
+    fun `a break by the logo is asked about a minute either side of it`() {
+        assertEquals(40_000L..460_000L, AiredReader.aboutGuess(100_000L..400_000L, 1_000_000L))
+        // None of it past where the live point allows, and nothing before any of it is there.
+        assertEquals(40_000L..300_000L, AiredReader.aboutGuess(100_000L..400_000L, 300_000L))
+        assertNull(AiredReader.aboutGuess(100_000L..400_000L, 30_000L))
     }
 
     @Test

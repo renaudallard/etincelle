@@ -218,7 +218,13 @@ Les coupures sont trouvées de quatre façons :
   des autres, et ne sert que trois jours (le fichier
   d'une chaîne qui n'a rien appris depuis trois jours est supprimé à la lecture suivante, en différé,
   d'une de ces chaînes), jamais comparé à la diffusion même de la coupure : cela sert dès les
-  premières coupures regardées sur l'une de ces chaînes, et de plus en plus ensuite.
+  premières coupures regardées sur l'une de ces chaînes, et de plus en plus ensuite. Sur W9 et 6ter,
+  qui n'ont pas de noirs entre leurs publicités mais diffusent celles de ces chaînes, ce qu'elles ont
+  retenu est cherché de même autour de leurs coupures devinées par le logo, d'une minute avant son
+  départ à une minute après son retour : ce qui y a déjà été diffusé est passé sans le demander avec
+  **Signalées et presque sûres**, morceau par morceau (sur une journée de décembre 2026, 36 à 77 % du
+  temps de leurs coupures, 59 à 77 % l'après-midi et le soir, et rien de leurs émissions que la taille
+  des images n'écarte).
 - **Logo de la chaîne**, dans les vignettes que le service garde de chaque chaîne (les autres chaînes,
   sauf Arte, qui n'a pas de publicité) : une estimation, proposée dès le départ du logo, ou dès le
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces

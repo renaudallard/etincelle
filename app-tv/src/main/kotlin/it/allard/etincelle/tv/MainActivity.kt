@@ -1241,10 +1241,11 @@ private fun TvPlayerSurface(
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followSeparators(player, Timeline.Window(), played) }
     }
     // And, where the pictures place those, what the channel airs again: learnt from the breaks they
-    // place, kept from one viewing to the next.
+    // place, kept from one viewing to the next; on W9 and 6ter, what those channels learnt.
     LaunchedEffect(source, lifecycle) {
         val channel = source.originChannelId
-        if (!source.separatedBreaks || !source.placedBreaks || channel == null) return@LaunchedEffect
+        val followed = source.separatedBreaks && source.placedBreaks || source.airedByLogo
+        if (!followed || channel == null) return@LaunchedEffect
         val library = AiredLibrary(java.io.File(view.context.filesDir, "aired"), channel)
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followAired(player, Timeline.Window(), library) }
     }

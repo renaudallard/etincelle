@@ -193,19 +193,24 @@ internal class AiredReader(private val library: AiredLibrary) {
      * to [AFTER_MS] past where its blacks end it, as [AiredBefore.runs] gives it and
      * [AiredBefore.same] keeps it, with the live point at [liveMs] (ms since 1970); of one placed
      * surely, only what lies before where it is placed from and after where it is placed to (see
-     * [about]), set against what this channel or another kept (see [AiredLibrary.all]). Reads the
-     * segments it still needs, one that cannot be read asked for again as [SeparatorBreaks.again]
-     * has it, and asks about the windows not asked about yet for [BUDGET_MS] at the most, the rest
-     * at the next calls: for an IO thread.
+     * [about]), set against what this channel or another kept (see [AiredLibrary.all]); on a
+     * channel without blacks, in and about those of its breaks by the logo, [guesses], near the
+     * playhead (see [aboutGuess]). Reads the segments it still needs, one that cannot be read asked
+     * for again as [SeparatorBreaks.again] has it, and asks about the windows not asked about yet
+     * for [BUDGET_MS] at the most, the rest at the next calls: for an IO thread.
      */
-    suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, breaks: List<SeparatedBreak>): List<LongRange> = lock.withLock {
+    suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, breaks: List<SeparatedBreak>, guesses: List<LongRange> = emptyList()): List<LongRange> = lock.withLock {
         val untilMs = liveMs - NOT_YET_MS
         val now = SystemClock.elapsedRealtime()
         val near = breaks.filter { maxOf(it.range.last, it.placed?.last ?: 0L) > atMs - FAR_MS && it.firstMs < atMs + FAR_MS }
         val sure = near.filter { it.placed != null && !it.weak }
         val toLearn = sure.mapNotNull { s -> s.placed?.let { s.range.first..it.last } }.filter { it.first !in learnt && it.last <= untilMs }
         // Nothing is asked about while nothing is kept to set it against: only what is to be learnt is read.
-        val asked = if (library.all().isEmpty()) emptyList() else near.flatMap { about(it, untilMs) }
+        val asked = if (library.all().isEmpty()) {
+            emptyList()
+        } else {
+            near.flatMap { about(it, untilMs) } + guesses.filter { it.last > atMs - FAR_MS && it.first < atMs + FAR_MS }.mapNotNull { aboutGuess(it, untilMs) }
+        }
         val listed = (toLearn + asked).flatMap { SeparatorBreaks.segments(dash, it.first, it.last) }
         val lowest = listed.minOfOrNull { it.height }
         // None older than what is kept: it would be dropped below, and read again at each call.
@@ -333,6 +338,14 @@ internal class AiredReader(private val library: AiredLibrary) {
             return asked.map { it.first..minOf(it.last, untilMs) }.filter { it.first <= it.last }
         }
 
+        /**
+         * What is asked about of the break by the logo [guess], none of it past [untilMs]: from
+         * [BEFORE_MS] before the logo went, as adverts may begin before the pictures tell it gone,
+         * to as long after it came back; null where none of it is yet.
+         */
+        fun aboutGuess(guess: LongRange, untilMs: Long): LongRange? =
+            (guess.first - BEFORE_MS..minOf(guess.last + BEFORE_MS, untilMs)).takeIf { it.first <= it.last }
+
         private const val AT_ONCE = 6
 
         // Kept as long as the blacks are (see SeparatorBreaks), and read half as far from the
@@ -364,8 +377,10 @@ private const val AIRED_EVERY_MS = 4_000L
 /**
  * Has this skipper learn into [library] what the channel [player] plays airs in its breaks, and
  * tell what of it airs again (see [AiredReader]), while it is watched behind the live point, for
- * [AdSkipper.tick] to skip. Only for a channel whose breaks by the blacks are placed: see
- * PlaybackSource.placedBreaks. Never returns; to be cancelled with the screen.
+ * [AdSkipper.tick] to skip. Only for a channel whose breaks by the blacks are placed (see
+ * PlaybackSource.placedBreaks), or one whose breaks by the logo air the same adverts (see
+ * PlaybackSource.airedByLogo), which learns nothing of its own. Never returns; to be cancelled with
+ * the screen.
  */
 suspend fun AdSkipper.followAired(player: Player, window: Timeline.Window, library: AiredLibrary) {
     val reader = AiredReader(library)
@@ -374,8 +389,10 @@ suspend fun AdSkipper.followAired(player: Player, window: Timeline.Window, libra
         val at = LivePlayback.playheadEpochMs(player, window)
         val behind = LivePlayback.behindLiveEdgeMs(player, window)
         if (dash != null && at != null && behind > AIRED_BEHIND_MS) {
-            val standing = standing(player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource)
-            aired(withContext(Dispatchers.IO) { reader.around(dash, at, at + behind, standing) })
+            val source = player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource
+            val standing = standing(source)
+            val guesses = if (source?.airedByLogo == true) guessedRanges() else emptyList()
+            aired(withContext(Dispatchers.IO) { reader.around(dash, at, at + behind, standing, guesses) })
         }
         delay(AIRED_EVERY_MS)
     }

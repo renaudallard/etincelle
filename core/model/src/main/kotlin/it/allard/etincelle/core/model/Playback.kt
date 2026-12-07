@@ -100,6 +100,14 @@ data class PlaybackSource(
      */
     val placedBreaks: Boolean
         get() = if (isLive) separatedBreaks && originChannelId in LIVE_PLACED_CHANNELS else originRecordingAssetId != null && recordingChannelId in PLACED_CHANNELS
+
+    /**
+     * Whether what this live channel airs again is looked for in and about its breaks by the logo,
+     * set against what the channels of [separatedBreaks] kept of theirs: the same adverts air on it,
+     * which has no blacks between its own.
+     */
+    val airedByLogo: Boolean
+        get() = isLive && originChannelId in LOGO_AIRED_CHANNELS
 }
 
 // TF1, TMC, TFX, TF1 Séries Films, LCI, France 2, 3 and 5: their streams mark their breaks.
@@ -128,6 +136,11 @@ private val PLACED_CHANNELS = setOf("600021", "600045", "602425")
 // it. Not Toute l'Histoire, whose documentaries can open with the logo hidden for 20 s or more under
 // an animation or their credits (one of 27 placed from 1 to 3 December landed 8 s into the opening).
 private val LIVE_PLACED_CHANNELS = setOf("600021", "600045", "600058", "600137", "600138", "600006", "600027")
+
+// W9 and 6ter: over a day of December 2026 set against the adverts of the channels above, 36 to 77 %
+// of their break time aired before, 59 to 77 % in the afternoon and evening, and in their programme
+// nothing longer than 9 s that the frame sizes did not rule out (see AiredBefore.LEVEL).
+private val LOGO_AIRED_CHANNELS = setOf("600051", "600044")
 
 /**
  * The service's sheets of pictures of a recording, one every [intervalMs], for one whose stream has
