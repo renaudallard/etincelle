@@ -1109,10 +1109,11 @@ private fun PlayerSurface(
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followSeparators(currentPlayer, Timeline.Window(), played) }
     }
     // And, where the pictures place those, what the channel airs again: learnt from the breaks they
-    // place, kept from one viewing to the next; on W9 and 6ter, what those channels learnt.
+    // place, kept from one viewing to the next; on W9 and 6ter, what those channels learnt, only where
+    // it is skipped unasked.
     LaunchedEffect(currentPlayer, source, lifecycle) {
         val channel = source.originChannelId
-        val followed = source.separatedBreaks && source.placedBreaks || source.airedByLogo
+        val followed = source.separatedBreaks && source.placedBreaks || source.airedByLogo && adSkipper.skipsSure
         if (currentPlayer !is ExoPlayer || !followed || channel == null) return@LaunchedEffect
         val library = AiredLibrary(java.io.File(view.context.filesDir, "aired"), channel)
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followAired(currentPlayer, Timeline.Window(), library) }

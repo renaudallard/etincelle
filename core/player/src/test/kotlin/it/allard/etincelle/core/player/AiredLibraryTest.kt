@@ -7,7 +7,6 @@ import java.io.File
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -136,11 +135,16 @@ class AiredLibraryTest {
     }
 
     @Test
-    fun `a break by the logo is asked about a minute either side of it`() {
-        assertEquals(40_000L..460_000L, AiredReader.aboutGuess(100_000L..400_000L, 1_000_000L))
+    fun `a break by the logo is asked about a minute either side of it, a sure one only there`() {
+        val unsure = Guess(100_000L..400_000L)
+        assertEquals(listOf(40_000L..460_000L), AiredReader.aboutGuess(unsure, 1_000_000L))
         // None of it past where the live point allows, and nothing before any of it is there.
-        assertEquals(40_000L..300_000L, AiredReader.aboutGuess(100_000L..400_000L, 300_000L))
-        assertNull(AiredReader.aboutGuess(100_000L..400_000L, 30_000L))
+        assertEquals(listOf(40_000L..300_000L), AiredReader.aboutGuess(unsure, 300_000L))
+        assertEquals(emptyList<LongRange>(), AiredReader.aboutGuess(unsure, 30_000L))
+        // Skipped whole, a sure one only about where the logo went and came back.
+        val sure = Guess(100_000L..400_000L, sure = true)
+        assertEquals(listOf(40_000L..100_000L, 340_000L..460_000L), AiredReader.aboutGuess(sure, 1_000_000L))
+        assertEquals(listOf(40_000L..100_000L), AiredReader.aboutGuess(sure, 300_000L))
     }
 
     @Test

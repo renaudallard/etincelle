@@ -199,7 +199,7 @@ internal class AiredReader(private val library: AiredLibrary) {
      * for again as [SeparatorBreaks.again] has it, and asks about the windows not asked about yet
      * for [BUDGET_MS] at the most, the rest at the next calls: for an IO thread.
      */
-    suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, breaks: List<SeparatedBreak>, guesses: List<LongRange> = emptyList()): List<LongRange> = lock.withLock {
+    suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, breaks: List<SeparatedBreak>, guesses: List<Guess> = emptyList()): List<LongRange> = lock.withLock {
         val untilMs = liveMs - NOT_YET_MS
         val now = SystemClock.elapsedRealtime()
         val near = breaks.filter { maxOf(it.range.last, it.placed?.last ?: 0L) > atMs - FAR_MS && it.firstMs < atMs + FAR_MS }
@@ -209,7 +209,7 @@ internal class AiredReader(private val library: AiredLibrary) {
         val asked = if (library.all().isEmpty()) {
             emptyList()
         } else {
-            near.flatMap { about(it, untilMs) } + guesses.filter { it.last > atMs - FAR_MS && it.first < atMs + FAR_MS }.mapNotNull { aboutGuess(it, untilMs) }
+            near.flatMap { about(it, untilMs) } + guesses.filter { it.range.last > atMs - FAR_MS && it.range.first < atMs + FAR_MS }.flatMap { aboutGuess(it, untilMs) }
         }
         val listed = (toLearn + asked).flatMap { SeparatorBreaks.segments(dash, it.first, it.last) }
         val lowest = listed.minOfOrNull { it.height }
@@ -341,10 +341,19 @@ internal class AiredReader(private val library: AiredLibrary) {
         /**
          * What is asked about of the break by the logo [guess], none of it past [untilMs]: from
          * [BEFORE_MS] before the logo went, as adverts may begin before the pictures tell it gone,
-         * to as long after it came back; null where none of it is yet.
+         * to as long after it came back; of one sure, which is skipped whole, only that much on
+         * either side of where the logo went and of where it came back, where the skip lands short of
+         * it (see AdBreaks.guessedBreak).
          */
-        fun aboutGuess(guess: LongRange, untilMs: Long): LongRange? =
-            (guess.first - BEFORE_MS..minOf(guess.last + BEFORE_MS, untilMs)).takeIf { it.first <= it.last }
+        fun aboutGuess(guess: Guess, untilMs: Long): List<LongRange> {
+            val r = guess.range
+            val asked = if (guess.sure) {
+                listOf(r.first - BEFORE_MS..r.first, r.last - BEFORE_MS..r.last + BEFORE_MS)
+            } else {
+                listOf(r.first - BEFORE_MS..r.last + BEFORE_MS)
+            }
+            return asked.map { it.first..minOf(it.last, untilMs) }.filter { it.first <= it.last }
+        }
 
         private const val AT_ONCE = 6
 
@@ -391,7 +400,7 @@ suspend fun AdSkipper.followAired(player: Player, window: Timeline.Window, libra
         if (dash != null && at != null && behind > AIRED_BEHIND_MS) {
             val source = player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource
             val standing = standing(source)
-            val guesses = if (source?.airedByLogo == true) guessedRanges() else emptyList()
+            val guesses = if (source?.airedByLogo == true) guesses() else emptyList()
             aired(withContext(Dispatchers.IO) { reader.around(dash, at, at + behind, standing, guesses) })
         }
         delay(AIRED_EVERY_MS)

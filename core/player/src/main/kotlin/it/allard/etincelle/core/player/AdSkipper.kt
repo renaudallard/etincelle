@@ -76,8 +76,12 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
         breaks.guessed = found
     }
 
-    /** Those breaks, as times of day (ms since 1970). */
-    internal fun guessedRanges(): List<LongRange> = breaks.guessed.map { it.range }
+    /** Those breaks, as they stand. */
+    internal fun guesses(): List<Guess> = breaks.guessed
+
+    /** Whether a guessed break this skipper finds sure is skipped unasked, as what aired before is. */
+    val skipsSure: Boolean
+        get() = skip == SkipAds.SURE || skip == SkipAds.ALL
 
     /**
      * The breaks of the live channel being played that the blacks between its adverts give away (see
