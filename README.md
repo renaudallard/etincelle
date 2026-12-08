@@ -242,8 +242,8 @@ Les coupures sont trouvées de quatre façons :
   passée sans le demander qu'à partir de sa première publicité déjà vue (W9, 6ter, CSTAR, L'Équipe) ou
   de son deuxième noir (chaînes à noirs), sinon seulement proposée par le bouton : un
   bandeau montré à côté du logo et appris avec lui peut être retiré avant la coupure, l'émission
-  continuant (sur 6ter le 8 décembre 2026, neuf coupures ainsi devinées commençaient 19 à 48 s dans
-  l'émission) ; avant, elle est proposée par le bouton. Si elle s'arrête au milieu des
+  continuant (sur 6ter le 8 décembre 2026, neuf coupures ainsi devinées étaient passées de 19 à 48 s
+  avant la fin de l'émission) ; avant, elle est proposée par le bouton. Si elle s'arrête au milieu des
   publicités entre les noirs, elle ne va plus
   loin que sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 et Automoto, une fois ces noirs placés d'après les
   vignettes, et alors jusqu'à deux vignettes avant le retour de l'émission : ailleurs, la fin des noirs
