@@ -104,7 +104,7 @@ data class PlaybackSource(
     /**
      * Whether what this live channel airs again is looked for in and about its breaks by the logo,
      * set against what the channels whose breaks the pictures place ([placedBreaks]) kept of theirs:
-     * the same adverts air on it, which has no blacks between its own.
+     * many of the same adverts air on it, which has no blacks between its own.
      */
     val airedByLogo: Boolean
         get() = isLive && originChannelId in LOGO_AIRED_CHANNELS
@@ -138,9 +138,11 @@ private val PLACED_CHANNELS = setOf("600021", "600045", "602425")
 private val LIVE_PLACED_CHANNELS = setOf("600021", "600045", "600058", "600137", "600138", "600006", "600027")
 
 // W9 and 6ter: over a day of December 2026 set against the adverts of the channels above, 36 to 77 %
-// of their break time aired before, 59 to 77 % in the afternoon and evening, and in their programme
-// nothing longer than 9 s that the frame sizes did not rule out (see AiredBefore.LEVEL).
-private val LOGO_AIRED_CHANNELS = setOf("600051", "600044")
+// of their break time aired before, 59 to 77 % in the afternoon and evening. CSTAR and L'Equipe: on an
+// evening of December 2026 set against three days of them, 52 and 46 %. In their programmes, nothing
+// longer than 9 s that the frame sizes did not rule out (see AiredBefore.LEVEL). Not RMC Story, 12 %
+// and nothing in its programme the same evening: its stream's shape marks its breaks already.
+private val LOGO_AIRED_CHANNELS = setOf("600051", "600044", "600038", "600056")
 
 /**
  * The service's sheets of pictures of a recording, one every [intervalMs], for one whose stream has

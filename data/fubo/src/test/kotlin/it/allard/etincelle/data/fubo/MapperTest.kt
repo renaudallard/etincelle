@@ -91,9 +91,11 @@ class MapperTest {
         val live = source.copy(isLive = true, recordingChannelId = null)
         for (id in listOf("600021", "600045", "600058", "600137", "600138", "600006", "600027")) assertTrue(id, live.copy(originChannelId = id).placedBreaks)
         for (id in listOf("600052", "602425")) assertFalse(id, live.copy(originChannelId = id).placedBreaks)
-        // What aired before is looked for in the breaks by the logo of W9 and 6ter only, live.
-        for (id in listOf("600051", "600044")) assertTrue(id, live.copy(originChannelId = id).airedByLogo)
-        for (id in listOf("600045", "600046")) assertFalse(id, live.copy(originChannelId = id).airedByLogo)
+        // What aired before is looked for in the breaks by the logo of the channels measured, live:
+        // W9, 6ter, CSTAR, L'Equipe; not RMC Story, whose stream's shape marks its breaks, nor where
+        // blacks tell them (M6, Paris Premiere, Toute l'Histoire) or the stream marks them (TF1).
+        for (id in listOf("600051", "600044", "600038", "600056")) assertTrue(id, live.copy(originChannelId = id).airedByLogo)
+        for (id in listOf("600048", "600045", "600021", "600052", "600046")) assertFalse(id, live.copy(originChannelId = id).airedByLogo)
         assertFalse(source.copy(originChannelId = "600051").airedByLogo)
         assertEquals("600045", recording(asServed, mapOf("id" to 600045.0)).recordingChannelId)
         // Not for a live channel, nor over plain http, nor of another layout or shape.

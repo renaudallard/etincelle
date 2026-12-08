@@ -86,7 +86,7 @@ rien demander, sauf dans une coupure où l'on est revenu en arrière :
 |---|---|
 | **Non** (par défaut) | rien : le bouton est toujours proposé |
 | **Coupures signalées** | les coupures que la chaîne signale : groupes TF1 et France Télévisions exactement, groupe RMC et BFMTV d'après la forme de leurs coupures, ou d'après les publicités que le service place lui-même dans une coupure diffusée pendant qu'on regarde |
-| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, à partir de leur première publicité déjà vue ou de leurs noirs, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris (ou, en direct, quand le logo n'a été appris que faiblement, ou seul celui d'une émission, ou que le retour de l'émission n'a pas été vu, leurs suites de publicités que les noirs désignent à eux seuls et ce que l'une de ces chaînes a déjà diffusé dans ses coupures) : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18 ; en direct sur W9 et 6ter, les publicités déjà vues sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 ou Automoto ; et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
+| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, à partir de leur première publicité déjà vue ou de leurs noirs, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris (ou, en direct, quand le logo n'a été appris que faiblement, ou seul celui d'une émission, ou que le retour de l'émission n'a pas été vu, leurs suites de publicités que les noirs désignent à eux seuls et ce que l'une de ces chaînes a déjà diffusé dans ses coupures) : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18 ; en direct sur W9, 6ter, CSTAR et L'Équipe, les publicités déjà vues sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 ou Automoto ; et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
 | **Toutes** | en plus, toutes celles que le bouton propose, dès leur début et là où il mène : une estimation peut couper la fin ou le début d'une émission (avec les autres réglages, une coupure devinée par le logo n'est passée qu'une fois commencée depuis 12 s, la fin de l'émission pouvant encore s'y trouver) |
 
 Les coupures sont trouvées de quatre façons :
@@ -217,18 +217,21 @@ Les coupures sont trouvées de quatre façons :
   chaînes, 250 000 valeurs au plus en tout, celles de la chaîne regardée d'abord puis les plus récentes
   des autres, et ne sert que trois jours (le fichier
   d'une chaîne qui n'a rien appris depuis trois jours est supprimé à la lecture suivante, en différé,
-  d'une de ces chaînes, ou de W9 et 6ter avec **Signalées et presque sûres** ou **Toutes**), jamais comparé à la diffusion même de la coupure : cela sert dès les
-  premières coupures regardées sur l'une de ces chaînes, et de plus en plus ensuite. Sur W9 et 6ter,
-  qui n'ont pas de noirs entre leurs publicités mais diffusent celles de ces chaînes, ce que l'appareil
-  a retenu de celles-ci est cherché de même autour des coupures devinées par le logo, d'une minute
+  d'une de ces chaînes, ou de W9, 6ter, CSTAR et L'Équipe avec **Signalées et presque sûres** ou **Toutes**), jamais comparé à la diffusion même de la coupure : cela sert dès les
+  premières coupures regardées sur l'une de ces chaînes, et de plus en plus ensuite. Sur W9, 6ter,
+  CSTAR et L'Équipe, qui n'ont pas de noirs entre leurs publicités mais diffusent beaucoup des mêmes,
+  ce que l'appareil a retenu de celles-ci est cherché de même autour des coupures devinées par le logo,
+  d'une minute
   avant son départ à une minute après son retour (seulement avant son départ et autour de son retour
   avec **Toutes**, qui les passe en entier) : ce qui y a déjà été diffusé est passé sans le demander
   avec **Signalées et presque sûres**, morceau par morceau, ou, dans une coupure que le logo désigne
   sans doute possible, jusqu'à sa fin à partir de sa première publicité déjà vue, et avec **Toutes**
   autour des coupures que ce réglage passe déjà en entier ; rien n'en est lu avec les autres réglages,
   ni sur un Chromecast. Au mieux, comparé à plus de cent coupures
-  de ces chaînes sur une journée de décembre 2026, 36 à 77 % du temps de leurs coupures, 59 à 77 %
-  l'après-midi et le soir, et rien de leurs émissions que la taille des images n'écarte ; sur un
+  de ces chaînes sur une journée de décembre 2026, 36 à 77 % du temps des coupures de W9 et 6ter, 59 à
+  77 % l'après-midi et le soir ; comparé à trois jours de leurs coupures, un soir de décembre 2026,
+  52 % sur CSTAR et 46 % sur L'Équipe ; et rien de leurs émissions que la taille des images n'écarte
+  (RMC Story, à 12 %, n'en est pas : la forme de son flux donne déjà ses coupures) ; sur un
   téléphone qui en retenait une trentaine, sept morceaux en trois coupures de W9, deux minutes environ,
   tous des publicités ou des bandes-annonces.
 - **Logo de la chaîne**, dans les vignettes que le service garde de chaque chaîne (les autres chaînes,
@@ -236,7 +239,8 @@ Les coupures sont trouvées de quatre façons :
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces
   viennent souvent avant), qui s'arrête une demi-minute avant le retour du logo, 24 secondes pour une
   coupure presque sûre, qu'un logo appris trop faiblement ne donne pas. Une coupure presque sûre n'est
-  passée sans le demander qu'à partir de sa première publicité déjà vue ou de son deuxième noir : un
+  passée sans le demander qu'à partir de sa première publicité déjà vue (W9, 6ter, CSTAR, L'Équipe) ou
+  de son deuxième noir (chaînes à noirs), sinon seulement proposée par le bouton : un
   bandeau montré à côté du logo et appris avec lui peut être retiré avant la coupure, l'émission
   continuant (sur 6ter le 8 décembre 2026, neuf coupures ainsi devinées commençaient 19 à 48 s dans
   l'émission) ; avant, elle est proposée par le bouton. Si elle s'arrête au milieu des
