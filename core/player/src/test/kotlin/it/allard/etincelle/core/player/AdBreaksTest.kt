@@ -544,17 +544,39 @@ class AdBreaksTest {
         assertEquals(at(13, 40, 44) to at(13, 48, 16), known.startMs to known.endMs)
         assertEquals(t(13, 40, 44), known.id)
         assertTrue(AdBreaks.guessedBreak(at(13, 46, 0), start, live, listOf(sure), emptyList(), aired)!!.sure)
-        // Aired before only past where the break is taken to end, or before the logo went: nothing
-        // known in it.
-        assertFalse(AdBreaks.guessedBreak(at(13, 46, 0), start, live, listOf(sure), emptyList(), listOf(t(13, 48, 20)..t(13, 49, 0)))!!.sure)
+        // Aired before only before the logo went: nothing known in it. Running on past where it went,
+        // as adverts the logo was seen through: known from its start.
         assertFalse(AdBreaks.guessedBreak(at(13, 46, 0), start, live, listOf(sure), emptyList(), listOf(t(13, 39, 30)..t(13, 40, 30)))!!.sure)
+        assertTrue(AdBreaks.guessedBreak(at(13, 40, 50), start, live, listOf(sure), emptyList(), listOf(t(13, 40, 20)..t(13, 41, 0)))!!.sure)
         // Blacks in it not placed, from their second black at 13:42:30, the first at 13:42:00: offered
-        // from that first black, sure only past their second, here after them.
+        // from that first black, sure from their second, in them and after them, to the same end.
         val inBlacks = listOf(SeparatedBreak(t(13, 42, 30)..t(13, 47, 30), t(13, 42, 0)))
         val beforeBlacks = AdBreaks.guessedBreak(at(13, 42, 10), start, live, listOf(sure), inBlacks)!!
         assertFalse(beforeBlacks.sure)
         assertEquals(at(13, 42, 0), beforeBlacks.startMs)
+        val inThem = AdBreaks.guessedBreak(at(13, 45, 0), start, live, listOf(sure), inBlacks)!!
+        assertTrue(inThem.sure)
+        assertEquals(at(13, 48, 16), inThem.endMs)
         assertTrue(AdBreaks.guessedBreak(at(13, 47, 40), start, live, listOf(sure), inBlacks)!!.sure)
+        // Placed surely, they are their own break.
+        val placedBlacks = listOf(SeparatedBreak(t(13, 42, 30)..t(13, 47, 30), t(13, 42, 0), placed = t(13, 42, 30)..t(13, 48, 0)))
+        assertTrue(AdBreaks.guessedBreak(at(13, 45, 0), start, live, listOf(sure), placedBlacks)!!.separated)
+        // Their second black at 13:40:30, before the logo went, as in end credits on black: nothing
+        // known by them, they are their own break, offered, and the logo's is after them.
+        val early = listOf(SeparatedBreak(t(13, 40, 30)..t(13, 47, 30), t(13, 40, 10)))
+        val inEarly = AdBreaks.guessedBreak(at(13, 41, 10), start, live, listOf(sure), early)!!
+        assertTrue(inEarly.separated)
+        assertFalse(inEarly.sure)
+        assertFalse(AdBreaks.guessedBreak(at(13, 47, 40), start, live, listOf(sure), early)!!.sure)
+        // Running on to 13:48:30, past where it is taken to end: skipped unasked no further, a skip
+        // asked for in them going to their end as in their own break; before them, to where it is
+        // taken to end. Their end not 2 s behind the live point yet, no further either.
+        val longBlacks = listOf(SeparatedBreak(t(13, 42, 30)..t(13, 48, 30), t(13, 42, 0)))
+        val inLong = AdBreaks.guessedBreak(at(13, 45, 0), start, live, listOf(sure), longBlacks)!!
+        assertTrue(inLong.sure)
+        assertEquals(at(13, 48, 16) to at(13, 48, 30), inLong.endMs to inLong.askedEndMs)
+        assertEquals(at(13, 48, 16), AdBreaks.guessedBreak(at(13, 42, 10), start, live, listOf(sure), longBlacks)!!.askedEndMs)
+        assertEquals(at(13, 48, 16), AdBreaks.guessedBreak(at(13, 45, 0), start, at(13, 48, 31), listOf(sure), longBlacks)!!.askedEndMs)
     }
 
     @Test
@@ -574,6 +596,10 @@ class AdBreaksTest {
         val after = AdBreaks.recordingBreak(850_000L, listOf(sure), blacks)!!
         assertTrue(after.sure)
         assertEquals(868_000L, after.endMs)
+        // In them, past their second black: the same, skipped to its end over them.
+        val inThem = AdBreaks.recordingBreak(750_000L, listOf(sure), blacks)!!
+        assertTrue(inThem.sure)
+        assertEquals(868_000L to 868_000L, inThem.endMs to inThem.askedEndMs)
     }
 
     @Test
@@ -593,13 +619,18 @@ class AdBreaksTest {
         assertFalse(byBlacks.sure)
         assertEquals(3_679_500L, byBlacks.endMs)
         assertEquals(3_684_300L, byBlacks.askedEndMs)
-        // Where the logo's break is taken to end before the blacks do, a press in them stops at their
-        // end, one in the logo's break before them where it is taken to end: blacks not placed are
-        // not run into.
+        // In blacks not placed within the sure logo break, past their second black, that break is
+        // sure and skipped unasked to where the logo's is taken to end, before the blacks do; a press
+        // in them stops at their end, one before them where the logo's is taken to end: blacks not
+        // placed are not run into.
         val first = AdBreaks.recordingBreak(1_500_000L, guesses, separated)!!
-        assertEquals(1_706_900L, first.endMs)
+        assertTrue(first.sure)
+        assertEquals(1_704_300L, first.endMs)
         assertEquals(1_706_900L, first.askedEndMs)
-        assertEquals(1_704_300L, AdBreaks.recordingBreak(1_420_000L, guesses, separated)!!.endMs)
+        val beforeFirst = AdBreaks.recordingBreak(1_420_000L, guesses, separated)!!
+        assertFalse(beforeFirst.sure)
+        assertEquals(1_704_300L, beforeFirst.endMs)
+        assertEquals(1_704_300L, beforeFirst.askedEndMs)
         // A logo break with two by the blacks, the second running past where the logo's is taken to
         // end: asked in the first, as far as where the logo's is taken to end; the break itself ends
         // with the first.

@@ -24,8 +24,9 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * [AdBreaks.guessedBreak]), and it is sure only once so placed, or over the adverts of one not
  * placed surely that its blacks alone tell (see [SeparatedBreak.sure]), to their end. A
  * skip asked for goes to [askedEndMs], which is [endMs] but where such a break lies in one by the
- * logo that is taken to end later (see [AdBreaks.askedEnd]), or where it is such adverts of a break
- * that goes on. [markedEndMs] is where the stream's mark
+ * logo that is taken to end later (see [AdBreaks.askedEnd]), where it is such adverts of a break
+ * that goes on, or where it is a sure break by the logo with playback in blacks not placed that end
+ * later (see [AdBreaks.guessedBreak]). [markedEndMs] is where the stream's mark
  * ends: a marked break's [endMs] lies further on where its pictures show its tail does (see
  * [PlacedBreaks.tail]), which is skipped unasked only where the sure ones, or all, are.
  */
@@ -255,25 +256,30 @@ class AdBreaks {
          * pictures, from where the programme stops to where it comes back, and sure only so: its blacks
          * can run on into the programme. Then by [guesses], to some seconds before where they end, or
          * to the end of such a break so placed they run into (see [reach]), but not past it; one sure
-         * only from where blacks in it begin or are placed from.
+         * only from the second black of blacks in it, and from there over blacks in it not placed too.
          */
         fun recordingBreak(at: Long, guesses: List<Guess>, separated: List<SeparatedBreak>): AdBreak? {
             val spans = separated.map { s -> s.placed?.let { s.copy(range = it) } ?: s }
             val placed = spans.filter { it.placed != null }.map { it.range }
             fun capped(guess: Guess, end: Long) = spans.filter { it.placed != null && it.range.first < end && it.range.last > guess.range.first }.fold(end) { to, s -> minOf(to, s.range.last) }
-            spans.firstOrNull { at >= it.range.first && at < it.range.last }?.let { s ->
-                val asked = if (s.placed != null) s.range.last else askedEnd(s, guesses) { capped(it, reach(it.range.last - GUESS_EARLY_MS, placed)) } ?: s.range.last
+            fun endOf(guess: Guess) = capped(guess, reach(guess.range.last - GUESS_EARLY_MS, placed))
+            // Where a skip asked for in the break by the blacks [s] goes.
+            fun asked(s: SeparatedBreak) = if (s.placed != null) s.range.last else askedEnd(s, guesses) { endOf(it) } ?: s.range.last
+            val guess = guesses.firstOrNull { at >= offeredFrom(it, spans) && at < capped(it, it.range.last - GUESS_EARLY_MS) }
+            // Sure by the logo, it is so only from the first advert known in it, as live (see
+            // guessedBreak): here the second black of blacks in it, a recording having nothing aired
+            // before set against it; from there, skipped to its end, over blacks in it not placed too,
+            // a skip asked for in them going as far as in their own.
+            val known = guess?.takeIf { it.sure }?.let { g -> spans.map { it.range.first }.filter { it >= offeredFrom(g, spans) }.minOrNull() }
+            val sure = known != null && at >= known
+            val span = spans.firstOrNull { at >= it.range.first && at < it.range.last }
+            span?.takeIf { it.placed != null || !sure }?.let { s ->
                 val id = if (s.placed != null) s.range.first else s.firstMs - SEPARATED_LEAD_MS
-                return AdBreak(s.range.first, s.range.last, id, skippable = at < s.range.last - LAST_MOMENT_MS, guessed = true, sure = s.placed != null, separated = true, askedEndMs = asked)
+                return AdBreak(s.range.first, s.range.last, id, skippable = at < s.range.last - LAST_MOMENT_MS, guessed = true, sure = s.placed != null, separated = true, askedEndMs = asked(s))
             }
-            return guesses.firstOrNull { at >= offeredFrom(it, spans) && at < capped(it, it.range.last - GUESS_EARLY_MS) }?.let {
-                val offered = offeredFrom(it, spans)
-                val end = capped(it, reach(it.range.last - GUESS_EARLY_MS, placed))
-                // Sure by the logo, it is so only from the first advert known in it, as live (see
-                // guessedBreak): here where blacks in it begin or are placed from, a recording having
-                // nothing aired before set against it.
-                val known = spans.filter { s -> s.range.first < end && s.range.last > offered }.minOfOrNull { s -> s.range.first }
-                AdBreak(offered, end, it.range.first, skippable = at < end - LAST_MOMENT_MS, guessed = true, sure = it.sure && known != null && at >= known)
+            return guess?.let {
+                val end = endOf(it)
+                AdBreak(offeredFrom(it, spans), end, it.range.first, skippable = at < end - LAST_MOMENT_MS, guessed = true, sure = sure, askedEndMs = span?.let { s -> maxOf(end, asked(s)) } ?: end)
             }
         }
 
@@ -318,7 +324,8 @@ class AdBreaks {
          * to it whatever logo its pictures were read by. A break placed surely begins with what
          * aired before and leads into it, and ends with what aired before and follows on from it
          * (see [ledInto]). One the logo guesses surely is sure only from the first advert known in
-         * it, by its blacks or as aired before, and offered until then.
+         * it, by its blacks or as aired before, offered until then, and from there skipped to its end
+         * over blacks in it that its pictures do not place surely too.
          */
         fun guessedBreak(at: Long, start: Long, live: Long, guessed: List<Guess>, separated: List<SeparatedBreak>, aired: List<LongRange> = emptyList()): AdBreak? {
             // The blacks between the adverts, whose ends are in them, and as the break began up to
@@ -335,6 +342,8 @@ class AdBreaks {
             fun until(s: SeparatedBreak) = s.placed?.let { if (s.weak) it.last else ledInto(s, it, aired).last } ?: s.range.last
             val span = spans.firstOrNull { at >= from(it) - start && at < until(it) - start }
             val asked = span?.let { s -> (if (s.placed != null) until(s) else askedEnd(s, guessed) { liveEnd(it, placed) })?.minus(start)?.takeIf { it <= live - LIVE_MARGIN_MS } }
+            // Where a skip asked for in it goes.
+            val pressed = span?.let { asked ?: (until(it) - start) }
             val guess = guessed.firstOrNull { at >= offeredFrom(it, spans) - start && at < liveEnd(it) - start }
             // The adverts the blacks alone tell, whatever logo the pictures were read by, and what
             // aired before, in a break by the blacks or the logo or in none, joined over what lies
@@ -342,6 +351,22 @@ class AdBreaks {
             // pictures place its end: its blacks may go on into the programme.
             val blacks = separated.map { s -> s.placed?.let { s.range.first..minOf(s.range.last, it.last) } ?: s.range }
             val told = AiredBefore.sure(separated.flatMap { it.sure }, aired, blacks)
+            // A break the logo guesses surely is so only from the first advert known in it: a break's
+            // second black, not one before where it is offered from, which the end of the programme
+            // can hold, or what aired before. The logo can seem gone while the programme goes on,
+            // a banner shown beside it and learnt with it being taken off before the break: on 6ter on
+            // 8 December 2026, nine breaks so guessed were skipped from 19 to 48 s before the
+            // programme ended. Before that advert it is offered; from it, skipped to its end, over
+            // blacks in it that the pictures do not place surely too, a skip asked for in them going as
+            // far as in their own break.
+            val known = guess?.takeIf { it.sure }?.let { g ->
+                val offered = offeredFrom(g, spans)
+                (separated.map { it.range.first }.filter { it >= offered } + told.filter { it.last > offered }.map { it.first }).minOrNull()
+            }
+            if (guess != null && known != null && at >= known - start && (span == null || span.placed == null || span.weak)) {
+                val to = liveEnd(guess, placed) - start
+                return liveBreak(at, live, offeredFrom(guess, spans) - start, to, guess.range.first, guessed = true, sure = true, askedTo = pressed?.takeIf { it <= live - LIVE_MARGIN_MS }?.let { maxOf(it, to) })
+            }
             if (if (span != null) span.placed == null || span.weak else guess?.sure != true) {
                 // Those are sure where no break is surely placed or guessed, while WORTH_MS of them is
                 // left, the break itself being offered after: the button stays, and goes as far as
@@ -351,7 +376,7 @@ class AdBreaks {
                 // back into.
                 told.firstOrNull { at >= it.first - start && at < it.last - start - WORTH_MS }?.let { adverts ->
                     val to = adverts.last - start
-                    val whole = if (span != null) asked ?: (until(span) - start) else guess?.let { liveEnd(it, placed) - start }
+                    val whole = pressed ?: guess?.let { liveEnd(it, placed) - start }
                     val leads = span ?: spans.firstOrNull { at >= it.firstMs - SEPARATED_LEAD_MS - start && at < it.range.last - start }
                     val within = guess ?: guessed.firstOrNull { adverts.first < it.range.last && adverts.last > it.range.first }
                     // One begun before the break it leads to can begin, its first black less
@@ -364,18 +389,9 @@ class AdBreaks {
             if (span != null) {
                 return liveBreak(at, live, from(span) - start, until(span) - start, span.firstMs - SEPARATED_LEAD_MS, guessed = true, sure = span.placed != null && !span.weak, separated = true, askedTo = asked)
             }
-            // A break the logo guesses surely is so only from the first advert known in it: a
-            // break's second black, or what aired before. The logo can seem gone while the programme
-            // goes on, a banner shown beside it and learnt with it being taken off before the break:
-            // on 6ter on 8 December 2026, nine breaks so guessed began 19 to 48 s into the programme.
-            // Before that advert, it is offered.
-            return guess?.let { g ->
-                val offered = offeredFrom(g, spans)
-                val end = liveEnd(g, placed)
-                val known = (separated.filter { it.range.first < end && it.range.last > offered }.map { it.range.first } +
-                    told.filter { it.first < end && it.last > offered }.map { it.first }).minOrNull()
-                liveBreak(at, live, offered - start, end - start, g.range.first, guessed = true, sure = g.sure && known != null && at >= known - start)
-            }
+            // A break the logo guesses, not surely, or surely but before the first advert known in it:
+            // offered.
+            return guess?.let { liveBreak(at, live, offeredFrom(it, spans) - start, liveEnd(it, placed) - start, it.range.first, guessed = true) }
         }
 
         /**
