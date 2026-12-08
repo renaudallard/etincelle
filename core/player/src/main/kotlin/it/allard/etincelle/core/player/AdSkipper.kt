@@ -78,9 +78,11 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
 
     /**
      * Those breaks, as they stand, for what aired before to be looked for about them: each as one
-     * skipped whole where every break is (see [SkipAds.ALL]), as a sure one is.
+     * skipped whole where every break is (see [SkipAds.ALL]), only its edges then mattering;
+     * otherwise each as one not, looked through, as a sure one is skipped unasked only from the first
+     * advert known in it (see [AdBreaks.guessedBreak]).
      */
-    internal fun guesses(): List<Guess> = if (skip == SkipAds.ALL) breaks.guessed.map { it.copy(sure = true) } else breaks.guessed
+    internal fun guesses(): List<Guess> = breaks.guessed.map { it.copy(sure = skip == SkipAds.ALL) }
 
     /** Whether a guessed break this skipper finds sure is skipped unasked, as what aired before is. */
     val skipsSure: Boolean

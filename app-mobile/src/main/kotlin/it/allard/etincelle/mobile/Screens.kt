@@ -777,6 +777,7 @@ fun SettingsScreen(
                     SkipAds.SURE,
                     "Signalées et presque sûres",
                     "Aussi celles trouvées d'après le logo de la chaîne quand rien n'en laisse douter, " +
+                        "à partir d'une publicité déjà vue ou de leurs noirs, " +
                         "et d'après les noirs qui séparent les publicités, une fois leur fin vue sur les vignettes, " +
                         "sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18. " +
                         "En direct sur ces sept chaînes, aussi les publicités que leurs noirs désignent à eux seuls " +

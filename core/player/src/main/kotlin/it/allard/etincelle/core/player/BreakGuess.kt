@@ -231,7 +231,10 @@ internal object BreakGuess {
      * minutes of programme. On the pictures of every channel that marks nothing, nearly 18
      * hours of them in November 2026, each of the 133 such breaks ended, 32 s early, in adverts,
      * trailers or the channel's own jingles, and began at the programme's end or in its end
-     * credits, but for one that began 8 s before the end of a weather forecast.
+     * credits, but for one that began 8 s before the end of a weather forecast. Not so where a
+     * banner beside the logo is learnt with it and taken off before the break, the programme going
+     * on: on 6ter on 8 December 2026, nine began 19 to 48 s into it. Such a break is skipped unasked
+     * only from the first advert known in it (see AdBreaks.guessedBreak).
      *
      * With the [glances] of the pictures, the first logo being the channel's, one not sure so is
      * sure all the same when both its edges are anchored (see [anchored]).

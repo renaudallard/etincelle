@@ -522,6 +522,42 @@ class AdBreaksTest {
     }
 
     @Test
+    fun `live, a break the logo guesses surely is skipped unasked only from the first advert known in it`() {
+        // 6ter, 8 December 2026: a banner beside the logo, learnt with it, taken off at 13:40:44, the
+        // programme going on to 13:41:40, the adverts from 13:41:48, the logo back at 13:48:40.
+        val start = t(13, 0, 0)
+        fun at(h: Int, m: Int, s: Int) = t(h, m, s) - start
+        val live = at(14, 30, 0)
+        val sure = Guess(t(13, 40, 44)..t(13, 48, 40), sure = true)
+        // Nothing known in it: offered all through, from where the logo went to 24 s before it is back.
+        val alone = AdBreaks.guessedBreak(at(13, 41, 10), start, live, listOf(sure), emptyList())!!
+        assertFalse(alone.sure)
+        assertEquals(at(13, 40, 44) to at(13, 48, 16), alone.startMs to alone.endMs)
+        assertEquals(t(13, 40, 44), alone.id)
+        assertFalse(AdBreaks.guessedBreak(at(13, 46, 0), start, live, listOf(sure), emptyList())!!.sure)
+        // An advert aired before from 13:42:10 to 13:42:40, sure 4 s in from either end: offered
+        // before it, sure from it on, to the same end, as the same break.
+        val aired = listOf(t(13, 42, 10)..t(13, 42, 40))
+        assertFalse(AdBreaks.guessedBreak(at(13, 42, 12), start, live, listOf(sure), emptyList(), aired)!!.sure)
+        val known = AdBreaks.guessedBreak(at(13, 42, 14), start, live, listOf(sure), emptyList(), aired)!!
+        assertTrue(known.sure)
+        assertEquals(at(13, 40, 44) to at(13, 48, 16), known.startMs to known.endMs)
+        assertEquals(t(13, 40, 44), known.id)
+        assertTrue(AdBreaks.guessedBreak(at(13, 46, 0), start, live, listOf(sure), emptyList(), aired)!!.sure)
+        // Aired before only past where the break is taken to end, or before the logo went: nothing
+        // known in it.
+        assertFalse(AdBreaks.guessedBreak(at(13, 46, 0), start, live, listOf(sure), emptyList(), listOf(t(13, 48, 20)..t(13, 49, 0)))!!.sure)
+        assertFalse(AdBreaks.guessedBreak(at(13, 46, 0), start, live, listOf(sure), emptyList(), listOf(t(13, 39, 30)..t(13, 40, 30)))!!.sure)
+        // Blacks in it not placed, from their second black at 13:42:30, the first at 13:42:00: offered
+        // from that first black, sure only past their second, here after them.
+        val inBlacks = listOf(SeparatedBreak(t(13, 42, 30)..t(13, 47, 30), t(13, 42, 0)))
+        val beforeBlacks = AdBreaks.guessedBreak(at(13, 42, 10), start, live, listOf(sure), inBlacks)!!
+        assertFalse(beforeBlacks.sure)
+        assertEquals(at(13, 42, 0), beforeBlacks.startMs)
+        assertTrue(AdBreaks.guessedBreak(at(13, 47, 40), start, live, listOf(sure), inBlacks)!!.sure)
+    }
+
+    @Test
     fun `in a recording, a break by the blacks not placed is offered to their end, asked as far as the logo's`() {
         // Très très bon, S16 E30, as phone B found it on 27 November: the pictures and captions give
         // 1388.3 to 1736.3 s (sure) and 3152.3 to 3716.3 s, the blacks 1443.1 to 1706.9 s from a

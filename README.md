@@ -86,7 +86,7 @@ rien demander, sauf dans une coupure où l'on est revenu en arrière :
 |---|---|
 | **Non** (par défaut) | rien : le bouton est toujours proposé |
 | **Coupures signalées** | les coupures que la chaîne signale : groupes TF1 et France Télévisions exactement, groupe RMC et BFMTV d'après la forme de leurs coupures, ou d'après les publicités que le service place lui-même dans une coupure diffusée pendant qu'on regarde |
-| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris (ou, en direct, quand le logo n'a été appris que faiblement, ou seul celui d'une émission, ou que le retour de l'émission n'a pas été vu, leurs suites de publicités que les noirs désignent à eux seuls et ce que l'une de ces chaînes a déjà diffusé dans ses coupures) : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18 ; en direct sur W9 et 6ter, les publicités déjà vues sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 ou Automoto ; et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
+| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, à partir de leur première publicité déjà vue ou de leurs noirs, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris (ou, en direct, quand le logo n'a été appris que faiblement, ou seul celui d'une émission, ou que le retour de l'émission n'a pas été vu, leurs suites de publicités que les noirs désignent à eux seuls et ce que l'une de ces chaînes a déjà diffusé dans ses coupures) : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18 ; en direct sur W9 et 6ter, les publicités déjà vues sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 ou Automoto ; et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
 | **Toutes** | en plus, toutes celles que le bouton propose, dès leur début et là où il mène : une estimation peut couper la fin ou le début d'une émission (avec les autres réglages, une coupure devinée par le logo n'est passée qu'une fois commencée depuis 12 s, la fin de l'émission pouvant encore s'y trouver) |
 
 Les coupures sont trouvées de quatre façons :
@@ -222,10 +222,11 @@ Les coupures sont trouvées de quatre façons :
   qui n'ont pas de noirs entre leurs publicités mais diffusent celles de ces chaînes, ce que l'appareil
   a retenu de celles-ci est cherché de même autour des coupures devinées par le logo, d'une minute
   avant son départ à une minute après son retour (seulement avant son départ et autour de son retour
-  pour une coupure passée en entier : celle que le logo désigne sans doute possible, ou toutes avec
-  **Toutes**) : ce qui y a déjà été diffusé est passé sans le demander avec **Signalées et presque
-  sûres**, morceau par morceau, et avec **Toutes** autour des coupures que ce réglage passe déjà en
-  entier ; rien n'en est lu avec les autres réglages, ni sur un Chromecast. Au mieux, comparé à plus de cent coupures
+  avec **Toutes**, qui les passe en entier) : ce qui y a déjà été diffusé est passé sans le demander
+  avec **Signalées et presque sûres**, morceau par morceau, ou, dans une coupure que le logo désigne
+  sans doute possible, jusqu'à sa fin à partir de sa première publicité déjà vue, et avec **Toutes**
+  autour des coupures que ce réglage passe déjà en entier ; rien n'en est lu avec les autres réglages,
+  ni sur un Chromecast. Au mieux, comparé à plus de cent coupures
   de ces chaînes sur une journée de décembre 2026, 36 à 77 % du temps de leurs coupures, 59 à 77 %
   l'après-midi et le soir, et rien de leurs émissions que la taille des images n'écarte ; sur un
   téléphone qui en retenait une trentaine, sept morceaux en trois coupures de W9, deux minutes environ,
@@ -234,7 +235,11 @@ Les coupures sont trouvées de quatre façons :
   sauf Arte, qui n'a pas de publicité) : une estimation, proposée dès le départ du logo, ou dès le
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces
   viennent souvent avant), qui s'arrête une demi-minute avant le retour du logo, 24 secondes pour une
-  coupure presque sûre, qu'un logo appris trop faiblement ne donne pas. Si elle s'arrête au milieu des
+  coupure presque sûre, qu'un logo appris trop faiblement ne donne pas. Une coupure presque sûre n'est
+  passée sans le demander qu'à partir de sa première publicité déjà vue ou de son deuxième noir : un
+  bandeau montré à côté du logo et appris avec lui peut être retiré avant la coupure, l'émission
+  continuant (sur 6ter le 8 décembre 2026, neuf coupures ainsi devinées commençaient 19 à 48 s dans
+  l'émission) ; avant, elle est proposée par le bouton. Si elle s'arrête au milieu des
   publicités entre les noirs, elle ne va plus
   loin que sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 et Automoto, une fois ces noirs placés d'après les
   vignettes, et alors jusqu'à deux vignettes avant le retour de l'émission : ailleurs, la fin des noirs
