@@ -135,13 +135,14 @@ class AiredLibraryTest {
     }
 
     @Test
-    fun `a break by the logo is asked about a minute either side of it, a sure one only there`() {
+    fun `a break by the logo is asked about a minute either side of it, one given as sure only there`() {
         val unsure = Guess(100_000L..400_000L)
         assertEquals(listOf(40_000L..460_000L), AiredReader.aboutGuess(unsure, 1_000_000L))
         // None of it past where the live point allows, and nothing before any of it is there.
         assertEquals(listOf(40_000L..300_000L), AiredReader.aboutGuess(unsure, 300_000L))
         assertEquals(emptyList<LongRange>(), AiredReader.aboutGuess(unsure, 30_000L))
-        // Skipped whole, a sure one only about where the logo went and came back.
+        // Skipped whole, so given as sure (see AdSkipper.guesses), only about where the logo went and
+        // came back.
         val sure = Guess(100_000L..400_000L, sure = true)
         assertEquals(listOf(40_000L..100_000L, 340_000L..460_000L), AiredReader.aboutGuess(sure, 1_000_000L))
         assertEquals(listOf(40_000L..100_000L), AiredReader.aboutGuess(sure, 300_000L))

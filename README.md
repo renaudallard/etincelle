@@ -87,7 +87,7 @@ rien demander, sauf dans une coupure où l'on est revenu en arrière :
 | **Non** (par défaut) | rien : le bouton est toujours proposé |
 | **Coupures signalées** | les coupures que la chaîne signale : groupes TF1 et France Télévisions exactement, groupe RMC et BFMTV d'après la forme de leurs coupures, ou d'après les publicités que le service place lui-même dans une coupure diffusée pendant qu'on regarde |
 | **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, à partir de leur première publicité déjà vue ou de leurs noirs, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris (ou, en direct, quand le logo n'a été appris que faiblement, ou seul celui d'une émission, ou que le retour de l'émission n'a pas été vu, leurs suites de publicités que les noirs désignent à eux seuls et ce que l'une de ces chaînes a déjà diffusé dans ses coupures) : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18 ; en direct sur W9, 6ter, CSTAR et L'Équipe, les publicités déjà vues sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 ou Automoto ; et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
-| **Toutes** | en plus, toutes celles que le bouton propose, dès leur début et là où il mène : une estimation peut couper la fin ou le début d'une émission (avec les autres réglages, une coupure devinée par le logo n'est passée qu'une fois commencée depuis 12 s, la fin de l'émission pouvant encore s'y trouver) |
+| **Toutes** | en plus, toutes celles que le bouton propose, dès leur début et là où il mène : une estimation peut couper la fin ou le début d'une émission (avec les autres réglages, une coupure devinée par le logo n'est passée qu'une fois commencée depuis 12 s et à partir de sa première publicité déjà vue ou de son deuxième noir, la fin de l'émission pouvant encore s'y trouver) |
 
 Les coupures sont trouvées de quatre façons :
 
@@ -181,7 +181,8 @@ Les coupures sont trouvées de quatre façons :
   seuls comptent les noirs entre la dernière vignette avec le logo et 20 s après la dernière sans lui, le
   générique de fin d'une émission sur fond noir pouvant en avoir juste avant les publicités. Sur Toute l'Histoire, dont les documentaires s'ouvrent sur un logo caché par une animation,
   rien ne vérifie encore où la coupure finit : elle n'est proposée que par le bouton, ou passée sans le
-  demander avec **Toutes**.
+  demander avec **Toutes**, sauf dans une coupure que le logo désigne sans doute possible, passée à
+  partir de son deuxième noir jusque là où celle du logo s'arrête.
   Sur ces chaînes, l'application retient aussi ce que la chaîne diffuse dans ses coupures : pour chaque
   coupure que le logo de la chaîne a placée sans doute possible, la taille de ses images, lue dans
   l'en-tête des segments de la plus petite qualité (4 ko par segment, environ 400 ko par coupure, un
@@ -240,10 +241,11 @@ Les coupures sont trouvées de quatre façons :
   viennent souvent avant), qui s'arrête une demi-minute avant le retour du logo, 24 secondes pour une
   coupure presque sûre, qu'un logo appris trop faiblement ne donne pas. Une coupure presque sûre n'est
   passée sans le demander qu'à partir de sa première publicité déjà vue (W9, 6ter, CSTAR, L'Équipe) ou
-  de son deuxième noir (chaînes à noirs), sinon seulement proposée par le bouton : un
+  de son deuxième noir (chaînes à noirs, s'il ne vient pas avant le départ du logo : la fin de
+  l'émission peut en avoir), et jusque-là seulement proposée par le bouton : un
   bandeau montré à côté du logo et appris avec lui peut être retiré avant la coupure, l'émission
   continuant (sur 6ter le 8 décembre 2026, neuf coupures ainsi devinées étaient passées de 19 à 48 s
-  avant la fin de l'émission) ; avant, elle est proposée par le bouton. Si elle s'arrête au milieu des
+  avant la fin de l'émission). Si elle s'arrête au milieu des
   publicités entre les noirs, elle ne va plus
   loin que sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 et Automoto, une fois ces noirs placés d'après les
   vignettes, et alors jusqu'à deux vignettes avant le retour de l'émission : ailleurs, la fin des noirs
@@ -255,7 +257,10 @@ les planches de vignettes que le service en garde, plus espacées : une coupure 
 s'arrête d'autant plus tôt) et ses sous-titres, et d'après les noirs entre les publicités sur les
 chaînes qui en mettent : une coupure ainsi trouvée à l'intérieur d'une coupure des vignettes ou des
 sous-titres compte, mais n'est proposée que par le bouton (ou passée sans le demander avec
-**Toutes**), rien n'y vérifiant où elle finit. Sur
+**Toutes**), rien n'y vérifiant où elle finit ; si celle des vignettes est presque sûre, elle est
+passée sans le demander à partir du deuxième noir, jusque là où celle des vignettes s'arrête. Dans
+l'enregistrement d'une chaîne sans noirs entre ses publicités, une coupure devinée n'est donc que
+proposée par le bouton. Sur
 Paris Première, M6 et T18, une coupure trouvée dans les noirs est sûre et compte dès
 que le logo manque à au moins un quart de ses vignettes sans s'y montrer plus de 32 s d'affilée,
 même sans coupure des vignettes autour, et elle va de là où l'émission s'arrête à là où elle
