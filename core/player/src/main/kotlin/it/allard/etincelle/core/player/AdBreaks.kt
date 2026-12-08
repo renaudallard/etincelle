@@ -254,7 +254,8 @@ class AdBreaks {
          * break may have begun up to SEPARATED_LEAD_MS before its first black; or, placed by its
          * pictures, from where the programme stops to where it comes back, and sure only so: its blacks
          * can run on into the programme. Then by [guesses], to some seconds before where they end, or
-         * to the end of such a break so placed they run into (see [reach]), but not past it.
+         * to the end of such a break so placed they run into (see [reach]), but not past it; one sure
+         * only from where blacks in it begin or are placed from.
          */
         fun recordingBreak(at: Long, guesses: List<Guess>, separated: List<SeparatedBreak>): AdBreak? {
             val spans = separated.map { s -> s.placed?.let { s.copy(range = it) } ?: s }
@@ -266,8 +267,13 @@ class AdBreaks {
                 return AdBreak(s.range.first, s.range.last, id, skippable = at < s.range.last - LAST_MOMENT_MS, guessed = true, sure = s.placed != null, separated = true, askedEndMs = asked)
             }
             return guesses.firstOrNull { at >= offeredFrom(it, spans) && at < capped(it, it.range.last - GUESS_EARLY_MS) }?.let {
+                val offered = offeredFrom(it, spans)
                 val end = capped(it, reach(it.range.last - GUESS_EARLY_MS, placed))
-                AdBreak(offeredFrom(it, spans), end, it.range.first, skippable = at < end - LAST_MOMENT_MS, guessed = true, sure = it.sure)
+                // Sure by the logo, it is so only from the first advert known in it, as live (see
+                // guessedBreak): here where blacks in it begin or are placed from, a recording having
+                // nothing aired before set against it.
+                val known = spans.filter { s -> s.range.first < end && s.range.last > offered }.minOfOrNull { s -> s.range.first }
+                AdBreak(offered, end, it.range.first, skippable = at < end - LAST_MOMENT_MS, guessed = true, sure = it.sure && known != null && at >= known)
             }
         }
 

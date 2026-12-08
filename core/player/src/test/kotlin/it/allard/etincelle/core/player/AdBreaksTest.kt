@@ -558,6 +558,25 @@ class AdBreaksTest {
     }
 
     @Test
+    fun `in a recording, a break the logo guesses surely is skipped unasked only from blacks in it`() {
+        // Sure by the logo from 600 to 900 s, nothing else known: offered all through, to 32 s before
+        // its end, never sure.
+        val sure = Guess(600_000L..900_000L, sure = true)
+        val alone = AdBreaks.recordingBreak(650_000L, listOf(sure), emptyList())!!
+        assertFalse(alone.sure)
+        assertEquals(600_000L to 868_000L, alone.startMs to alone.endMs)
+        // Blacks in it from a first black at 640 s, the second at 660 s, to 840 s: offered from the
+        // first, not sure before the second, sure past them to the same end.
+        val blacks = listOf(SeparatedBreak(660_000L..840_000L, 640_000L))
+        val before = AdBreaks.recordingBreak(650_000L, listOf(sure), blacks)!!
+        assertFalse(before.sure)
+        assertEquals(640_000L, before.startMs)
+        val after = AdBreaks.recordingBreak(850_000L, listOf(sure), blacks)!!
+        assertTrue(after.sure)
+        assertEquals(868_000L, after.endMs)
+    }
+
+    @Test
     fun `in a recording, a break by the blacks not placed is offered to their end, asked as far as the logo's`() {
         // Très très bon, S16 E30, as phone B found it on 27 November: the pictures and captions give
         // 1388.3 to 1736.3 s (sure) and 3152.3 to 3716.3 s, the blacks 1443.1 to 1706.9 s from a
