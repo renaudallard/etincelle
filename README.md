@@ -228,7 +228,8 @@ Les coupures sont trouvées de quatre façons :
   avec **Signalées et presque sûres**, morceau par morceau, ou, dans une coupure que le logo désigne
   sans doute possible, jusqu'à sa fin à partir de sa première publicité déjà vue, et avec **Toutes**
   autour des coupures que ce réglage passe déjà en entier ; rien n'en est lu avec les autres réglages,
-  ni sur un Chromecast. Au mieux, comparé à plus de cent coupures
+  ni sur un Chromecast. La comparaison se poursuit presque sans pause tant qu'il en reste devant la
+  lecture, pour finir avant qu'elle y arrive. Au mieux, comparé à plus de cent coupures
   de ces chaînes sur une journée de décembre 2026, 36 à 77 % du temps des coupures de W9 et 6ter, 59 à
   77 % l'après-midi et le soir ; comparé à trois jours de leurs coupures, un soir de décembre 2026,
   52 % sur CSTAR et 46 % sur L'Équipe ; et rien de leurs émissions que la taille des images n'écarte

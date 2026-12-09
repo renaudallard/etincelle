@@ -189,6 +189,13 @@ internal class AiredReader(private val library: AiredLibrary) {
     private val learnt = HashSet<Long>()
 
     /**
+     * Whether the last call to [around] left windows from the playhead on not asked about: what a
+     * skip can still use, where the call is worth making again without waiting.
+     */
+    var ahead = false
+        private set
+
+    /**
      * What aired before in and about the [breaks] of the stream [dash] describes that are near
      * [atMs], the playhead, and not placed surely, from [BEFORE_MS] before the first black of each
      * to [AFTER_MS] past where its blacks end it, as [AiredBefore.runs] gives it and
@@ -198,9 +205,10 @@ internal class AiredReader(private val library: AiredLibrary) {
      * channel without blacks, in and about those of its breaks by the logo, [guesses], near the
      * playhead (see [aboutGuess]). Reads the segments it still needs, one that cannot be read asked
      * for again as [SeparatorBreaks.again] has it, and asks about the windows not asked about yet
-     * for [BUDGET_MS] at the most, the rest at the next calls: for an IO thread.
+     * for [BUDGET_MS] at the most, the rest at the next calls (see [ahead]): for an IO thread.
      */
     suspend fun around(dash: DashManifest, atMs: Long, liveMs: Long, breaks: List<SeparatedBreak>, guesses: List<Guess> = emptyList()): List<LongRange> = lock.withLock {
+        ahead = false
         val untilMs = liveMs - NOT_YET_MS
         val now = SystemClock.elapsedRealtime()
         val near = breaks.filter { maxOf(it.range.last, it.placed?.last ?: 0L) > atMs - FAR_MS && it.firstMs < atMs + FAR_MS }
@@ -215,7 +223,7 @@ internal class AiredReader(private val library: AiredLibrary) {
         val listed = (toLearn + asked).flatMap { SeparatorBreaks.segments(dash, it.first, it.last) }
         val lowest = listed.minOfOrNull { it.height }
         // None older than what is kept: it would be dropped below, and read again at each call.
-        val wanted = listed.filter { it.height == lowest && it.startMs >= atMs - KEPT_MS && it.startMs !in read && missed[it.startMs].let { miss -> miss == null || SeparatorBreaks.again(miss, now) } }
+        val wanted = listed.filter { it.height == lowest && it.startMs >= atMs - KEPT_MS && it.startMs !in read && missed[it.startMs].let { miss -> miss == null || now - miss.atMs >= AGAIN_MS && SeparatorBreaks.again(miss, now) } }
             .distinctBy { it.startMs }
         val got = each(wanted, AT_ONCE) { _, segment -> http.frames(segment) }
         wanted.forEachIndexed { i, segment ->
@@ -271,14 +279,17 @@ internal class AiredReader(private val library: AiredLibrary) {
                 asked.any { w.whenMs in it } && (w.whenMs !in hits || apart[w.whenMs] != leftOut(w.whenMs))
             }
         }.sortedWith(compareBy({ it.whenMs < atMs - AiredBefore.WINDOW_MS }, { it.whenMs }))
+        var done = 0
         val began = SystemClock.elapsedRealtime()
         for (window in todo) {
             coroutineContext.ensureActive()
             val out = leftOut(window.whenMs)
             hits[window.whenMs] = AiredBefore.hits(window.piece, window.at, if (out.isEmpty()) known else known.filter { it.startMs !in out })
             apart[window.whenMs] = out
+            done++
             if (SystemClock.elapsedRealtime() - began > BUDGET_MS) break
         }
+        ahead = todo.getOrNull(done)?.let { it.whenMs >= atMs - AiredBefore.WINDOW_MS } == true
         val frameMs = pieces.firstOrNull()?.frameMs ?: return@withLock emptyList()
         AiredBefore.runs(hits, frameMs).filter { AiredBefore.same(it, pieces, known) }.map { it.span }
     }
@@ -373,9 +384,17 @@ internal class AiredReader(private val library: AiredLibrary) {
         const val BEFORE_MS = 60_000L
         const val AFTER_MS = 180_000L
 
-        // The windows are asked about this long at a call, the rest at the next, four seconds on:
-        // a quarter of one processor while there are some left.
+        // The windows are asked about this long at a call, the rest at the next: a quarter of a
+        // second on while some are left from the playhead on, most of one processor then, as a
+        // skip, unasked or by the button, needs them before playback is there (on a Chromecast
+        // with Google TV in December 2026, a quarter of one processor went through 0.7 s of a
+        // break a second, and the break was played before it was known), four seconds on for
+        // those behind it.
         private const val BUDGET_MS = 1_000L
+
+        // A segment that could not be read is not asked for again sooner than this, however soon
+        // the next call comes.
+        private const val AGAIN_MS = 4_000L
 
         // How long a frame of video lasts, in ms: from 100 a second to 10.
         private val FRAME_MS = 10.0..100.0
@@ -384,6 +403,9 @@ internal class AiredReader(private val library: AiredLibrary) {
 
 private const val AIRED_BEHIND_MS = 30_000L
 private const val AIRED_EVERY_MS = 4_000L
+
+// The pause before the reader is called again where it left windows from the playhead on.
+private const val AIRED_AHEAD_MS = 250L
 
 /**
  * Has this skipper learn into [library] what the channel [player] plays airs in its breaks, and
@@ -399,12 +421,14 @@ suspend fun AdSkipper.followAired(player: Player, window: Timeline.Window, libra
         val dash = player.currentManifest as? DashManifest
         val at = LivePlayback.playheadEpochMs(player, window)
         val behind = LivePlayback.behindLiveEdgeMs(player, window)
+        var ahead = false
         if (dash != null && at != null && behind > AIRED_BEHIND_MS) {
             val source = player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource
             val standing = standing(source)
             val guesses = if (source?.airedByLogo == true) guesses() else emptyList()
             aired(withContext(Dispatchers.IO) { reader.around(dash, at, at + behind, standing, guesses) })
+            ahead = reader.ahead
         }
-        delay(AIRED_EVERY_MS)
+        delay(if (ahead) AIRED_AHEAD_MS else AIRED_EVERY_MS)
     }
 }
