@@ -13,6 +13,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.dash.manifest.DashManifest
 import it.allard.etincelle.core.model.LiveThumbnails
+import it.allard.etincelle.core.model.PlaybackSource
 import java.io.IOException
 import java.util.TreeMap
 import java.util.concurrent.ConcurrentHashMap
@@ -85,12 +86,14 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
      * The breaks around the playhead, at [atMs] with the live point at [liveMs] (ms since 1970), as
      * far as they are known, in the same time. Reads the pictures it still needs: for an IO thread.
      * Without [back], a break [atMs] is in is not followed back to where it began, as where a marked
-     * break ends only what comes after matters (see followLive).
+     * break ends only what comes after matters (see followLive). With [far], the pictures are read
+     * [FAR_AHEAD_S] ahead of the playhead and not [AHEAD_S], for a break to be known that long
+     * before playback is there.
      */
-    suspend fun around(atMs: Long, liveMs: Long, back: Boolean = true): Looked =
-        lock.withLock { look(atMs, liveMs, back).also { found = it.guesses } }
+    suspend fun around(atMs: Long, liveMs: Long, back: Boolean = true, far: Boolean = false): Looked =
+        lock.withLock { look(atMs, liveMs, back, far).also { found = it.guesses } }
 
-    private suspend fun look(atMs: Long, liveMs: Long, back: Boolean): Looked {
+    private suspend fun look(atMs: Long, liveMs: Long, back: Boolean, far: Boolean): Looked {
         val at = atMs / 1000 / step * step
         // The last pictures are not there yet.
         val last = (liveMs / 1000 - NOT_YET_S) / step * step
@@ -101,7 +104,7 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
         val held = found.any { at * 1000 in it.range } && since <= LEARN_AGAIN_S + BreakGuess.LOGO_MAX_MS / 1000
         if (since > LEARN_AGAIN_S && !held) learn(at, last)
         val logo = logo ?: return Looked(emptyList(), null)
-        read(logo, at - BACK_S, minOf(last, at + AHEAD_S))
+        read(logo, at - BACK_S, minOf(last, at + if (far) FAR_AHEAD_S else AHEAD_S))
         // A stretch without the logo is followed to where the programme is back, or was before it.
         for (more in 0 until MORE_TIMES) {
             val (first, gone) = known(logo, scores, at)
@@ -344,6 +347,13 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
         // while a stretch without the logo goes on, for as far as a break may (FAR_S).
         private const val BACK_S = 64L
         private const val AHEAD_S = 88L
+
+        // And this far ahead where what aired before is looked for in the breaks by the logo (see
+        // followLive): a break found 88 s before it begins leaves too little time to set it all
+        // against what is kept (on a Chromecast with Google TV in December 2026, 54 s for a break
+        // of five minutes). That is 53 pictures more at each start, seek beyond what was read and
+        // learn of the logo, and none more while playback goes on.
+        private const val FAR_AHEAD_S = 300L
         private const val MORE_S = 120L
         private const val MORE_TIMES = 4
         private const val FAR_S = BreakGuess.LOGO_MAX_MS / 1000 + 160
@@ -367,7 +377,10 @@ internal const val PICTURE_EVERY_S = 4
  * [LiveBreaks]) and kept up to date, for [AdSkipper.tick] to offer. With [tails], on a channel that
  * marks its breaks, only the pictures about the end of the one playback is in, nears or has just left
  * are read, with the captions about them (see [LiveCaptions]), for where its tail ends (see
- * [AdBreaks.markEnd]), and nothing is guessed. Never returns; to be cancelled with the screen.
+ * [AdBreaks.markEnd]), and nothing is guessed. On a channel whose breaks by the logo are set
+ * against what aired before (see PlaybackSource.airedByLogo), where that is skipped unasked, they
+ * are looked for further ahead (see [LiveBreaks.around]), for [followAired] to be done with one
+ * before playback is there. Never returns; to be cancelled with the screen.
  */
 suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, window: Timeline.Window, tails: Boolean = false) {
     // The rule counts in pictures four seconds apart, as the service keeps them.
@@ -378,7 +391,9 @@ suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, win
         val behind = LivePlayback.behindLiveEdgeMs(player, window)
         val at = if (tails) markEnd(player, window) else playhead
         if (playhead != null && at != null && behind > BEHIND_MS) {
-            val looked = withContext(Dispatchers.IO) { breaks.around(at, playhead + behind, back = !tails) }
+            val source = player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource
+            val far = !tails && source?.airedByLogo == true && skipsSure
+            val looked = withContext(Dispatchers.IO) { breaks.around(at, playhead + behind, back = !tails, far = far) }
             // A marked break's tail is told by the captions too (see PlacedBreaks.tail): those about
             // the same pictures are read first, for the two to be taken together. Not by a show's own
             // logo, which tells no tail.
