@@ -81,6 +81,62 @@ class AiredBeforeTest {
         assertEquals(1, aired(query, listOf(itself, library)).size)
     }
 
+    // Where `window` fits best in `stretch` and how alike the two are there, every position summed
+    // whole: what the search found before it left any early.
+    private fun whole(stretch: AiredBefore.Stretch, window: AiredBefore.Window): Pair<Int, Double>? {
+        val length = window.values.size
+        val numbers = FloatArray(stretch.values.size) { (stretch.values[it].toInt() and 0xFF).toFloat() }
+        val sums = DoubleArray(numbers.size + 1).also { for (i in numbers.indices) it[i + 1] = it[i] + numbers[i] }
+        val squares = DoubleArray(numbers.size + 1).also { for (i in numbers.indices) it[i + 1] = it[i] + numbers[i] * numbers[i] }
+        var most = -2.0
+        var where = -1
+        for (at in 0..numbers.size - length) {
+            val sum = sums[at + length] - sums[at]
+            val own = squares[at + length] - squares[at] - sum * sum / length
+            if (own < 0.5 * length) continue
+            var dot = 0f
+            for (i in 0 until length) dot += window.values[i] * numbers[at + i]
+            val alike = dot / (window.swing * Math.sqrt(own))
+            if (alike > most) {
+                most = alike
+                where = at
+            }
+        }
+        return if (where < 0) null else where to most
+    }
+
+    @Test
+    fun `leaving a position early finds what summing each whole does`() {
+        // Earlier breaks that hold the adverts of the one asked about, encoded otherwise, between
+        // other pictures, one of them twice, and a stretch that holds none of them.
+        val adverts = List(4) { frames(100L + it, 500, 1) }
+        val again = List(4) { frames(100L + it, 500, 2) }
+        val library = listOf(
+            stretch(0, frames(1, 900, 1) + again[0] + frames(2, 700, 1) + again[1] + again[0]),
+            stretch(4_000_000, again[2] + frames(3, 1_500, 1) + again[3]),
+            stretch(8_000_000, frames(4, 3_000, 1)),
+        )
+        val query = stretch(20_000_000, frames(5, 600, 1) + adverts[0] + adverts[1] + frames(6, 400, 1) + adverts[2] + adverts[3])
+        var found = 0
+        for (at in AiredBefore.starts(query)) {
+            val window = query.window(at, AiredBefore.window(query.frameMs)) ?: continue
+            for (other in library) {
+                val all = whole(other, window)?.takeIf { it.second >= AiredBefore.ALIKE }
+                assertEquals(all, other.best(window, AiredBefore.ALIKE))
+                if (all != null) found++
+            }
+        }
+        // Each advert is found, window after window, where it aired.
+        assertTrue(found > 4 * 12)
+        // Whatever is asked for: all that is alike at all, or only the same values.
+        val window = query.window(600, 100)!!
+        for (least in doubleArrayOf(-1.0, 0.0, 0.5, 0.999)) {
+            for (other in library) assertEquals(whole(other, window)?.takeIf { it.second >= least }, other.best(window, least))
+        }
+        // Shorter than the window: nowhere.
+        assertEquals(null, stretch(0, frames(7, 60, 1)).best(window, AiredBefore.ALIKE))
+    }
+
     @Test
     fun `a still picture is like nothing`() {
         val still = stretch(1_000_000_000_000L, IntArray(2000) { if (it % 4 == 0) 9_000 else 3_000 })

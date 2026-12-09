@@ -70,36 +70,85 @@ internal object AiredBefore {
         private val sums: DoubleArray by lazy { DoubleArray(values.size + 1).also { for (i in values.indices) it[i + 1] = it[i] + numbers[i] } }
         private val squares: DoubleArray by lazy { DoubleArray(values.size + 1).also { for (i in values.indices) it[i + 1] = it[i] + numbers[i] * numbers[i] } }
 
-        /** The window of [length] values from [at], less its mean, and how much it swings; null when flat. */
-        fun window(at: Int, length: Int): Pair<FloatArray, Double>? {
+        /** The window of [length] values from [at]; null when flat. */
+        fun window(at: Int, length: Int): Window? {
             val mean = (sums[at + length] - sums[at]) / length
             val swing = squares[at + length] - squares[at] - mean * mean * length
             if (swing < FLAT * length) return null
-            return FloatArray(length) { (numbers[at + it] - mean).toFloat() } to sqrt(swing)
+            return Window(FloatArray(length) { (numbers[at + it] - mean).toFloat() }, sqrt(swing))
         }
 
         /**
-         * Where [window] (see [window], [swing] how much it swings) fits best in this stretch, as an
-         * index, with how alike the two are there; null when this is shorter than it.
+         * Where [window] fits best in this stretch among the positions [least] alike it or more,
+         * as an index, with how alike the two are there; null when there is none, as when this is
+         * shorter than it. A position is left as soon as it cannot be that alike: the largest
+         * values of the window, taken first, give part of the sum, and those left can add no
+         * more than their norm times the swing of the position. One not left is summed whole in
+         * order, so what is found is what summing every position whole finds, for an eighth of
+         * the products (over a library of 243000 values of Gulli or M6 in December 2026: 24
+         * million a window whole, 3.0 to 3.4 million so).
          */
-        fun best(window: FloatArray, swing: Double): Pair<Int, Double>? {
-            val length = window.size
+        fun best(window: Window, least: Double): Pair<Int, Double>? {
+            val wanted = window.values
+            val length = wanted.size
+            val order = window.order
             var most = -2.0
             var where = -1
             val numbers = numbers
-            for (at in 0..values.size - length) {
+            positions@ for (at in 0..values.size - length) {
                 val sum = sums[at + length] - sums[at]
-                val own = squares[at + length] - squares[at] - sum * sum / length
-                if (own < FLAT * length) continue
+                val swing = squares[at + length] - squares[at] - sum * sum / length
+                if (swing < FLAT * length) continue
+                val spread = sqrt(swing)
+                val mean = sum / length
+                // What the sum must come to, less more than the rounding of either sum can be.
+                val needed = (least - ROUNDING) * window.swing * spread - ROUNDING_MOST
+                var part = 0.0
+                var k = 0
+                for (p in window.ends.indices) {
+                    while (k < window.ends[p]) {
+                        val i = order[k++]
+                        part += wanted[i] * numbers[at + i]
+                    }
+                    if (part - mean * window.taken[p] + window.left[p] * spread < needed) continue@positions
+                }
                 var dot = 0f
-                for (i in 0 until length) dot += window[i] * numbers[at + i]
-                val alike = dot / (swing * sqrt(own))
-                if (alike > most) {
+                for (i in 0 until length) dot += wanted[i] * numbers[at + i]
+                val alike = dot / (window.swing * spread)
+                if (alike >= least && alike > most) {
                     most = alike
                     where = at
                 }
             }
             return if (where < 0) null else where to most
+        }
+    }
+
+    /**
+     * A window of a stretch: its [values] less their mean, and how much they [swing] (see
+     * [Stretch.window]). For a search to leave early where it cannot fit (see [Stretch.best]),
+     * their [order] from the largest to the smallest, in [PARTS] parts: where each of the first
+     * ones [ends], with the sum of the values [taken] up to there and the norm of those [left].
+     */
+    class Window(val values: FloatArray, val swing: Double) {
+        val order: IntArray = values.indices.sortedByDescending { abs(values[it]) }.toIntArray()
+        val ends = IntArray(PARTS - 1) { (it + 1) * values.size / PARTS }
+        val taken = DoubleArray(ends.size)
+        val left = DoubleArray(ends.size)
+
+        init {
+            var sum = 0.0
+            var squares = 0.0
+            var k = 0
+            for (p in ends.indices) {
+                while (k < ends[p]) {
+                    val value = values[order[k++]].toDouble()
+                    sum += value
+                    squares += value * value
+                }
+                taken[p] = sum
+                left[p] = sqrt(maxOf(0.0, swing * swing - squares))
+            }
         }
     }
 
@@ -169,11 +218,10 @@ internal object AiredBefore {
      * another time than the window's own, which is alike itself.
      */
     fun hits(stretch: Stretch, at: Int, library: List<Stretch>): List<Hit> {
-        val (window, swing) = stretch.window(at, window(stretch.frameMs)) ?: return emptyList()
+        val window = stretch.window(at, window(stretch.frameMs)) ?: return emptyList()
         val atMs = timeOf(stretch, at)
         return library.filter { abs(it.frameMs - stretch.frameMs) < SAME_FRAME_MS && (it.endMs <= atMs || it.startMs >= atMs + WINDOW_MS) }.mapNotNull { other ->
-            val (where, alike) = other.best(window, swing) ?: return@mapNotNull null
-            if (alike >= ALIKE) Hit(other.startMs, timeOf(other, where) - atMs) else null
+            other.best(window, ALIKE)?.let { (where, _) -> Hit(other.startMs, timeOf(other, where) - atMs) }
         }
     }
 
@@ -277,6 +325,14 @@ internal object AiredBefore {
 
     // A window that swings less than this a value, as over a still picture, is like any other.
     private const val FLAT = 0.5
+
+    // The parts a window is taken in by a search that leaves early (see Stretch.best), and what
+    // it allows for rounding: a share of the most the sum can be, and that much besides. The
+    // products are of floats and the whole sum is one of floats: over the 400 values of a byte
+    // each a window has at the most, the two are off by less than this together.
+    private const val PARTS = 10
+    private const val ROUNDING = 0.02
+    private const val ROUNDING_MOST = 2.0
 
     /** Two frames are as long as each other to this. */
     const val SAME_FRAME_MS = 0.01
