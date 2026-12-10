@@ -380,7 +380,8 @@ internal const val PICTURE_EVERY_S = 4
  * [AdBreaks.markEnd]), and nothing is guessed. On a channel whose breaks by the logo are set
  * against what aired before (see PlaybackSource.airedByLogo), where that is skipped unasked, they
  * are looked for further ahead (see [LiveBreaks.around]), for [followAired] to be done with one
- * before playback is there. Never returns; to be cancelled with the screen.
+ * before playback is there. On one whose logo is read back late (see PlaybackSource.lateLogo), none
+ * of them is sure. Never returns; to be cancelled with the screen.
  */
 suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, window: Timeline.Window, tails: Boolean = false) {
     // The rule counts in pictures four seconds apart, as the service keeps them.
@@ -404,7 +405,7 @@ suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, win
             } else {
                 emptyList()
             }
-            if (!tails) guessed(looked.guesses)
+            if (!tails) guessed(AdBreaks.byLogo(looked.guesses, source?.lateLogo == true))
             livePictures(looked.pictures, captions)
         }
         delay(LOOK_EVERY_MS)

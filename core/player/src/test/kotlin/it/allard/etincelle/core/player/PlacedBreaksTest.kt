@@ -280,6 +280,62 @@ class PlacedBreaksTest {
     }
 
     @Test
+    fun `where the logo is read back late, a live break is placed surely only to the last advert's end its blacks tell`() {
+        // Gulli, 10 December 2026: the pictures had the programme back 20 s after it began, its
+        // logo not read over a cartoon's opening. Here adverts to 396 s by the pictures, the
+        // landing at 388 s, and blacks each an advert's slot after the one before, the last of
+        // them, the break's own last, at 380 s.
+        val cut = listOf(216_000L, 231_500L, 252_000L, 272_500L, 293_000L, 323_500L, 344_000L, 364_500L, 380_000L)
+        val shown = SeparatedBreak(231_500L..364_500L, 216_000L)
+        fun late(ends: List<Long>, s: SeparatedBreak = shown, placing: Boolean = true) = PlacedBreaks.live(s, plain, 4_000L, channel = true, placing = placing, ends = ends, late = true)
+        // Placed surely to there, offered and asked as far as the landing.
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(cut))
+        // Elsewhere, to where the pictures have the programme back.
+        assertEquals(shown.copy(placed = 216_000L..388_000L), PlacedBreaks.live(shown, plain, 4_000L, channel = true, ends = cut))
+        // A black 12.5 s after the one before it ends no advert, as one of the programme's opening
+        // would fall: to the one before it.
+        assertEquals(shown.copy(placed = 216_000L..364_500L, asked = 388_000L), late(cut.dropLast(1) + 377_000L))
+        // One past the landing is not looked at, an advert's slot after the last as it may be.
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(cut + 395_500L))
+        // Found in two renditions, a black counts once: the last is an advert's slot after the
+        // one before it, not 15.4 s after that one found again.
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(cut + 364_600L))
+        // No black ends an advert, each 17.5 s after the one before: placed as by a logo learnt
+        // faintly, not surely, with no chain to be sure of.
+        val odd = listOf(214_000L, 231_500L, 249_000L, 266_500L, 284_000L, 301_500L, 319_000L, 336_500L, 354_000L)
+        val uneven = SeparatedBreak(231_500L..336_500L, 214_000L)
+        assertEquals(uneven.copy(placed = 231_500L..388_000L, weak = true), late(odd, uneven))
+        // By a logo learnt faintly, as on any channel.
+        assertEquals(shown.copy(placed = 231_500L..388_000L, weak = true, sure = listOf(231_500L..364_500L)), late(cut, placing = false))
+        // The programme not back in the pictures read yet: the chains of what aired so far, as elsewhere.
+        val going = pictures("P".repeat(50) + "A".repeat(100))
+        assertEquals(shown.copy(sure = listOf(231_500L..364_500L)), PlacedBreaks.live(shown, going, 4_000L, channel = true, ends = cut, late = true))
+    }
+
+    @Test
+    fun `on Gulli on 10 December 2026, the break that landed in a cartoon's opening ends at its last advert's black`() {
+        // The pictures from 09:22:28, one every 4 s, read again with the logo learnt where a
+        // Chromecast had learnt it that morning: the share of the logo on each, starred where the
+        // rule has it away. Trailers, then the adverts to 09:25:36 (188 s), a jingle, and from
+        // 09:25:40 (192 s) a cartoon's opening, its logo not read before 09:26:00 (212 s).
+        val read = "0.00* 0.09* 0.02* 0.24* 0.25* 0.05* 0.09* 0.07* 0.21* 0.30* 0.04* 0.05* 0.10* 0.51* " +
+            "0.88* 0.05* 0.10* 0.03* 0.38* 0.91* 0.23* 0.34* 0.17* 0.74* 0.09* 0.18* 0.39* 0.17* " +
+            "0.19* 0.16* 0.09* 0.06* 0.29* 0.04* 0.31* 0.07* 0.43* 0.03* 0.31* 0.00* 0.06* 0.07* " +
+            "0.07* 0.30* 0.02* 0.26* 0.21* 0.18* 0.30* 0.57* 0.30* 0.32* 0.31* 0.93* 0.30 0.90 " +
+            "0.85 0.94 0.78 0.51 0.59 0.43* 0.29* 0.30* 0.29* 0.50* 0.51* 0.55* 0.32 0.29* 0.55* " +
+            "0.28 0.55"
+        val seen = read.split(' ').mapIndexed { i, v -> Picture(i * 4_000L, v.trimEnd('*').toDouble(), null, v.endsWith('*')) }
+        // Its blacks, from 09:23:31.04 to 09:25:23.92, each an advert's slot after the one before.
+        val ends = listOf(63_040L, 83_520L, 99_000L, 119_480L, 139_960L, 160_440L, 175_920L)
+        val found = SeparatedBreak(83_520L..160_440L, 63_040L)
+        // By its pictures it ended at 09:25:48 (200 s), 8 s into the opening, as it was skipped.
+        assertEquals(83_520L..200_000L, PlacedBreaks.live(found, seen, 4_000L, channel = true, ends = ends)?.placed)
+        // By its last black, 16 s before the opening: the last advert and the jingle are left,
+        // offered as far as that landing.
+        assertEquals(found.copy(placed = 83_520L..175_920L, asked = 200_000L), PlacedBreaks.live(found, seen, 4_000L, channel = true, ends = ends, late = true))
+    }
+
+    @Test
     fun `a live break begins at its first black where the logo is away about it and up to its second`() {
         // An advert of 15 s and its black between the first two blacks, after 16 s of another:
         // the break begins with it.

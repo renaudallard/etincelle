@@ -41,9 +41,20 @@ import kotlinx.coroutines.withContext
  * [sure], of one not placed surely, live (not placed yet, read by a show's own logo or by the
  * channel's where it is seen long only past its blacks, or by a logo learnt faintly): the
  * stretches of it that its blacks alone tell are adverts (see PlacedBreaks.live), skipped unasked
- * as a sure break's are, while the break itself is offered as any not placed.
+ * as a sure break's are, while the break itself is offered as any not placed. On a live channel
+ * whose logo is read back late (see PlaybackSource.lateLogo), [placed] ends sooner, at the last
+ * advert's end its blacks tell, and [asked] is where its pictures have the programme back, two
+ * pictures sooner, as far as it is offered and a skip asked for in it goes; where no black tells
+ * such an end, it is [weak] as by a logo learnt faintly.
  */
-data class SeparatedBreak(val range: LongRange, val firstMs: Long, val placed: LongRange? = null, val weak: Boolean = false, val sure: List<LongRange> = emptyList())
+data class SeparatedBreak(
+    val range: LongRange,
+    val firstMs: Long,
+    val placed: LongRange? = null,
+    val weak: Boolean = false,
+    val sure: List<LongRange> = emptyList(),
+    val asked: Long? = null,
+)
 
 /**
  * The ad breaks of M6, Gulli and a few others (see PlaybackSource.separatedBreaks) as their streams

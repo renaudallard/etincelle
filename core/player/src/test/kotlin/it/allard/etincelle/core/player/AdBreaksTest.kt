@@ -522,6 +522,104 @@ class AdBreaksTest {
     }
 
     @Test
+    fun `live, a break placed surely only to its last advert's end is offered on to where its pictures end it`() {
+        // A channel whose logo is read back late (see PlaybackSource.lateLogo): blacks from
+        // 19:02:00, placed from their second at 19:02:30 to the last advert's end they tell at
+        // 19:06:00, the pictures' landing at 19:06:30, the logo back at 19:06:42.
+        val start = t(18, 0, 0)
+        fun at(h: Int, m: Int, s: Int) = t(h, m, s) - start
+        val live = at(19, 30, 0)
+        val placed = listOf(SeparatedBreak(t(19, 2, 30)..t(19, 5, 40), t(19, 2, 0), placed = t(19, 2, 30)..t(19, 6, 0), asked = t(19, 6, 30)))
+        val logo = Guess(t(19, 1, 52)..t(19, 6, 42))
+        // In what is placed surely: sure to its end, a skip asked for going to the landing.
+        val inIt = AdBreaks.guessedBreak(at(19, 4, 0), start, live, listOf(logo), placed)!!
+        assertTrue(inIt.sure && inIt.separated)
+        assertEquals(at(19, 6, 0) to at(19, 6, 30), inIt.endMs to inIt.askedEndMs)
+        // Past it, the same break, offered to the landing, whatever the logo's own break is taken
+        // to end at, sure or not, and nothing after.
+        for (guess in listOf(logo, logo.copy(sure = true))) {
+            val after = AdBreaks.guessedBreak(at(19, 6, 5), start, live, listOf(guess), placed)!!
+            assertFalse(after.sure)
+            assertTrue(after.separated)
+            assertEquals(inIt.id, after.id)
+            assertEquals(at(19, 2, 30) to at(19, 6, 30), after.startMs to after.endMs)
+            assertEquals(at(19, 6, 30), after.askedEndMs)
+            assertNull(AdBreaks.guessedBreak(at(19, 6, 31), start, live, listOf(guess), placed))
+        }
+        // An advert aired before that follows on from the sure end, sure 4 s in from its own, goes
+        // with it.
+        val follows = AdBreaks.guessedBreak(at(19, 4, 0), start, live, listOf(logo), placed, listOf(t(19, 6, 1)..t(19, 6, 21)))!!
+        assertTrue(follows.sure)
+        assertEquals(at(19, 6, 17) to at(19, 6, 30), follows.endMs to follows.askedEndMs)
+        // One further on is sure by itself, as in a break not placed, the button going to the landing.
+        val later = AdBreaks.guessedBreak(at(19, 6, 15), start, live, listOf(logo), placed, listOf(t(19, 6, 10)..t(19, 6, 28)))!!
+        assertTrue(later.sure)
+        assertEquals(inIt.id, later.id)
+        assertEquals(at(19, 6, 14) to at(19, 6, 24), later.startMs to later.endMs)
+        assertEquals(at(19, 6, 30), later.askedEndMs)
+        // The landing not 2 s behind the live point yet: asked no further than the sure end.
+        assertEquals(at(19, 6, 0), AdBreaks.guessedBreak(at(19, 4, 0), start, at(19, 6, 31), listOf(logo), placed)!!.askedEndMs)
+        // On the last second of what is placed surely, offered already: the button stays.
+        assertTrue(AdBreaks.guessedBreak(at(19, 5, 58), start, live, listOf(logo), placed)!!.sure)
+        val last = AdBreaks.guessedBreak(at(19, 6, 0) - 500, start, live, listOf(logo), placed)!!
+        assertTrue(last.skippable)
+        assertFalse(last.sure)
+        assertEquals(at(19, 6, 30), last.endMs)
+        // Before its second black, in the logo's break, offered from its first: as far as the
+        // landing too, which the logo's own end, 32 s before it is back, lies before.
+        val before = AdBreaks.guessedBreak(at(19, 2, 5), start, live, listOf(logo), placed)!!
+        assertFalse(before.sure || before.separated)
+        assertEquals(at(19, 2, 0) to at(19, 6, 30), before.startMs to before.endMs)
+        // What aired before and follows on from the landing goes with a skip asked for, in it and
+        // before it, and is sure by itself.
+        val on = listOf(t(19, 6, 31)..t(19, 7, 10))
+        val asked = AdBreaks.guessedBreak(at(19, 4, 0), start, live, listOf(logo), placed, on)!!
+        assertEquals(at(19, 6, 0) to at(19, 7, 6), asked.endMs to asked.askedEndMs)
+        val rest = AdBreaks.guessedBreak(at(19, 6, 5), start, live, listOf(logo), placed, on)!!
+        assertFalse(rest.sure)
+        assertEquals(at(19, 7, 6), rest.endMs)
+        val alone = AdBreaks.guessedBreak(at(19, 6, 40), start, live, listOf(logo), placed, on)!!
+        assertTrue(alone.sure)
+        assertEquals(at(19, 6, 35) to at(19, 7, 6), alone.startMs to alone.endMs)
+    }
+
+    @Test
+    fun `live, where the logo is read back late no break by the logo is sure`() {
+        val start = t(18, 0, 0)
+        fun at(h: Int, m: Int, s: Int) = t(h, m, s) - start
+        val live = at(19, 30, 0)
+        val sure = Guess(t(19, 1, 52)..t(19, 6, 42), sure = true)
+        assertEquals(listOf(sure), AdBreaks.byLogo(listOf(sure), late = false))
+        assertEquals(listOf(sure.copy(sure = false)), AdBreaks.byLogo(listOf(sure), late = true))
+        // Blacks no black of which ends an advert, placed as by a logo learnt faintly to 19:06:30:
+        // a sure break by the logo would be skipped unasked from their second black to that
+        // landing, which the logo alone tells; as it counts there, they are offered.
+        val weak = listOf(SeparatedBreak(t(19, 2, 30)..t(19, 5, 40), t(19, 2, 0), placed = t(19, 2, 30)..t(19, 6, 30), weak = true))
+        val skipped = AdBreaks.guessedBreak(at(19, 4, 0), start, live, listOf(sure), weak)!!
+        assertTrue(skipped.sure)
+        assertEquals(at(19, 6, 30), skipped.endMs)
+        val offered = AdBreaks.guessedBreak(at(19, 4, 0), start, live, AdBreaks.byLogo(listOf(sure), late = true), weak)!!
+        assertFalse(offered.sure)
+        assertEquals(at(19, 6, 30), offered.askedEndMs)
+    }
+
+    @Test
+    fun `live, where the logo is read back late the blacks are placed surely to an advert's end only`() {
+        // Pictures 4 s apart from 0, the logo away from 200 to 396 s; blacks each an advert's slot
+        // after the one before, the last at 380 s.
+        val pictures = List(150) { i -> if (i in 50 until 100) Picture(i * 4_000L, 0.05, null, true) else Picture(i * 4_000L, 1.0, null, false) }
+        val cut = listOf(216_000L, 231_500L, 252_000L, 272_500L, 293_000L, 323_500L, 344_000L, 364_500L, 380_000L)
+        val found = SeparatedBreak(231_500L..364_500L, 216_000L)
+        assertEquals(listOf(found.copy(placed = 216_000L..388_000L)), AdBreaks.liveSeparated(listOf(found), cut, pictures, channel = true, place = true, placing = true))
+        assertEquals(listOf(found.copy(placed = 216_000L..380_000L, asked = 388_000L)), AdBreaks.liveSeparated(listOf(found), cut, pictures, channel = true, place = true, placing = true, late = true))
+        // So are those four blacks make where the logo is away a while.
+        val four = cut.take(4)
+        val away = SeparatedBreak(231_500L..252_000L, 216_000L)
+        assertEquals(listOf(away.copy(placed = 216_000L..388_000L)), AdBreaks.liveSeparated(emptyList(), four, pictures, channel = true, place = true, placing = true))
+        assertEquals(listOf(away.copy(placed = 216_000L..272_500L, asked = 388_000L)), AdBreaks.liveSeparated(emptyList(), four, pictures, channel = true, place = true, placing = true, late = true))
+    }
+
+    @Test
     fun `live, a break the logo guesses surely is skipped unasked only from the first advert known in it`() {
         // 6ter, 8 December 2026: a banner beside the logo, learnt with it, taken off at 13:40:44, the
         // programme going on to 13:41:40, the adverts from 13:41:48, the logo back at 13:48:40.

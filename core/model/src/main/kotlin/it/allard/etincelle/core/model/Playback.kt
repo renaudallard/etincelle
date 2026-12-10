@@ -95,8 +95,9 @@ data class PlaybackSource(
      * Whether the breaks by the blacks between the adverts are placed by the pictures, only on the
      * channels where every edge so placed was checked: a recording's from where the programme stops
      * to where it comes back, a live channel's to two pictures before it comes back, by the channel's
-     * logo only; read by a show's own logo, a live break is not placed, and only the runs of adverts
-     * its blacks alone tell are sure.
+     * logo only (surely no further than an advert's end its blacks tell where [lateLogo]); read by
+     * a show's own logo, a live break is not placed, and only the runs of adverts its blacks alone
+     * tell are sure.
      */
     val placedBreaks: Boolean
         get() = if (isLive) separatedBreaks && originChannelId in LIVE_PLACED_CHANNELS else originRecordingAssetId != null && recordingChannelId in PLACED_CHANNELS
@@ -108,6 +109,15 @@ data class PlaybackSource(
      */
     val airedByLogo: Boolean
         get() = isLive && originChannelId in LOGO_AIRED_CHANNELS
+
+    /**
+     * Whether this live channel's programme can be back long before its logo is read: a break is
+     * then skipped unasked only to the end of an advert that its blacks tell (see
+     * PlacedBreaks.live), offered on from there to where its pictures have the programme back,
+     * as far as a skip asked for goes, and none by the logo alone is sure.
+     */
+    val lateLogo: Boolean
+        get() = isLive && originChannelId in LATE_LOGO_CHANNELS
 }
 
 // TF1, TMC, TFX, TF1 Séries Films, LCI, France 2, 3 and 5: their streams mark their breaks.
@@ -136,6 +146,12 @@ private val PLACED_CHANNELS = setOf("600021", "600045", "602425")
 // it. Not Toute l'Histoire, whose documentaries can open with the logo hidden for 20 s or more under
 // an animation or their credits (one of 27 placed from 1 to 3 December landed 8 s into the opening).
 private val LIVE_PLACED_CHANNELS = setOf("600021", "600045", "600058", "600137", "600138", "600006", "600027")
+
+// Gulli: its logo is not read over a cartoon's bright opening. Of the 32 breaks its pictures placed
+// on 9 and 10 December 2026 that were looked at, two landed 32 and 8 s into one, the logo reading
+// under half of its usual there for 40 and 20 s, on all but one picture of each, as over the
+// adverts before it.
+private val LATE_LOGO_CHANNELS = setOf("600058")
 
 // W9 and 6ter: over a day of December 2026 set against the adverts of the channels above, 36 to 77 %
 // of their break time aired before, 59 to 77 % in the afternoon and evening. CSTAR and L'Equipe: on an

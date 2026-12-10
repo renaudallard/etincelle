@@ -401,9 +401,13 @@ internal object PlacedBreaks {
      * It begins at its second black, as before that the end of a programme
      * and its credits can pass for its start, or at its first where the pictures have the logo
      * away about it and from there on (see [begins]), which one learnt weaker than [PLACING_LOGO],
-     * away over some of the programme too, does not tell.
+     * away over some of the programme too, does not tell. On a channel whose programme can be back
+     * long before its logo is read ([late], see PlaybackSource.lateLogo), it is placed surely only
+     * to the last of its blacks up to there that ends an advert by its length (see [advertEnd]),
+     * offered and asked as far as there ([SeparatedBreak.asked]), and placed as by a logo learnt
+     * faintly where none does.
      */
-    fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel, ends: List<Long> = emptyList()): SeparatedBreak? {
+    fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel, ends: List<Long> = emptyList(), late: Boolean = false): SeparatedBreak? {
         val p = placed(s, pictures)
         // The logo's landing may lie past another programme, whose own pictures say nothing of the
         // adverts before it: each chain answers for itself, where every picture in it, one each
@@ -420,8 +424,15 @@ internal object PlacedBreaks {
         val to = back(p, stepMs, strong = false) ?: return unplaced(Long.MAX_VALUE)
         if (!channel) return if (to <= s.range.first || !(agree(p) || led(s, p, pictures, to, ends))) s else unplaced(to)
         val kept = to > s.range.first && shownMs(pictures, s.range.first..to, ends) <= INNER_MS
-        // By a logo learnt faintly, placed but not surely: its chains too.
-        val out = if (placing) s.copy(placed = begins(s, pictures, stepMs)..to) else s.copy(placed = s.range.first..to, weak = true, sure = told(to))
+        // By a logo learnt faintly, placed but not surely: its chains too. So is one whose logo is
+        // read back late and that no black ends surely.
+        val surely = if (placing) {
+            val from = begins(s, pictures, stepMs)
+            (if (late) advertEnd(s, from, to, ends) else to)?.let { end -> s.copy(placed = from..end, asked = to.takeIf { it > end }) }
+        } else {
+            null
+        }
+        val out = surely ?: s.copy(placed = s.range.first..to, weak = true, sure = told(to))
         if (!agree(p)) return if (led(s, p, pictures, to, ends) && kept) out else s
         if (kept) return out
         return if (to > s.range.last && shownMs(pictures, s.range, ends) <= INNER_MS) unplaced(to) else null
@@ -516,6 +527,25 @@ internal object PlacedBreaks {
             }
             i++
         }
+    }
+
+    // Where the break s of a live channel whose logo is read back late (see
+    // PlaybackSource.lateLogo), placed from from, ends surely: at the last black after that and no
+    // later than to, where its pictures have the programme back, that ends an advert by its
+    // length, an advert's slot or two after the black before it (see slot); null when none does.
+    // The pictures cannot tell where such a channel's programme begins, and a black of its opening
+    // falls anywhere: what follows that black, the last advert and the channel's cards most often,
+    // is left to the button, as far as to (see AdBreaks.guessedBreak), and is not kept as aired
+    // (see AiredReader.around). On Gulli on 9 and 10 December 2026, the two breaks that landed 32
+    // and 8 s into a cartoon's opening end so 74 and 16 s before it; of the 194 its pictures
+    // placed from 1 to 8 December, each had such a black, 18 s before the landing by the median
+    // and 29 s on average, a tenth of what was skipped, and a seventh over the 35 of 8 to 10
+    // December.
+    private fun advertEnd(s: SeparatedBreak, from: Long, to: Long, ends: List<Long>): Long? {
+        val blacks = once(ends)
+        val lo = blacks.indexOfFirst { Math.abs(it - s.firstMs) <= Separators.SAME_MS }
+        if (lo < 0) return null
+        return (lo + 1 until blacks.size).lastOrNull { blacks[it] > from && blacks[it] <= to && slot(blacks[it] - blacks[it - 1]) }?.let { blacks[it] }
     }
 
     // Whether the break s of a live channel, whose pictures up to to (p, as placed gives them) keep
