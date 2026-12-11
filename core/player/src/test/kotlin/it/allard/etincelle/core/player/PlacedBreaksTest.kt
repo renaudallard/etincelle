@@ -300,6 +300,12 @@ class PlacedBreaksTest {
         // Found in two renditions, a black counts once: the last is an advert's slot after the
         // one before it, not 15.4 s after that one found again.
         assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(cut + 364_600L))
+        // One past the break's own last is not looked at either, two adverts' slots after it and
+        // before the landing as it may be: with the programme back without its logo, a black of
+        // it or of the adverts that follow it.
+        val far = pictures("P".repeat(50) + "A".repeat(70) + "P".repeat(30))
+        assertEquals(shown.copy(placed = 216_000L..468_000L), PlacedBreaks.live(shown, far, 4_000L, channel = true, ends = cut + 441_000L))
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 468_000L), PlacedBreaks.live(shown, far, 4_000L, channel = true, ends = cut + 441_000L, late = true))
         // No black ends an advert, each 17.5 s after the one before: placed as by a logo learnt
         // faintly, not surely, with no chain to be sure of.
         val odd = listOf(214_000L, 231_500L, 249_000L, 266_500L, 284_000L, 301_500L, 319_000L, 336_500L, 354_000L)

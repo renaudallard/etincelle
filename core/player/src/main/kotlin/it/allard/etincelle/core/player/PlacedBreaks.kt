@@ -531,21 +531,24 @@ internal object PlacedBreaks {
 
     // Where the break s of a live channel whose logo is read back late (see
     // PlaybackSource.lateLogo), placed from from, ends surely: at the last black after that and no
-    // later than to, where its pictures have the programme back, that ends an advert by its
-    // length, an advert's slot or two after the black before it (see slot); null when none does.
-    // The pictures cannot tell where such a channel's programme begins, and a black of its opening
-    // falls anywhere: what follows that black, the last advert and the channel's cards most often,
-    // is left to the button, as far as to (see AdBreaks.guessedBreak), and is not kept as aired
-    // (see AiredReader.around). On Gulli on 9 and 10 December 2026, the two breaks that landed 32
-    // and 8 s into a cartoon's opening end so 74 and 16 s before it; of the 194 its pictures
-    // placed from 1 to 8 December, each had such a black, 18 s before the landing by the median
-    // and 29 s on average, a tenth of what was skipped, and a seventh over the 35 of 8 to 10
-    // December.
+    // later than to, where its pictures have the programme back, nor than its own last, the first
+    // after its range, that ends an advert by its length, an advert's slot or two after the black
+    // before it (see slot); null when none does. The pictures cannot tell where such a channel's
+    // programme begins, and a black of its opening falls anywhere: what follows that black, the
+    // last advert and the channel's cards most often, is left to the button, as far as to (see
+    // AdBreaks.guessedBreak), and is not kept as aired (see AiredReader.around). Nor can they
+    // tell how long a programme without the logo goes on: a black past the break's own, in that
+    // programme or in the adverts after it, ends none of its adverts. On Gulli on 9 and 10
+    // December 2026, the two breaks that landed 32 and 8 s into a cartoon's opening end so 74
+    // and 16 s before it; of the 194 its pictures placed from 1 to 8 December, each had such a
+    // black, 18 s before the landing by the median and 29 s on average, a tenth of what was
+    // skipped, and a seventh over the 35 of 8 to 10 December.
     private fun advertEnd(s: SeparatedBreak, from: Long, to: Long, ends: List<Long>): Long? {
         val blacks = once(ends)
         val lo = blacks.indexOfFirst { Math.abs(it - s.firstMs) <= Separators.SAME_MS }
         if (lo < 0) return null
-        return (lo + 1 until blacks.size).lastOrNull { blacks[it] > from && blacks[it] <= to && slot(blacks[it] - blacks[it - 1]) }?.let { blacks[it] }
+        val most = minOf(to, blacks.firstOrNull { it > s.range.last + Separators.SAME_MS } ?: s.range.last)
+        return (lo + 1 until blacks.size).lastOrNull { blacks[it] > from && blacks[it] <= most && slot(blacks[it] - blacks[it - 1]) }?.let { blacks[it] }
     }
 
     // Whether the break s of a live channel, whose pictures up to to (p, as placed gives them) keep
