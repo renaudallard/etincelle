@@ -1109,8 +1109,9 @@ private fun PlayerSurface(
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followSeparators(currentPlayer, Timeline.Window(), played) }
     }
     // And, where the pictures place those, what the channel airs again: learnt from the breaks they
-    // place, kept from one viewing to the next; on W9, 6ter, CSTAR and L'Equipe, what those channels
-    // learnt, only where it is skipped unasked.
+    // place, kept from one viewing to the next; on a channel whose breaks by the logo are read
+    // against it (see PlaybackSource.airedByLogo), without blacks of its own or with them, what
+    // those channels learnt, only where it is skipped unasked.
     LaunchedEffect(currentPlayer, source, lifecycle) {
         val channel = source.originChannelId
         val followed = source.separatedBreaks && source.placedBreaks || source.airedByLogo && adSkipper.skipsSure

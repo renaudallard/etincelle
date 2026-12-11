@@ -141,6 +141,14 @@ class AiredLibraryTest {
         // None of it past where the live point allows, and nothing before any of it is there.
         assertEquals(listOf(40_000L..300_000L), AiredReader.aboutGuess(unsure, 300_000L))
         assertEquals(emptyList<LongRange>(), AiredReader.aboutGuess(unsure, 30_000L))
+        // On a channel with blacks too, nothing of what a break by them placed surely holds,
+        // which is known: what lies before it and after it, and between two of them.
+        assertEquals(listOf(40_000L..150_000L, 380_000L..460_000L), AiredReader.aboutGuess(unsure, 1_000_000L, listOf(150_000L..380_000L)))
+        assertEquals(listOf(40_000L..150_000L, 200_000L..250_000L, 380_000L..460_000L), AiredReader.aboutGuess(unsure, 1_000_000L, listOf(150_000L..200_000L, 250_000L..380_000L)))
+        assertEquals(listOf(380_000L..460_000L), AiredReader.aboutGuess(unsure, 1_000_000L, listOf(0L..380_000L)))
+        assertEquals(listOf(40_000L..150_000L), AiredReader.aboutGuess(unsure, 300_000L, listOf(150_000L..380_000L)))
+        assertEquals(emptyList<LongRange>(), AiredReader.aboutGuess(unsure, 1_000_000L, listOf(0L..500_000L)))
+        assertEquals(listOf(40_000L..460_000L), AiredReader.aboutGuess(unsure, 1_000_000L, listOf(460_000L..600_000L, 0L..40_000L)))
         // Skipped whole, so given as sure (see AdSkipper.guesses), only about where the logo went and
         // came back.
         val sure = Guess(100_000L..400_000L, sure = true)

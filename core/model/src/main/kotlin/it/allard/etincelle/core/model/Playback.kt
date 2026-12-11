@@ -105,7 +105,8 @@ data class PlaybackSource(
     /**
      * Whether what this live channel airs again is looked for in and about its breaks by the logo,
      * set against what the channels whose breaks the pictures place ([placedBreaks]) kept of theirs:
-     * many of the same adverts air on it, which has no blacks between its own.
+     * many of the same adverts air on it, which has no blacks between its own, or too few in
+     * some of its breaks to make them breaks by their blacks.
      */
     val airedByLogo: Boolean
         get() = isLive && originChannelId in LOGO_AIRED_CHANNELS
@@ -177,7 +178,12 @@ private val WHOLE_BY_BLACKS_CHANNELS = setOf("600045")
 // evening of December 2026 set against three days of them, 52 and 46 %. In their programmes, nothing
 // longer than 9 s that the frame sizes did not rule out (see AiredBefore.LEVEL). Not RMC Story, 12 %
 // and nothing in its programme the same evening: its stream's shape marks its breaks already.
-private val LOGO_AIRED_CHANNELS = setOf("600051", "600044", "600038", "600056")
+// Paris Première, M6 and Gulli, whose blacks make no break of some of theirs: over 49 hours of each
+// from 9 to 11 December 2026, 10, 13 and 8 advert breaks by the logo, 43, 54 and 37 minutes, that
+// nothing was looked for in; 37, 29 and 56 % of their time aired before by what the channel
+// alone had kept, and nothing in a programme, what was told outside a break being adverts and the
+// channel's trailers.
+private val LOGO_AIRED_CHANNELS = setOf("600051", "600044", "600038", "600056", "600021", "600045", "600058")
 
 /**
  * The service's sheets of pictures of a recording, one every [intervalMs], for one whose stream has
