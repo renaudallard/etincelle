@@ -182,8 +182,10 @@ private val WHOLE_BY_BLACKS_CHANNELS = setOf("600045")
 // from 9 to 11 December 2026, 10, 13 and 8 advert breaks by the logo, 43, 54 and 37 minutes, that
 // nothing was looked for in; 37, 29 and 56 % of their time aired before by what the channel
 // alone had kept, and nothing in a programme, what was told outside a break being adverts and the
-// channel's trailers.
-private val LOGO_AIRED_CHANNELS = setOf("600051", "600044", "600038", "600056", "600021", "600045", "600058")
+// channel's trailers. T18, without blacks live: over 45 hours those days, 50 advert breaks by
+// the logo, 188 minutes; 13 to 20 % of their time aired before by what those three channels had
+// kept, in 38 to 47 of them, which a sure guess is then skipped from, and nothing in a programme.
+private val LOGO_AIRED_CHANNELS = setOf("600051", "600044", "600038", "600056", "600021", "600045", "600058", "602425")
 
 /**
  * The service's sheets of pictures of a recording, one every [intervalMs], for one whose stream has

@@ -92,10 +92,10 @@ class MapperTest {
         for (id in listOf("600021", "600045", "600058", "600137", "600138", "600006", "600027")) assertTrue(id, live.copy(originChannelId = id).placedBreaks)
         for (id in listOf("600052", "602425")) assertFalse(id, live.copy(originChannelId = id).placedBreaks)
         // What aired before is looked for in the breaks by the logo of the channels measured, live:
-        // W9, 6ter, CSTAR, L'Equipe, and Paris Premiere, M6 and Gulli, whose blacks make no break
-        // of some of theirs; not RMC Story, whose stream's shape marks its breaks, nor the other
+        // W9, 6ter, CSTAR, L'Equipe, T18, and Paris Premiere, M6 and Gulli, whose blacks make no
+        // break of some of theirs; not RMC Story, whose stream's shape marks its breaks, nor the other
         // channels with blacks (Toute l'Histoire, Canal J) or where the stream marks them (TF1).
-        for (id in listOf("600051", "600044", "600038", "600056", "600021", "600045", "600058")) assertTrue(id, live.copy(originChannelId = id).airedByLogo)
+        for (id in listOf("600051", "600044", "600038", "600056", "602425", "600021", "600045", "600058")) assertTrue(id, live.copy(originChannelId = id).airedByLogo)
         for (id in listOf("600048", "600052", "600137", "600046")) assertFalse(id, live.copy(originChannelId = id).airedByLogo)
         assertFalse(source.copy(originChannelId = "600051").airedByLogo)
         // The programme can be back before its logo is read, or without it, live: on Gulli and M6;
