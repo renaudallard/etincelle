@@ -44,7 +44,8 @@ import kotlinx.coroutines.withContext
  * stretches of it that its blacks alone tell are adverts (see PlacedBreaks.live), skipped unasked
  * as a sure break's are, while the break itself is offered as any not placed. On a live channel
  * whose logo is read back late (see PlaybackSource.lateLogo), [placed] ends sooner, at the last
- * advert's end its blacks tell, and [asked] is where its pictures have the programme back, two
+ * advert's end its blacks tell, or past it at the last picture of the channel's own trailers
+ * that shows its mark (see PlaybackSource.trailerMark), and [asked] is where its pictures have the programme back, two
  * pictures sooner, as far as it is offered and a skip asked for in it goes; where no black tells
  * such an end, it is [weak] as by a logo learnt faintly.
  */

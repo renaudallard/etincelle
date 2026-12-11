@@ -300,7 +300,9 @@ class AdBreaks {
          * PlaybackSource.lateLogo), one is placed surely only to the last advert's end its blacks
          * tell; where what lies between the stretches its blacks alone tell is adverts too
          * ([whole], see PlaybackSource.wholeByBlacks), one not placed surely is sure from where it
-         * begins to that end. As [separated] elsewhere, or without pictures.
+         * begins to that end; either goes on over the channel's own trailers where the pictures
+         * show its mark on them (see PlaybackSource.trailerMark). As [separated] elsewhere, or
+         * without pictures.
          */
         fun liveSeparated(separated: List<SeparatedBreak>, ends: List<Long>, pictures: List<Picture>?, channel: Boolean, place: Boolean, placing: Boolean, late: Boolean = false, whole: Boolean = false): List<SeparatedBreak> {
             if (!place || pictures == null) return separated

@@ -6,9 +6,11 @@ package it.allard.etincelle.core.player
 /**
  * A picture of a recording, as far as placing its breaks goes (see [PlacedBreaks]): at [atMs], its
  * share of the logo against the usual picture's ([logo], null when it was not read), of the show's
- * own beside it ([show], null without one), and whether it is without the logo ([gone]).
+ * own beside it ([show], null without one), and whether it is without the logo ([gone]). [mark]
+ * where it shows the mark the channel puts on its own trailers, on a live channel that has one
+ * (see PlaybackSource.trailerMark).
  */
-data class Picture(val atMs: Long, val logo: Double?, val show: Double?, val gone: Boolean)
+data class Picture(val atMs: Long, val logo: Double?, val show: Double?, val gone: Boolean, val mark: Boolean = false)
 
 /** A caption cue: when it begins (ms since 1970) and what it says. */
 internal data class Cue(val atMs: Long, val text: String)
@@ -141,6 +143,20 @@ internal object PlacedBreaks {
     // black between two adverts. Between LATE_LEAST_MS and LATE_MOST_MS here.
     private const val LATE_LEAST_MS = 1_000L
     private const val LATE_MOST_MS = 10_000L
+
+    // After a break's last advert that its blacks end, the channel's own trailers are told by its
+    // mark on them where the first picture with it comes within MARK_WITHIN_MS, and go on while
+    // the next comes within MARK_APART_MS: two in five of a trailer's pictures have it. On M6's 88
+    // breaks of 8 to 11 December 2026 the mark first showed 7 to 49 s after that advert's end in
+    // 38, and two pictures with it in one run of trailers were 16 s apart at the most, in two
+    // of them, 12 s or less in the others; a run so taken ended 19 s or more before the
+    // programme, and the next picture with the mark, on the trailers that follow a weather
+    // forecast or a sponsor's short programme, came 92 s or more after its last. Nothing tells
+    // what lies between the advert's end and the first of them: a programme that began there
+    // and ended within the minute, trailers after it, would pass; the six such forecasts and
+    // shorts of those days began 84 s or more after the advert's end.
+    private const val MARK_WITHIN_MS = 60_000L
+    private const val MARK_APART_MS = 16_000L
 
     // A live channel's stretch without the logo for AWAY_SPAN_MS or more, and no longer than a break
     // by it (BreakGuess.LOGO_MAX_MS), over AWAY_OVER or fewer pictures in a row with it or not read,
@@ -405,10 +421,13 @@ internal object PlacedBreaks {
      * long before its logo is read ([late], see PlaybackSource.lateLogo), it is placed surely only
      * to the last of its blacks up to there that ends an advert by its length (see [advertEnd]),
      * offered and asked as far as there ([SeparatedBreak.asked]), and placed as by a logo learnt
-     * faintly where none does. On one where what lies between two chains is adverts too ([whole],
+     * faintly where none does; and on, past that advert, over the channel's own trailers where
+     * its pictures show its mark on them (see [trailers]), which is then where it ends surely.
+     * On one where what lies between two chains is adverts too ([whole],
      * see PlaybackSource.wholeByBlacks), a break not placed surely with a chain told is sure in
-     * one stretch, from where it begins to that last advert's end, where its pictures read as
-     * over a chain.
+     * one stretch, from where it begins to that last advert's end, or its trailers' after it,
+     * where its pictures read as over a chain; before the programme is back in the pictures
+     * read, nothing but the run of marked pictures itself bounds those.
      */
     fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel, ends: List<Long> = emptyList(), late: Boolean = false, whole: Boolean = false): SeparatedBreak? {
         val p = placed(s, pictures)
@@ -428,8 +447,12 @@ internal object PlacedBreaks {
         fun sure(to: Long): List<LongRange> {
             val chains = told(to)
             if (!whole || chains.isEmpty()) return chains
-            val all = advertEnd(s, s.range.first, to, ends)?.let { s.range.first..it } ?: return chains
-            return if (readOver(pictures, all, stepMs) && shownMs(pictures, all.first - INNER_MS..all.last + INNER_MS, ends) <= INNER_MS) listOf(all) else chains
+            val end = advertEnd(s, s.range.first, to, ends) ?: return chains
+            // On over the channel's own trailers (see trailers) where the pictures read so that
+            // far too, else to the advert's end.
+            return listOf(trailers(pictures, end, to), end).map { s.range.first..it }.firstOrNull { all ->
+                readOver(pictures, all, stepMs) && shownMs(pictures, all.first - INNER_MS..all.last + INNER_MS, ends) <= INNER_MS
+            }?.let { listOf(it) } ?: chains
         }
         fun unplaced(to: Long): SeparatedBreak {
             val sure = sure(to)
@@ -444,7 +467,7 @@ internal object PlacedBreaks {
         // read back late and that no black ends surely.
         val surely = if (placing) {
             val from = begins(s, pictures, stepMs, ends)
-            (if (late) advertEnd(s, from, to, ends) else to)?.let { end -> s.copy(placed = from..end, asked = to.takeIf { it > end }) }
+            (if (late) advertEnd(s, from, to, ends)?.let { trailers(pictures, it, to) } else to)?.let { end -> s.copy(placed = from..end, asked = to.takeIf { it > end }) }
         } else {
             null
         }
@@ -553,7 +576,8 @@ internal object PlacedBreaks {
     // before it (see slot); null when none does. The pictures cannot tell where such a channel's
     // programme begins, and a black of its opening falls anywhere: what follows that black, the
     // last advert and the channel's cards most often, is left to the button, as far as to (see
-    // AdBreaks.guessedBreak), and is not kept as aired (see AiredReader.around). Nor can they
+    // AdBreaks.guessedBreak), and is not kept as aired (see AiredReader.around), but for the
+    // channel's own trailers that its mark tells (see trailers). Nor can they
     // tell how long a programme without the logo goes on: a black past the break's own, in that
     // programme or in the adverts after it, ends none of its adverts. On Gulli on 9 and 10
     // December 2026, the two breaks that landed 32 and 8 s into a cartoon's opening end so 74
@@ -566,6 +590,24 @@ internal object PlacedBreaks {
         if (lo < 0) return null
         val most = minOf(to, blacks.firstOrNull { it > s.range.last + Separators.SAME_MS } ?: s.range.last)
         return (lo + 1 until blacks.size).lastOrNull { blacks[it] > from && blacks[it] <= most && slot(blacks[it] - blacks[it - 1]) }?.let { blacks[it] }
+    }
+
+    // Where the channel's own trailers after a break's last advert, ended at end, are still on by
+    // the pictures: at the last of a run of pictures with its mark on them (see TrailerMark), the
+    // first MARK_WITHIN_MS after end at the most, each MARK_APART_MS after the one before at the
+    // most, none later than to; end where there is none, as on a channel without such a mark
+    // (see PlaybackSource.trailerMark). A picture shows what is on some seconds after its time
+    // (see LATE_LEAST_MS): at that time the trailer it shows, or what came before it, is on.
+    private fun trailers(pictures: List<Picture>, end: Long, to: Long): Long {
+        var last = end
+        var within = MARK_WITHIN_MS
+        for (p in pictures) {
+            if (!p.mark || p.atMs <= end) continue
+            if (p.atMs > to || p.atMs - last > within) break
+            last = p.atMs
+            within = MARK_APART_MS
+        }
+        return last
     }
 
     // Whether the break s of a live channel, whose pictures up to to (p, as placed gives them) keep

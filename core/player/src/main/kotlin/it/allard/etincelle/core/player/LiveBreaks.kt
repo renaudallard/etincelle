@@ -16,6 +16,7 @@ import it.allard.etincelle.core.model.LiveThumbnails
 import it.allard.etincelle.core.model.PlaybackSource
 import java.io.IOException
 import java.util.TreeMap
+import java.util.TreeSet
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +70,10 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
     private val lowerScores = TreeMap<Long, Double>()
     // The glance of each picture read (see [BreakGuess.glance]), by its time.
     private val glances = TreeMap<Long, ByteArray>()
+    // The times of the pictures read that show the channel's mark on its own trailers (see
+    // [TrailerMark]), looked for only where asked ([marking]).
+    private val marks = TreeSet<Long>()
+    private var marking = false
 
     // The pictures that could not be had, with how many times each was asked for.
     private val missed = HashMap<Long, Int>()
@@ -88,10 +93,14 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
      * Without [back], a break [atMs] is in is not followed back to where it began, as where a marked
      * break ends only what comes after matters (see followLive). With [far], the pictures are read
      * [FAR_AHEAD_S] ahead of the playhead and not [AHEAD_S], for a break to be known that long
-     * before playback is there.
+     * before playback is there. With [mark], on a channel that puts one on its own trailers (see
+     * PlaybackSource.trailerMark), each picture read from then on is looked at for it.
      */
-    suspend fun around(atMs: Long, liveMs: Long, back: Boolean = true, far: Boolean = false): Looked =
-        lock.withLock { look(atMs, liveMs, back, far).also { found = it.guesses } }
+    suspend fun around(atMs: Long, liveMs: Long, back: Boolean = true, far: Boolean = false, mark: Boolean = false): Looked =
+        lock.withLock {
+            marking = mark
+            look(atMs, liveMs, back, far).also { found = it.guesses }
+        }
 
     private suspend fun look(atMs: Long, liveMs: Long, back: Boolean, far: Boolean): Looked {
         val at = atMs / 1000 / step * step
@@ -142,12 +151,13 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
             if (score == null || time in missed) {
                 Picture(time * 1000, null, null, false)
             } else {
-                Picture(time * 1000, score / logo.usual, lower?.let { show -> lowerScores[time]?.let { it / show.usual } }, gone[i])
+                Picture(time * 1000, score / logo.usual, lower?.let { show -> lowerScores[time]?.let { it / show.usual } }, gone[i], time in marks)
             }
         }
         scores.headMap(at - KEPT_S).clear()
         lowerScores.headMap(at - KEPT_S).clear()
         glances.headMap(at - KEPT_S).clear()
+        marks.headSet(at - KEPT_S).clear()
         missed.keys.removeAll { it < at - KEPT_S }
         // Sure only by the channel's logo learnt clearly enough (see Logo.placing): a fainter one can
         // read as gone over the programme with the logo on screen. Its breaks keep the edges their
@@ -174,18 +184,23 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
         val wanted = (from..to step step).filter { it !in scores || (missed[it] ?: TRIES) < TRIES }
         if (wanted.isEmpty()) return
         val lower = logo.lower
-        val got = each(wanted) { time -> luma(time)?.let { Read(logo.score(it), lower?.score(it), BreakGuess.glance(it, width, height)) } }
+        val mark = marking
+        val got = each(wanted) { time ->
+            luma(time)?.let { Read(logo.score(it), lower?.score(it), BreakGuess.glance(it, width, height), mark && TrailerMark.shown(it, width, height)) }
+        }
         wanted.forEachIndexed { i, time ->
             val picture = got[i]
             if (picture == null) missed[time] = (missed[time] ?: 0) + 1 else missed.remove(time)
             scores[time] = picture?.score ?: logo.usual
             if (lower != null) lowerScores[time] = picture?.lower ?: lower.usual
             if (picture != null) glances[time] = picture.glance else glances.remove(time)
+            if (picture?.mark == true) marks += time else marks -= time
         }
     }
 
-    // What a picture read has of the logo, of the show's beside it, and its glance.
-    private class Read(val score: Double, val lower: Double?, val glance: ByteArray)
+    // What a picture read has of the logo, of the show's beside it, its glance, and whether it
+    // shows the channel's mark on its trailers.
+    private class Read(val score: Double, val lower: Double?, val glance: ByteArray, val mark: Boolean)
 
     private suspend fun learn(at: Long, last: Long) {
         val times = (at - LEARN_SPAN_S..minOf(last, at + LEARN_SPAN_S) step LEARN_EVERY_S).toList()
@@ -206,6 +221,7 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
         scores.clear()
         lowerScores.clear()
         glances.clear()
+        marks.clear()
         missed.clear()
         if (found == null) again(at) else failures = 0
     }
@@ -381,7 +397,8 @@ internal const val PICTURE_EVERY_S = 4
  * against what aired before (see PlaybackSource.airedByLogo), where that is skipped unasked, they
  * are looked for further ahead (see [LiveBreaks.around]), for [followAired] to be done with one
  * before playback is there. On one whose logo is read back late (see PlaybackSource.lateLogo), none
- * of them is sure. Never returns; to be cancelled with the screen.
+ * of them is sure. On one with a mark of its own on its trailers (see PlaybackSource.trailerMark),
+ * its pictures are read for it, those of the stream played only. Never returns; to be cancelled with the screen.
  */
 suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, window: Timeline.Window, tails: Boolean = false) {
     // The rule counts in pictures four seconds apart, as the service keeps them.
@@ -394,7 +411,7 @@ suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, win
         if (playhead != null && at != null && behind > BEHIND_MS) {
             val source = player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource
             val far = !tails && source?.airedByLogo == true && skipsSure
-            val looked = withContext(Dispatchers.IO) { breaks.around(at, playhead + behind, back = !tails, far = far) }
+            val looked = withContext(Dispatchers.IO) { breaks.around(at, playhead + behind, back = !tails, far = far, mark = !tails && source?.trailerMark == true && source.liveThumbnails == thumbnails) }
             // A marked break's tail is told by the captions too (see PlacedBreaks.tail): those about
             // the same pictures are read first, for the two to be taken together. Not by a show's own
             // logo, which tells no tail.

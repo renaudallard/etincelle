@@ -114,7 +114,8 @@ data class PlaybackSource(
     /**
      * Whether this live channel's programme can be back long before its logo is read, or without
      * it: a break is then skipped unasked only to the end of an advert that its blacks tell (see
-     * PlacedBreaks.live), offered on from there to where its pictures have the programme back,
+     * PlacedBreaks.live), or of the channel's own trailers after it ([trailerMark]), offered on
+     * from there to where its pictures have the programme back,
      * as far as a skip asked for goes, and none by the logo alone is sure.
      */
     val lateLogo: Boolean
@@ -123,10 +124,19 @@ data class PlaybackSource(
     /**
      * Whether a break of this live channel that its pictures do not place is adverts from where
      * its blacks have it begin to the last advert's end they tell, and skipped unasked so, where
-     * they tell three adverts in a row in it (see PlacedBreaks.live), not only over those.
+     * they tell three adverts in a row in it (see PlacedBreaks.live), not only over those; and on
+     * over the channel's own trailers after that advert where [trailerMark].
      */
     val wholeByBlacks: Boolean
         get() = isLive && originChannelId in WHOLE_BY_BLACKS_CHANNELS
+
+    /**
+     * Whether this live channel puts a mark of its own on its trailers that its pictures are read
+     * for (see TrailerMark): a break ended surely at an advert's end its blacks tell ([lateLogo])
+     * then goes on over the trailers that follow it, as far as the last picture with the mark.
+     */
+    val trailerMark: Boolean
+        get() = isLive && originChannelId in TRAILER_MARK_CHANNELS
 }
 
 // TF1, TMC, TFX, TF1 Séries Films, LCI, France 2, 3 and 5: their streams mark their breaks.
@@ -172,6 +182,14 @@ private val LATE_LOGO_CHANNELS = setOf("600058", "600045")
 // programme; and of the 181 its logo placed those days, taken so with the logo left aside, none
 // began before its adverts and one ended on the black before the programme's first picture.
 private val WHOLE_BY_BLACKS_CHANNELS = setOf("600045")
+
+// M6: what follows the last advert its blacks end, 84 s by the median over its 88 breaks of 8 to
+// 11 December 2026, is more adverts, its card, its trailers and sponsors' cards. Its own trailers
+// carry its mark: in 38 of those breaks a run of pictures with it began within a minute of that
+// advert's end, and ended 19 s or more before the programme, 22 % of that time; the trailers
+// that follow its weather forecast and the short programmes its sponsors pay for came 92 s or
+// more after such a run.
+private val TRAILER_MARK_CHANNELS = setOf("600045")
 
 // W9 and 6ter: over a day of December 2026 set against the adverts of the channels above, 36 to 77 %
 // of their break time aired before, 59 to 77 % in the afternoon and evening. CSTAR and L'Equipe: on an

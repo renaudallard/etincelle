@@ -27,6 +27,7 @@ class PlacedBreaksTest {
             'T' -> Picture(i * 4_000L, 0.24, null, true)
             'V' -> Picture(i * 4_000L, 0.17, null, true)
             'W' -> Picture(i * 4_000L, 0.06, null, true)
+            'M' -> Picture(i * 4_000L, 0.05, null, true, mark = true)
             'S' -> Picture(i * 4_000L, 1.0, 1.0, false)
             'N' -> Picture(i * 4_000L, 1.0, 0.1, false)
             'Q' -> Picture(i * 4_000L, 1.0, 0.5, false)
@@ -640,6 +641,42 @@ class PlacedBreaksTest {
         val lead = pictures("P".repeat(50) + "A".repeat(4) + "L".repeat(9) + "A".repeat(37) + "P".repeat(50))
         val led = SeparatedBreak(215_500L..364_000L, 200_000L)
         assertEquals(listOf(215_500L..364_000L), show(lead, listOf(200_000L, 215_500L, 246_000L, 261_500L, 282_000L, 302_500L, 333_000L, 364_000L, 379_500L), led)?.sure)
+    }
+
+    @Test
+    fun `past its last advert, a break goes on over the channel's own trailers that carry its mark`() {
+        // Adverts to 380 s by the blacks, then the channel's card and its trailers, the pictures
+        // of 400, 408 and 420 s with its mark on them, and the programme back at 440 s.
+        val cut = listOf(216_000L, 231_500L, 252_000L, 272_500L, 293_000L, 323_500L, 344_000L, 364_500L, 380_000L)
+        val shown = SeparatedBreak(231_500L..364_500L, 216_000L)
+        fun tail(after: String, back: Int = 40) = pictures("P".repeat(50) + "A".repeat(45) + after + "P".repeat(back))
+        fun late(pictures: List<Picture>) = PlacedBreaks.live(shown, pictures, 4_000L, channel = true, ends = cut, late = true)
+        val trailers = tail("AAAAAMAMAAMAAAA")
+        assertEquals(shown.copy(placed = 216_000L..420_000L, asked = 428_000L), late(trailers))
+        // Not where the logo is not read back late: to the landing, as without them.
+        assertEquals(shown.copy(placed = 216_000L..428_000L), PlacedBreaks.live(shown, trailers, 4_000L, channel = true, ends = cut))
+        // The first picture with the mark a minute after the advert's end is theirs, one 64 s
+        // after is not: trailers that follow something else.
+        assertEquals(440_000L, late(tail("A".repeat(15) + "M" + "A".repeat(14)))?.placed?.last)
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 488_000L), late(tail("A".repeat(16) + "MAM" + "A".repeat(11))))
+        // Two pictures with it 16 s apart are one run, 20 s apart two: it ends at the first.
+        assertEquals(416_000L, late(tail("AAAAAMAAAMAAAAA"))?.placed?.last)
+        assertEquals(400_000L, late(tail("AAAAAMAAAAMAAAA"))?.placed?.last)
+        // No further than the landing, 408 s with the programme back at 420 s.
+        assertEquals(shown.copy(placed = 216_000L..408_000L), late(tail("AAAAAMAMAM")))
+        // A picture with the mark before the advert's end, in the break, is not looked at.
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 428_000L), late(pictures("P".repeat(50) + "A".repeat(40) + "MAMAA" + "A".repeat(15) + "P".repeat(40))))
+        // One at the advert's end itself is not after it.
+        assertEquals(380_000L, late(tail("M" + "A".repeat(14)))?.placed?.last)
+        // So the one stretch of a break not placed, where what lies between its chains is
+        // adverts too, and before the programme is back in the pictures read.
+        fun whole(pictures: List<Picture>) = PlacedBreaks.live(shown, pictures, 4_000L, channel = false, placing = true, ends = cut, whole = true)?.sure
+        assertEquals(listOf(231_500L..420_000L), whole(trailers))
+        assertEquals(listOf(231_500L..364_500L), PlacedBreaks.live(shown, trailers, 4_000L, channel = false, placing = true, ends = cut)?.sure)
+        assertEquals(listOf(231_500L..420_000L), whole(pictures("P".repeat(50) + "A".repeat(45) + "AAAAAMAMAAMAAAA")))
+        // A picture not read among the trailers takes nothing from what is sure without them:
+        // to the advert's end.
+        assertEquals(listOf(231_500L..380_000L), whole(tail("AAAAAMUMAAMAAAA")))
     }
 
     @Test

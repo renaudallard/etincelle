@@ -108,6 +108,10 @@ class MapperTest {
         assertTrue(live.copy(originChannelId = "600045").wholeByBlacks)
         assertFalse(live.copy(originChannelId = "600058").wholeByBlacks)
         assertFalse(source.copy(originChannelId = "600045").wholeByBlacks)
+        // Its own trailers carry a mark its pictures are read for, live: on M6 only.
+        assertTrue(live.copy(originChannelId = "600045").trailerMark)
+        assertFalse(live.copy(originChannelId = "600058").trailerMark)
+        assertFalse(source.copy(originChannelId = "600045").trailerMark)
         assertEquals("600045", recording(asServed, mapOf("id" to 600045.0)).recordingChannelId)
         // Not for a live channel, nor over plain http, nor of another layout or shape.
         assertNull(recording(asServed, type = "live").recordingSheets)

@@ -163,7 +163,7 @@ class AiredLibrary(directory: File, channel: String) {
  * (before it, the end of a programme can pass for the break's start, which is not to be kept
  * and found again, even where the pictures begin the break at its first) to where the programme was
  * seen back, or to the last advert's end its blacks tell where the logo is read back late (see
- * [SeparatedBreak.asked]), and tells what aired before in and about the others, and before and
+ * [SeparatedBreak.asked]) and on to the end of the channel's own trailers its mark tells, and tells what aired before in and about the others, and before and
  * after those (see
  * [AiredBefore]); on a channel without blacks that airs the same adverts, in and about its breaks
  * by the logo only, and on one with them in and about those too, outside what its blacks place
