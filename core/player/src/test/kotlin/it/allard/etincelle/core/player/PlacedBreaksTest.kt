@@ -342,6 +342,27 @@ class PlacedBreaksTest {
     }
 
     @Test
+    fun `on M6 on 10 December 2026, the break that landed in the weather forecast ends at its last advert's black`() {
+        // The pictures from 19:39:44, one every 4 s, as a Chromecast read them that evening: the
+        // ninths of the logo's share on each, whether the rule had it away under it. Adverts, a
+        // jingle and trailers, and on the picture of 19:44:12 (268 s) and after, the forecast,
+        // which airs without the logo: a label of its maps is taken for it from 312 s.
+        val share = "04015361100000040020335510000566604554400000000200001310002520121650310003143199899999999"
+        val there = "L............................LLLLLLLLLL.......................................LLLLLLLLLLL"
+        val seen = share.mapIndexed { i, v -> Picture(i * 4_000L, (v - '0') / 9.0, null, there[i] == '.') }
+        // Its blacks, from 19:41:10.20 to 19:43:22.56: all but the second one or two adverts'
+        // slots after the one before.
+        val ends = listOf(86_200L, 105_680L, 141_640L, 182_600L, 203_080L, 218_560L)
+        val found = SeparatedBreak(105_680L..203_080L, 86_200L)
+        // By its pictures it ends in the forecast: at 300 s by these shares, at 19:44:32 (288 s)
+        // by the finer ones it was skipped by.
+        assertEquals(105_680L..300_000L, PlacedBreaks.live(found, seen, 4_000L, channel = true, ends = ends)?.placed)
+        // By its last black, 50 s before the forecast's first picture: the last advert, the
+        // jingle and the trailers are left, offered as far as that landing.
+        assertEquals(found.copy(placed = 105_680L..218_560L, asked = 300_000L), PlacedBreaks.live(found, seen, 4_000L, channel = true, ends = ends, late = true))
+    }
+
+    @Test
     fun `a live break begins at its first black where the logo is away about it and up to its second`() {
         // An advert of 15 s and its black between the first two blacks, after 16 s of another:
         // the break begins with it.

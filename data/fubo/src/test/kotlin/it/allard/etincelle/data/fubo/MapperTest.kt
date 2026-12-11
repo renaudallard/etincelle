@@ -97,6 +97,11 @@ class MapperTest {
         for (id in listOf("600051", "600044", "600038", "600056")) assertTrue(id, live.copy(originChannelId = id).airedByLogo)
         for (id in listOf("600048", "600045", "600021", "600052", "600046")) assertFalse(id, live.copy(originChannelId = id).airedByLogo)
         assertFalse(source.copy(originChannelId = "600051").airedByLogo)
+        // The programme can be back before its logo is read, or without it, live: on Gulli and M6;
+        // not on Paris Première, nor in a recording of one of them.
+        for (id in listOf("600058", "600045")) assertTrue(id, live.copy(originChannelId = id).lateLogo)
+        assertFalse(live.copy(originChannelId = "600021").lateLogo)
+        assertFalse(source.copy(originChannelId = "600045").lateLogo)
         assertEquals("600045", recording(asServed, mapOf("id" to 600045.0)).recordingChannelId)
         // Not for a live channel, nor over plain http, nor of another layout or shape.
         assertNull(recording(asServed, type = "live").recordingSheets)

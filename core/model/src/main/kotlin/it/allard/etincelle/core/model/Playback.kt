@@ -111,8 +111,8 @@ data class PlaybackSource(
         get() = isLive && originChannelId in LOGO_AIRED_CHANNELS
 
     /**
-     * Whether this live channel's programme can be back long before its logo is read: a break is
-     * then skipped unasked only to the end of an advert that its blacks tell (see
+     * Whether this live channel's programme can be back long before its logo is read, or without
+     * it: a break is then skipped unasked only to the end of an advert that its blacks tell (see
      * PlacedBreaks.live), offered on from there to where its pictures have the programme back,
      * as far as a skip asked for goes, and none by the logo alone is sure.
      */
@@ -150,8 +150,11 @@ private val LIVE_PLACED_CHANNELS = setOf("600021", "600045", "600058", "600137",
 // Gulli: its logo is not read over a cartoon's bright opening. Of the 32 breaks its pictures placed
 // on 9 and 10 December 2026 that were looked at, two landed 32 and 8 s into one, the logo reading
 // under half of its usual there for 40 and 20 s, on all but one picture of each, as over the
-// adverts before it.
-private val LATE_LOGO_CHANNELS = setOf("600058")
+// adverts before it. M6: its weather forecast airs without the logo, which is back with the news
+// five minutes later. On 10 December 2026 the break before it, placed by the pictures, landed 13 s
+// into the forecast, 70 s after its last advert's black, a label of the forecast's taken for the
+// logo; the evenings of 8 and 9 December read again, 20 s into it and further.
+private val LATE_LOGO_CHANNELS = setOf("600058", "600045")
 
 // W9 and 6ter: over a day of December 2026 set against the adverts of the channels above, 36 to 77 %
 // of their break time aired before, 59 to 77 % in the afternoon and evening. CSTAR and L'Equipe: on an
