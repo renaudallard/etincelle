@@ -102,6 +102,11 @@ class MapperTest {
         for (id in listOf("600058", "600045")) assertTrue(id, live.copy(originChannelId = id).lateLogo)
         assertFalse(live.copy(originChannelId = "600021").lateLogo)
         assertFalse(source.copy(originChannelId = "600045").lateLogo)
+        // A break its pictures do not place is adverts between the runs its blacks tell, live:
+        // on M6; not on Gulli, nor in a recording of M6.
+        assertTrue(live.copy(originChannelId = "600045").wholeByBlacks)
+        assertFalse(live.copy(originChannelId = "600058").wholeByBlacks)
+        assertFalse(source.copy(originChannelId = "600045").wholeByBlacks)
         assertEquals("600045", recording(asServed, mapOf("id" to 600045.0)).recordingChannelId)
         // Not for a live channel, nor over plain http, nor of another layout or shape.
         assertNull(recording(asServed, type = "live").recordingSheets)

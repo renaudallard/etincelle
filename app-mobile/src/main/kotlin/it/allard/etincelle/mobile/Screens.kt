@@ -782,6 +782,7 @@ fun SettingsScreen(
                         "sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18. " +
                         "En direct sur M6 et Gulli, pas plus loin que la dernière publicité que leurs noirs terminent, et jamais d'après le logo seul. " +
                         "En direct sur ces sept chaînes, aussi les publicités que leurs noirs désignent à eux seuls " +
+                        "(sur M6, toute la coupure jusqu'à sa dernière publicité, même quand le logo d'une émission cache celui de la chaîne) " +
                         "et celles déjà vues sur l'une d'elles, comme sur W9, 6ter, CSTAR et L'Équipe. " +
                         "Et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée " +
                         "(publicités et bandes-annonces de la chaîne) d'après les vignettes et les sous-titres. " +

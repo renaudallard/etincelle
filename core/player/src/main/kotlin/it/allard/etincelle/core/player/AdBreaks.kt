@@ -174,7 +174,7 @@ class AdBreaks {
      */
     internal fun standing(source: PlaybackSource?): List<SeparatedBreak> {
         val pictures = livePictures
-        return liveSeparated(separated, separatorEnds, pictures?.pictures, pictures?.logo?.channel == true, source?.placedBreaks == true, pictures?.logo?.clear == true, source?.lateLogo == true)
+        return liveSeparated(separated, separatorEnds, pictures?.pictures, pictures?.logo?.channel == true, source?.placedBreaks == true, pictures?.logo?.clear == true, source?.lateLogo == true, source?.wholeByBlacks == true)
     }
 
     /**
@@ -298,9 +298,11 @@ class AdBreaks {
          * those blacks also tell advertisers' marks in the logo's corner from a piece of the
          * programme. Where the channel's logo is read back late ([late], see
          * PlaybackSource.lateLogo), one is placed surely only to the last advert's end its blacks
-         * tell. As [separated] elsewhere, or without pictures.
+         * tell; where what lies between the stretches its blacks alone tell is adverts too
+         * ([whole], see PlaybackSource.wholeByBlacks), one not placed surely is sure from where it
+         * begins to that end. As [separated] elsewhere, or without pictures.
          */
-        fun liveSeparated(separated: List<SeparatedBreak>, ends: List<Long>, pictures: List<Picture>?, channel: Boolean, place: Boolean, placing: Boolean, late: Boolean = false): List<SeparatedBreak> {
+        fun liveSeparated(separated: List<SeparatedBreak>, ends: List<Long>, pictures: List<Picture>?, channel: Boolean, place: Boolean, placing: Boolean, late: Boolean = false, whole: Boolean = false): List<SeparatedBreak> {
             if (!place || pictures == null) return separated
             val stepMs = PICTURE_EVERY_S * 1000L
             val away = if (channel) {
@@ -308,7 +310,7 @@ class AdBreaks {
             } else {
                 emptyList()
             }
-            return separated.mapNotNull { PlacedBreaks.live(it, pictures, stepMs, channel, placing, ends, late) } + away
+            return separated.mapNotNull { PlacedBreaks.live(it, pictures, stepMs, channel, placing, ends, late, whole) } + away
         }
 
         /**
@@ -389,7 +391,7 @@ class AdBreaks {
                 told.firstOrNull { at >= it.first - start && at < it.last - start - WORTH_MS }?.let { adverts ->
                     val to = adverts.last - start
                     val whole = pressed ?: guess?.let { liveEnd(it, landed) - start }
-                    val leads = span ?: spans.firstOrNull { at >= it.firstMs - SEPARATED_LEAD_MS - start && at < it.range.last - start }
+                    val leads = span ?: spans.firstOrNull { s -> at >= s.firstMs - SEPARATED_LEAD_MS - start && at < maxOf(s.range.last, s.sure.maxOfOrNull { it.last } ?: Long.MIN_VALUE) - start }
                     val within = guess ?: guessed.firstOrNull { adverts.first < it.range.last && adverts.last > it.range.first }
                     // One begun before the break it leads to can begin, its first black less
                     // SEPARATED_LEAD_MS, keeps its own id as the playhead nears that break.

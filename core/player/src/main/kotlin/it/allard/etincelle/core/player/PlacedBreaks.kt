@@ -405,9 +405,12 @@ internal object PlacedBreaks {
      * long before its logo is read ([late], see PlaybackSource.lateLogo), it is placed surely only
      * to the last of its blacks up to there that ends an advert by its length (see [advertEnd]),
      * offered and asked as far as there ([SeparatedBreak.asked]), and placed as by a logo learnt
-     * faintly where none does.
+     * faintly where none does. On one where what lies between two chains is adverts too ([whole],
+     * see PlaybackSource.wholeByBlacks), a break not placed surely with a chain told is sure in
+     * one stretch, from where it begins to that last advert's end, where its pictures read as
+     * over a chain.
      */
-    fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel, ends: List<Long> = emptyList(), late: Boolean = false): SeparatedBreak? {
+    fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel, ends: List<Long> = emptyList(), late: Boolean = false, whole: Boolean = false): SeparatedBreak? {
         val p = placed(s, pictures)
         // The logo's landing may lie past another programme, whose own pictures say nothing of the
         // adverts before it: each chain answers for itself, where every picture in it, one each
@@ -415,8 +418,21 @@ internal object PlacedBreaks {
         fun told(to: Long): List<LongRange> = chains(s, to, ends).filter { chain ->
             readOver(pictures, chain, stepMs) && shownMs(pictures, chain.first - INNER_MS..chain.last + INNER_MS, ends) <= INNER_MS
         }
+        // With a chain told, on a channel where what lies between two is adverts too (whole): one
+        // stretch, from where the break begins to the last advert's end its blacks tell, as one
+        // placed ends where the logo is read back late, under the same reading of its pictures.
+        // That end is one slot after the black before it, not three as a chain's, and a show's
+        // logo, back long after its programme, does not bound it as the channel's does: blacks
+        // of the programme that follow the break's within a minute, one a slot after another by
+        // chance, would pass for it; none did in the breaks looked at.
+        fun sure(to: Long): List<LongRange> {
+            val chains = told(to)
+            if (!whole || chains.isEmpty()) return chains
+            val all = advertEnd(s, s.range.first, to, ends)?.let { s.range.first..it } ?: return chains
+            return if (readOver(pictures, all, stepMs) && shownMs(pictures, all.first - INNER_MS..all.last + INNER_MS, ends) <= INNER_MS) listOf(all) else chains
+        }
         fun unplaced(to: Long): SeparatedBreak {
-            val sure = told(to)
+            val sure = sure(to)
             return if (sure.isEmpty()) s else s.copy(sure = sure, weak = !placing)
         }
         // The programme not back yet in the pictures read, as before it is: the break as it stands,
@@ -432,7 +448,7 @@ internal object PlacedBreaks {
         } else {
             null
         }
-        val out = surely ?: s.copy(placed = s.range.first..to, weak = true, sure = told(to))
+        val out = surely ?: s.copy(placed = s.range.first..to, weak = true, sure = sure(to))
         if (!agree(p)) return if (led(s, p, pictures, to, ends) && kept) out else s
         if (kept) return out
         return if (to > s.range.last && shownMs(pictures, s.range, ends) <= INNER_MS) unplaced(to) else null

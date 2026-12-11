@@ -257,6 +257,14 @@ class AdBreaksTest {
         assertTrue(second.sure)
         assertEquals(at(19, 5, 10) to at(19, 6, 36), second.startMs to second.endMs)
         assertEquals(byBlacks.askedEndMs, second.askedEndMs)
+        // One that runs on an advert past the break's blacks, to 19:06:52 (see PlacedBreaks.live):
+        // the same break there too, by its id, with a break by the logo about it or none.
+        val runOn = blacks.copy(sure = listOf(t(19, 3, 20)..t(19, 6, 52)))
+        val onPast = AdBreaks.guessedBreak(at(19, 6, 40), start, live, listOf(logo), listOf(runOn))!!
+        assertTrue(onPast.sure)
+        assertEquals(at(19, 6, 52), onPast.endMs)
+        assertEquals(byBlacks.id, onPast.id)
+        assertEquals(byBlacks.id, AdBreaks.guessedBreak(at(19, 6, 40), start, live, emptyList(), listOf(runOn))!!.id)
         // So they are whatever logo its pictures were read by, the blacks telling them alone.
         assertTrue(AdBreaks.guessedBreak(at(19, 4, 0), start, live, listOf(logo), listOf(told.copy(weak = true)))!!.sure)
         // Twenty seconds apart within its blacks, and nothing else between them: one.
@@ -404,6 +412,9 @@ class AdBreaksTest {
         val told = shown.copy(sure = listOf(231_500L..364_500L))
         assertEquals(listOf(told), AdBreaks.liveSeparated(listOf(shown), showCut, pictures, channel = false, place = true, placing = true))
         assertEquals(listOf(told.copy(weak = true)), AdBreaks.liveSeparated(listOf(shown), showCut, pictures, channel = false, place = true, placing = false))
+        // On a channel where what lies between such stretches is adverts too: one, to the last
+        // advert's end its blacks tell.
+        assertEquals(listOf(shown.copy(sure = listOf(231_500L..380_000L))), AdBreaks.liveSeparated(listOf(shown), showCut, pictures, channel = false, place = true, placing = true, whole = true))
         // A brand in the corner from the second black for 36 s: placed by its blacks, those of adverts
         // from its first.
         val lead = List(150) { i -> if (i in 50 until 100 && i !in 54 until 63) Picture(i * 4_000L, 0.05, null, true) else Picture(i * 4_000L, if (i in 54 until 63) 0.9 else 1.0, null, false) }

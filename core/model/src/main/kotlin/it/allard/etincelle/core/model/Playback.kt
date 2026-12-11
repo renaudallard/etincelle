@@ -97,7 +97,7 @@ data class PlaybackSource(
      * to where it comes back, a live channel's to two pictures before it comes back, by the channel's
      * logo only (surely no further than an advert's end its blacks tell where [lateLogo]); read by
      * a show's own logo, a live break is not placed, and only the runs of adverts its blacks alone
-     * tell are sure.
+     * tell are sure, or all of it up to the last where [wholeByBlacks].
      */
     val placedBreaks: Boolean
         get() = if (isLive) separatedBreaks && originChannelId in LIVE_PLACED_CHANNELS else originRecordingAssetId != null && recordingChannelId in PLACED_CHANNELS
@@ -118,6 +118,14 @@ data class PlaybackSource(
      */
     val lateLogo: Boolean
         get() = isLive && originChannelId in LATE_LOGO_CHANNELS
+
+    /**
+     * Whether a break of this live channel that its pictures do not place is adverts from where
+     * its blacks have it begin to the last advert's end they tell, and skipped unasked so, where
+     * they tell three adverts in a row in it (see PlacedBreaks.live), not only over those.
+     */
+    val wholeByBlacks: Boolean
+        get() = isLive && originChannelId in WHOLE_BY_BLACKS_CHANNELS
 }
 
 // TF1, TMC, TFX, TF1 Séries Films, LCI, France 2, 3 and 5: their streams mark their breaks.
@@ -155,6 +163,14 @@ private val LIVE_PLACED_CHANNELS = setOf("600021", "600045", "600058", "600137",
 // into the forecast, 70 s after its last advert's black, a label of the forecast's taken for the
 // logo; the evenings of 8 and 9 December read again, 20 s into it and further.
 private val LATE_LOGO_CHANNELS = setOf("600058", "600045")
+
+// M6, whose own logo is lost over a bright set, a show's being learnt instead: 37 of its 88
+// breaks from 8 to 11 December 2026 were not placed so. In the 99 of 1 to 11 December, what lay
+// between the runs of adverts their blacks told, from the second black to the last advert's, was
+// adverts and the channel's jingles on the pictures, once 48 s of its trailers, never the
+// programme; and of the 181 its logo placed those days, taken so with the logo left aside, none
+// began before its adverts and one ended on the black before the programme's first picture.
+private val WHOLE_BY_BLACKS_CHANNELS = setOf("600045")
 
 // W9 and 6ter: over a day of December 2026 set against the adverts of the channels above, 36 to 77 %
 // of their break time aired before, 59 to 77 % in the afternoon and evening. CSTAR and L'Equipe: on an
