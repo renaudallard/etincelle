@@ -175,6 +175,8 @@ class MainActivity : ComponentActivity() {
             .setSeekForwardIncrementMs(LivePlayback.SEEK_FORWARD_MS)
             .build()
         exo.addAnalyticsListener(playedSeparators)
+        // The subtitles and the audio track chosen in the player's menus stay from one stream to the next.
+        exo.addListener(LocalPrefs.trackChoices(this, exo))
         player = exo
         val controller = (application as EtincelleApp).castContext?.let {
             CastPlayerController(
@@ -1150,6 +1152,10 @@ private fun PlayerSurface(
                     )
                     player = currentPlayer
                     playerView = this
+                    // The subtitles a stream has are chosen with the view's own button, beside its
+                    // settings, where the audio track is: on the phone's own player, a cast session
+                    // having no such choice here (the receiver has its own).
+                    setShowSubtitleButton(currentPlayer is ExoPlayer)
                     if (!secure) {
                         // The cast controller has no video to reveal, so pin the transport controls on
                         // screen instead of auto-hiding to a black surface.
@@ -1163,6 +1169,7 @@ private fun PlayerSurface(
             },
             update = {
                 it.player = currentPlayer
+                it.setShowSubtitleButton(currentPlayer is ExoPlayer)
                 LivePlayback.useProgramBar(it, showBar)
                 // The cast player never auto-shows the controller, so show it explicitly and keep it
                 // pinned (controllerShowTimeoutMs=0 / hideOnTouch=false) for the cast controller.

@@ -47,6 +47,7 @@ En bref :
 - **Passer la pub** sur la plupart des chaînes, à la demande ou tout seul.
 - **Enregistrements** d'un épisode ou d'une série entière.
 - Diffusion vers un **Chromecast**, et **application TV** pilotée depuis le téléphone.
+- **Sous-titres** et **piste audio** au choix, quand le flux en propose.
 - **Profils** du compte, **chaînes favorites**, **recherche vocale**.
 - **Mises à jour** depuis GitHub, automatiques si vous le souhaitez.
 
@@ -74,6 +75,14 @@ En bref :
 - Comme dans l'application officielle, une fine barre au bas de l'image de chaque programme en direct
   (onglet **Direct**, rangées *En direct* de l'accueil, des films et des séries) montre où il en est,
   et avance avec l'heure.
+- **Sous-titres et piste audio** : sur le téléphone et le téléviseur, le bouton des sous-titres du
+  lecteur liste ceux que le flux propose (la traduction d'un programme diffusé en version originale,
+  ceux pour sourds et malentendants) et son menu des réglages les pistes audio (français, version
+  originale, audiodescription), sous les noms que leur donne le lecteur. Le choix est gardé d'un
+  flux à l'autre : il est refait sur chaque flux qui a une piste de même langue et de même rôle, et
+  rien n'est choisi sur ceux qui n'en ont pas (les sous-titres pour malentendants ne remplacent pas
+  une traduction absente) ; coupés, ou l'audio remis sur automatique, sur un flux où ils étaient
+  choisis, il est oublié. Sur un Chromecast, c'est le menu du récepteur qui les propose.
 
 ### Passer la pub
 

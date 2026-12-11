@@ -269,6 +269,8 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
             .setSeekForwardIncrementMs(LivePlayback.SEEK_FORWARD_MS)
             .build()
         exo.addAnalyticsListener(playedSeparators)
+        // The subtitles and the audio track chosen in the player's menus stay from one stream to the next.
+        exo.addListener(TvPrefs.trackChoices(this, exo))
         // A TV set waking for what the phone sent drops its HDMI link and brings it back a few seconds
         // into playback, which Android reports as the audio output being unplugged: the player pauses for
         // it, as it should for headphones. Play on.
@@ -1268,6 +1270,9 @@ private fun TvPlayerSurface(
                     )
                     this.player = player
                     playerView = this
+                    // The subtitles a stream has are chosen with the view's own button, beside its
+                    // settings, where the audio track is.
+                    setShowSubtitleButton(true)
                     // The programme bar replaces the default time bar, which spans the bare 4h DVR
                     // window with no show markers.
                     LivePlayback.useProgramBar(this, source.isLive)

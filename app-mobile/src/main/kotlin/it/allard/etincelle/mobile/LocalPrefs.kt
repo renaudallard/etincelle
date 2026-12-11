@@ -4,7 +4,9 @@
 package it.allard.etincelle.mobile
 
 import android.content.Context
+import androidx.media3.common.Player
 import it.allard.etincelle.core.player.SkipAds
+import it.allard.etincelle.core.player.TrackChoices
 
 /** Small persisted UI preferences (the ViewModel is Context-free, so the app layer stores these). */
 object LocalPrefs {
@@ -25,6 +27,9 @@ object LocalPrefs {
     fun skipAds(context: Context): SkipAds = SkipAds.read(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
 
     fun setSkipAds(context: Context, skip: SkipAds) = SkipAds.write(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE), skip)
+
+    /** What keeps the subtitles and the audio track chosen on [player] from one stream to the next. */
+    fun trackChoices(context: Context, player: Player) = TrackChoices(player, context.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
 
     /** Number of cards per row on the grid ("tout voir") pages, 1 to 5. */
     fun gridColumns(context: Context): Int =
