@@ -33,8 +33,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * A break the separators between its adverts make (see [Separators.found]): [range] from its second
- * separator to the one before its last, and [firstMs] where its first one ends (ms since 1970, or the
- * position in a recording), for where the break began. [placed] where its pictures place it (see
+ * separator, or a later one where no advert follows its first, which is its second wherever one
+ * is spoken of, to the one before its last, and [firstMs] where its first one ends (ms since 1970,
+ * or the position in a recording), for where the break began. [placed] where its pictures place it (see
  * [PlacedBreaks]): in a recording from where the programme stops, live from its second separator,
  * or its first where the pictures have the logo away between the two, to where the programme comes back, two pictures sooner live or with a faint logo. [weak] where they
  * place it by a logo learnt too faintly to skip it unasked as a sure one (see PlacedBreaks.live).
@@ -86,7 +87,9 @@ data class SeparatedBreak(
  * The first advert has no separator before it and the last none after it, so the separators of a
  * break are all in its adverts. A stray one, in the programme less than a minute from a break, would
  * be counted in it: a break runs from the second to the one before the last, which one stray at
- * either end leaves in the adverts, and it can be skipped from the one to the other.
+ * either end leaves in the adverts, and it can be skipped from the one to the other; from a later
+ * one where no advert follows its first, as a programme's end credits on black read as several
+ * (see [found]).
  * All times in ms.
  */
 internal object Separators {
@@ -156,8 +159,9 @@ internal object Separators {
     }
 
     /**
-     * The breaks the separators ending at [ends] make, in order: each from its second to the one
-     * before its last. One found in several renditions counts once.
+     * The breaks the separators ending at [ends] make, in order: each from its second, or a later
+     * one where an advert does not follow its first (see [begun]), to the one before its last. One
+     * found in several renditions counts once.
      */
     fun breaks(ends: List<Long>): List<LongRange> = found(ends).map { it.range }
 
@@ -186,8 +190,21 @@ internal object Separators {
             }
             i++
         }
-        return joined.filter { it.size >= LEAST && it.last() - it.first() >= SPAN_MS }.map { SeparatedBreak(it[1]..it[it.size - 2], it[0]) }
+        return joined.filter { it.size >= LEAST && it.last() - it.first() >= SPAN_MS }.mapNotNull { run -> begun(run)?.let { SeparatedBreak(run[it]..run[run.size - 2], run[0]) } }
     }
+
+    // Which of a break's blacks it begins at: its second, or, where from its first to that one
+    // there is no advert's slot (see PlacedBreaks.slot), the first from there on that one follows,
+    // before the one before its last; null where none does, which is no break by its blacks
+    // alone (the logo away over some of them can make one, see PlacedBreaks.awaySeparated, from
+    // its second as before, those lying after the logo went). A programme's end
+    // credits on a black background read as blacks: of 1412 breaks of eight channels from 1 to 11
+    // December 2026, 197 had no slot between their first two blacks, and 26 began in the credits
+    // at the second, 5 to 42 s before their end (Canal J 11, Automoto 8, TIJI 4, AB 1 2, Gulli 1).
+    // So 45 begin later, by 45 s by the median, a channel's jingle and trailers after the credits
+    // most often; two still begin in credits whose cards are a slot apart, 15.5 s on Canal J.
+    private fun begun(run: List<Long>): Int? =
+        if (PlacedBreaks.slot(run[1] - run[0])) 1 else (1..run.size - 3).firstOrNull { PlacedBreaks.slot(run[it + 1] - run[it]) }
 
     /**
      * Where the first moof of a segment whose first bytes are [d] ends, which may be past them; null

@@ -304,7 +304,7 @@ internal object PlacedBreaks {
 
     // Whether from one black's end to the next, gapMs later, there is one advert's slot, or two (see
     // SLOT_MS).
-    private fun slot(gapMs: Long): Boolean = (1..2).any { n ->
+    internal fun slot(gapMs: Long): Boolean = (1..2).any { n ->
         val length = gapMs - n * SLOT_BLACK_MS
         val k = Math.round(length.toDouble() / SLOT_MS)
         k >= n && k * SLOT_MS <= n * INNER_MS && length - k * SLOT_MS in -SLOT_SHORT_MS..SLOT_LONG_MS
@@ -427,7 +427,7 @@ internal object PlacedBreaks {
         // By a logo learnt faintly, placed but not surely: its chains too. So is one whose logo is
         // read back late and that no black ends surely.
         val surely = if (placing) {
-            val from = begins(s, pictures, stepMs)
+            val from = begins(s, pictures, stepMs, ends)
             (if (late) advertEnd(s, from, to, ends) else to)?.let { end -> s.copy(placed = from..end, asked = to.takeIf { it > end }) }
         } else {
             null
@@ -455,9 +455,10 @@ internal object PlacedBreaks {
     // five days in December 2026, 340 began so, 20 s sooner by the median; all those looked at
     // were adverts there, and in one with its first two blacks 2 s apart they were those of a
     // programme's end credits. A show's own logo is not looked at: the corner of an advert scores
-    // like it now and then.
-    private fun begins(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long): Long {
-        if (!slot(s.range.first - s.firstMs)) return s.range.first
+    // like it now and then. Nor where the break begins past its second black, one of those ending
+    // at ends lying between: no advert follows its first then (see Separators.found).
+    private fun begins(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>): Long {
+        if (!slot(s.range.first - s.firstMs) || ends.any { it > s.firstMs + Separators.SAME_MS && it < s.range.first - Separators.SAME_MS }) return s.range.first
         val from = s.firstMs - LATE_MOST_MS
         val shown = pictures.filter { it.atMs > from && it.atMs <= s.range.first }
         val whole = shown.isNotEmpty() && shown.first().atMs - from <= stepMs && s.range.first - shown.last().atMs < stepMs &&

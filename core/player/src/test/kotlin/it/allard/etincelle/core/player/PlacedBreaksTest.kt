@@ -398,6 +398,10 @@ class PlacedBreaksTest {
         assertEquals(232_000L..388_000L, live(found, plain.filter { it.atMs != 232_000L })?.placed)
         assertEquals(232_000L..388_000L, live(found, plain.filter { it.atMs !in 208_000L..212_000L })?.placed)
         assertEquals(232_000L..388_000L, live(found, plain.filter { it.atMs >= 240_000L })?.placed)
+        // Nor where the break begins past its second black, one lying between its first and
+        // where it begins: no advert follows its first then (see Separators.found).
+        assertEquals(216_500L..388_000L, PlacedBreaks.live(found, plain, 4_000L, true, ends = listOf(216_500L, 232_000L, 368_000L))?.placed)
+        assertEquals(232_000L..388_000L, PlacedBreaks.live(found, plain, 4_000L, true, ends = listOf(216_500L, 221_000L, 232_000L, 368_000L))?.placed)
         // A recording's break, by a logo learnt faintly, begins at its second black, as before.
         assertEquals(listOf(232_000L..388_000L), placed(found, plain, strong = false))
     }

@@ -127,7 +127,9 @@ class SeparatorsTest {
         assertTrue(Separators.ends(high, 0L, 40.0, Separators.BLACKS.getValue(1080)).isEmpty())
     }
 
-    private fun seconds(first: Long, vararg gaps: Int): List<Long> = gaps.runningFold(first) { at, gap -> at + gap * 1000L }
+    // Blacks from first on, each as many seconds after the one before as given, and the half second
+    // of the black itself: a multiple of 5 s makes an advert's slot.
+    private fun seconds(first: Long, vararg gaps: Int): List<Long> = gaps.runningFold(first) { at, gap -> at + gap * 1000L + 500 }
 
     @Test
     fun `a break is a series of separators, a cartoon's held frames are not`() {
@@ -207,6 +209,27 @@ class SeparatorsTest {
     }
 
     @Test
+    fun `a break begins at the first black an advert follows, not in the credits before it`() {
+        // Automoto on 2 December 2026: eight blacks in 13 s of end credits on black, a jingle and
+        // trailers, then the adverts, the first black a slot before the next at 189.6 s.
+        val credits = listOf(0L, 1_720L, 2_600L, 4_240L, 5_920L, 9_480L, 12_040L, 12_920L, 72_640L, 129_120L, 189_600L, 210_120L, 225_560L, 246_040L, 303_600L)
+        assertEquals(listOf(SeparatedBreak(189_600L..246_040L, 0L)), Separators.found(credits))
+        // Canal J on 7 December: seven in 5 s of credits, then two adverts with no black found
+        // between them from 92.9 s.
+        val cards = listOf(0L, 560L, 1_160L, 3_600L, 4_200L, 4_760L, 5_360L, 92_920L, 128_880L, 144_360L, 159_840L, 175_320L)
+        assertEquals(listOf(SeparatedBreak(92_920L..159_840L, 0L)), Separators.found(cards))
+        // Canal J on 5 December: two cards of the credits a slot apart, as adverts are, which
+        // nothing here tells from them.
+        val apart = listOf(0L, 15_520L, 66_600L, 82_080L, 97_560L, 113_040L, 138_520L, 195_480L, 220_960L, 236_440L)
+        assertEquals(listOf(SeparatedBreak(15_520L..220_960L, 0L)), Separators.found(apart))
+        // Gulli on 9 December: six held pictures of a cartoon over 128 s, none a slot before the
+        // next, are no break; nor are blacks with a slot before the last of them only.
+        assertTrue(Separators.found(listOf(0L, 12_000L, 18_080L, 31_520L, 87_200L, 128_480L)).isEmpty())
+        assertTrue(Separators.found(listOf(0L, 12_000L, 30_000L, 52_000L, 87_200L, 107_700L)).isEmpty())
+        assertEquals(listOf(SeparatedBreak(52_000L..87_200L, 0L)), Separators.found(listOf(0L, 12_000L, 30_000L, 52_000L, 72_500L, 87_200L, 107_700L)))
+    }
+
+    @Test
     fun `a segment that cannot be read is asked for again a few times, then less and less often`() {
         assertFalse(SeparatorBreaks.again(null, 0))
         assertTrue(SeparatorBreaks.again(SeparatorBreaks.Miss(1, 0), 4_000))
@@ -224,13 +247,14 @@ class SeparatorsTest {
     @Test
     fun `a recording is read further past an edge while a black is near it`() {
         val s = 1_000L
-        // A guessed break read as 900 to 1400 s, its adverts' blacks every 30 s from 1030 to 1240 s,
-        // then blacks of the programme at 1290 and 1350 s, which may go on past 1400.
+        // A guessed break read as 900 to 1400 s, its adverts' blacks every 30.5 s from 1030 to
+        // 1243.5 s, then blacks of the programme at 1290 and 1350 s, which may go on past 1400.
         val place = listOf(900 * s..1400 * s)
-        val ends = (1030L..1240L step 30).map { it * s } + listOf(1290 * s, 1350 * s)
+        val adverts = (0L..7L).map { 1030 * s + it * 30_500 }
+        val ends = adverts + listOf(1290 * s, 1350 * s)
         assertEquals(listOf(900 * s..1500 * s), SeparatorBreaks.widened(place, ends, 0L..3600 * s))
         // Nothing near either edge: as read.
-        assertEquals(place, SeparatorBreaks.widened(place, (1030L..1240L step 30).map { it * s }, 0L..3600 * s))
+        assertEquals(place, SeparatorBreaks.widened(place, adverts, 0L..3600 * s))
         // Never before the start of the recording nor after its end.
         assertEquals(listOf(0L..1450 * s), SeparatorBreaks.widened(listOf(0L..1400 * s), listOf(20 * s, 1350 * s), 0L..1450 * s))
         // Read on to 1500 then 1600 s, the run is whole once none is that near: it ends at 1460 s,

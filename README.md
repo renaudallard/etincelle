@@ -116,7 +116,15 @@ Les coupures sont trouvées de quatre façons :
   minutes avant la position au départ, après une coupure passée et après un saut hors de ce que le
   lecteur a déjà téléchargé, puis seulement là où la vidéo qu'il télécharge montre des noirs, une à
   deux minutes avant : trois fois moins de données.
-  La coupure va du deuxième noir à l'avant-dernier ; passée avec le bouton, elle va jusqu'où mène
+  La coupure va du deuxième noir à l'avant-dernier, ou, sur le téléphone et le téléviseur, quand la
+  durée d'une publicité (un multiple de 5 s, 30 s au plus, plus le noir, ou de deux) ne sépare pas ses deux premiers noirs, du premier
+  noir suivant qu'une telle durée suit, et c'est lui qui est appelé son deuxième noir plus bas : le
+  générique de fin d'une émission sur fond noir se lit comme des noirs (du 1er au 11 décembre 2026,
+  26 coupures sur 1412 commençaient ainsi dans le générique, de 5 à 42 s avant sa fin, surtout sur
+  Canal J et Automoto ; 45 commencent désormais plus tard, de 45 s en général, le carton et les
+  bandes-annonces de la chaîne après le générique restant au bouton, et deux commencent encore dans un
+  générique dont les cartons se suivent à la durée d'une publicité) ; des noirs dont aucun n'est suivi
+  d'une telle durée ne font pas une coupure. Passée avec le bouton, elle va jusqu'où mène
   celle du logo qui l'entoure, si c'est plus loin (carton de la chaîne, bandes-annonces et
   parrainage après la dernière publicité). Sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 et Automoto, elle
   s'arrête deux vignettes (8 s) avant le retour de l'émission d'après les vignettes, une émission
