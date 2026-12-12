@@ -125,6 +125,35 @@ class AdSkipperTest {
     }
 
     @Test
+    fun `a rewind out of the adverts gives the break played into next back to the setting`() {
+        val screen = Screen(SkipAds.SURE)
+        assertNull(screen.look(300_000L))
+        screen.now += 60_000L
+        screen.seek(150_000L)
+        assertEquals(FIRST.first, screen.look(150_500L)?.id)
+        // Back within the adverts, to where nothing is found between two runs of them, the hold
+        // stays for the next run.
+        assertEquals(SECOND.first, screen.look(SECOND.first + 500L, after = 2_000L)?.id)
+        screen.seek(202_000L)
+        assertNull(screen.look(203_000L))
+        assertEquals(SECOND.first, screen.look(SECOND.first + 500L, after = 2_000L)?.id)
+        assertEquals(SECOND.first + 500L, screen.at)
+        // Back to the programme well before them, then played into them: skipped.
+        screen.seek(85_000L)
+        assertNull(screen.look(86_000L))
+        assertNull(screen.look(FIRST.first + 500L, after = 14_500L))
+        assertEquals(FIRST.last, screen.at)
+        // Gone back into the second run only, and back again to between the two: still offered.
+        assertNull(screen.look(300_000L, after = 60_000L))
+        screen.seek(SECOND.first + 500L)
+        assertEquals(SECOND.first, screen.look(SECOND.first + 500L)?.id)
+        screen.seek(202_000L)
+        assertNull(screen.look(203_000L))
+        assertEquals(SECOND.first, screen.look(SECOND.first + 500L, after = 2_000L)?.id)
+        assertEquals(SECOND.first + 500L, screen.at)
+    }
+
+    @Test
     fun `the button takes playback past a break gone back into and gives the next back to the setting`() {
         val screen = Screen(SkipAds.SURE)
         assertNull(screen.look(300_000L))
@@ -207,6 +236,17 @@ class AdSkipperTest {
         back.forward()
         assertFalse(back.into(11_000L, 20_000L, live = true))
         assertTrue(back.into(100L, 1_000L, live = true))
+        // Nor once the viewer went back to more than 10 s before the first of the breaks it was
+        // found in since, into the programme: the next is told by where it began. As little
+        // before it is within the adverts, as between two of them.
+        back.forward()
+        back.to(30_000L, live = true)
+        assertTrue(back.into(20_000L, 21_000L, live = true))
+        back.to(10_000L, live = true)
+        assertTrue(back.into(25_000L, 26_000L, live = true))
+        back.to(9_999L, live = true)
+        assertFalse(back.into(25_000L, 26_000L, live = true))
+        assertTrue(back.into(150L, 1_000L, live = true))
         // A time of day and a position in a recording are not set against each other.
         back.forward()
         assertFalse(back.into(100L, 1_000L, live = false))

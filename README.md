@@ -91,7 +91,9 @@ téléviseur, **OK** suffit, ou, les commandes affichées, la flèche **Droite**
 puis **OK**. Le réglage **Passer les publicités automatiquement**, dans **Paramètres**, le fait sans
 rien demander, sauf dans une coupure où l'on est revenu en arrière, qui reste au bouton avec les
 publicités où la lecture passe ensuite, à moins de dix secondes d'écart ; avancer soi-même, ou avec
-le bouton, rend la main au réglage pour ce qui a commencé après l'endroit où l'on était revenu :
+le bouton, rend la main au réglage pour ce qui a commencé après l'endroit où l'on était revenu, et
+revenir encore à plus de dix secondes avant ces coupures la lui rend pour tout ce qui suit ce
+nouvel endroit :
 
 | Réglage | Ce qui est passé tout seul |
 |---|---|
