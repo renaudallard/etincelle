@@ -27,25 +27,29 @@ private const val SURE_AFTER_MS = 12_000L
  * end, over its tail, only where the sure ones, or all, are; otherwise, and for a break gone back
  * into, for as long as playback stays in it, it is handed to the screen to offer with a button.
  *
- * Gone back into is told from a seek backwards, which this hears as a listener of the player: someone
- * who rewinds into the ads, or within them, wants to see them, or to get past them backwards, and
- * would otherwise be thrown forward to their end. The app's own seeks are no such choice. Most take a
- * stream just loaded back to where it was (a place handed over, a programme resumed, an error got
- * over) and are told by that; one made later says so with [ownSeek]. Once in a break gone back into,
- * playback stays in one, whatever break it is in next, gone back to or come to, until it comes to
- * one begun some seconds after the last of them ended, is taken forward by a seek, or [ownSeek] is
- * told: the adverts about it are the same break to the viewer, whatever they are found by and
- * wherever each is taken to begin (see [GoneBack]). [clock] tells the time (ms) by one that only goes
- * forward, the device's own but in a test.
+ * Gone back into is told from a seek backwards, which this hears as a listener of the player:
+ * someone who rewinds into the ads, or within them, wants to see them, or to get past them
+ * backwards, and would otherwise be thrown forward to their end. It is placed as it is made, where
+ * it lands, and so is the break it lands in: the screen may not look again for minutes, as the
+ * phone's does not while the app is left with the sound on, and playback has gone on by then. The
+ * app's own seeks are no such choice. Most take a stream just loaded back to where it was (a place
+ * handed over, a programme resumed, an error got over) and are told by that; one made later says so
+ * with [ownSeek]. Once in a break gone back into, playback stays in one, whatever break it is in
+ * next, gone back to or come to, until it comes to one begun some seconds after the last of them
+ * ended, is taken forward by a seek, or [ownSeek] is told: the adverts about it are the same break
+ * to the viewer, whatever they are found by and wherever each is taken to begin (see [GoneBack]).
+ * [clock] tells the time (ms) by one that only goes forward, the device's own but in a test.
  */
 class AdSkipper(private val skip: SkipAds, private val clock: () -> Long = SystemClock::elapsedRealtime) : Player.Listener {
     private val breaks = AdBreaks()
-    // The viewer went backwards since the last look; and where to, as a break's id says where it
-    // began: one that began there or before was gone back into, whether it was known then or is found
-    // later, as a live channel's guessed breaks are. A time of day on a live stream, a position in a
-    // recording: it counts only in its own.
-    private var rewound = false
+    // Where the viewer went backwards to, as a break's id says where it began: one that began there
+    // or before was gone back into, whether it was known then or is found later, as a live channel's
+    // guessed breaks are. A time of day on a live stream, a position in a recording: it counts only
+    // in its own.
     private val back = GoneBack()
+    // The player [tick] looks at, for where a seek lands, and a scratch window to read its timeline.
+    private var looked: Player? = null
+    private val seekWindow = Timeline.Window()
     // When the stream loaded was first seen ready to play; 0 until it is.
     private var readyAt = 0L
 
@@ -61,7 +65,10 @@ class AdSkipper(private val skip: SkipAds, private val clock: () -> Long = Syste
         if (reason != Player.DISCONTINUITY_REASON_SEEK) return
         if (newPosition.positionMs > oldPosition.positionMs) back.forward()
         if (newPosition.positionMs >= oldPosition.positionMs) return
-        if (readyAt != 0L && clock() - readyAt >= SETTLING_MS) rewound = true
+        if (readyAt == 0L || clock() - readyAt < SETTLING_MS) return
+        val player = looked ?: return
+        back.to(breaks.timeOf(player, seekWindow) ?: Long.MIN_VALUE, player.isCurrentMediaItemLive)
+        breaks.current(player, seekWindow)?.let { goneBack(player, seekWindow, it) }
     }
 
     /** The breaks of the recording being played, once found (see [RecordingBreaks]). */
@@ -127,7 +134,6 @@ class AdSkipper(private val skip: SkipAds, private val clock: () -> Long = Syste
 
     /** The seek just made was the screen's own, not the viewer's. */
     fun ownSeek() {
-        rewound = false
         back.own()
     }
 
@@ -136,11 +142,8 @@ class AdSkipper(private val skip: SkipAds, private val clock: () -> Long = Syste
      * when it is to be, and returns the one to offer a button for, or null.
      */
     fun tick(player: Player, window: Timeline.Window): AdBreak? {
+        looked = player
         if (readyAt == 0L && player.playbackState == Player.STATE_READY) readyAt = clock()
-        if (rewound) {
-            rewound = false
-            back.to(breaks.timeOf(player, window) ?: Long.MIN_VALUE, player.isCurrentMediaItemLive)
-        }
         val ad = breaks.current(player, window) ?: return null
         val gone = goneBack(player, window, ad)
         if (!ad.skippable) return null

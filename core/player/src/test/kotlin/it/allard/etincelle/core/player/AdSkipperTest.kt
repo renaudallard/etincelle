@@ -77,6 +77,33 @@ class AdSkipperTest {
     }
 
     @Test
+    fun `a rewind counts from where it lands, though the screen looks again only later`() {
+        val screen = Screen(SkipAds.SURE)
+        assertNull(screen.look(300_000L))
+        screen.now += 60_000L
+        // Back into the programme before the first break, then played on into it with the screen
+        // not looking, as the phone's while the app is left: played into, it is skipped.
+        screen.seek(50_000L)
+        assertNull(screen.look(FIRST.first + 500L, after = 51_000L))
+        assertEquals(FIRST.last, screen.at)
+        // Back into it, it is offered when the screen looks, wherever playback is by then.
+        screen.seek(300_000L)
+        screen.seek(150_000L)
+        assertEquals(FIRST.first, screen.look(180_000L, after = 30_000L)?.id)
+        assertEquals(180_000L, screen.at)
+        // As is the run that follows it, the screen looking only once playback is there.
+        screen.seek(300_000L)
+        screen.seek(150_000L)
+        assertEquals(SECOND.first, screen.look(SECOND.first + 25_000L, after = 80_000L)?.id)
+        assertEquals(SECOND.first + 25_000L, screen.at)
+        // But not a break begun long after them.
+        screen.seek(300_000L)
+        screen.seek(150_000L)
+        assertNull(screen.look(THIRD.first + 500L, after = 450_000L))
+        assertEquals(THIRD.last, screen.at)
+    }
+
+    @Test
     fun `the adverts that follow a break gone back into are told by the stream's time, not the clock's`() {
         val screen = Screen(SkipAds.SURE)
         assertNull(screen.look(300_000L))
