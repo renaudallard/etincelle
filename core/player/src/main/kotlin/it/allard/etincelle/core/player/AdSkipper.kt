@@ -35,9 +35,10 @@ private const val SURE_AFTER_MS = 12_000L
  * playback stays in one, whatever break it is in next, gone back to or come to, until it has been
  * in none for some seconds as [tick] sees it, is taken forward by a seek, or [ownSeek] is told:
  * the adverts about it are the same break to the viewer, whatever they are found by and wherever
- * each is taken to begin (see [GoneBack]).
+ * each is taken to begin (see [GoneBack]). [clock] tells the time (ms) by one that only goes
+ * forward, the device's own but in a test.
  */
-class AdSkipper(private val skip: SkipAds) : Player.Listener {
+class AdSkipper(private val skip: SkipAds, private val clock: () -> Long = SystemClock::elapsedRealtime) : Player.Listener {
     private val breaks = AdBreaks()
     // The viewer went backwards since the last look; and where to, as a break's id says where it
     // began: one that began there or before was gone back into, whether it was known then or is found
@@ -60,7 +61,7 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
         if (reason != Player.DISCONTINUITY_REASON_SEEK) return
         if (newPosition.positionMs > oldPosition.positionMs) back.forward()
         if (newPosition.positionMs >= oldPosition.positionMs) return
-        if (readyAt != 0L && SystemClock.elapsedRealtime() - readyAt >= SETTLING_MS) rewound = true
+        if (readyAt != 0L && clock() - readyAt >= SETTLING_MS) rewound = true
     }
 
     /** The breaks of the recording being played, once found (see [RecordingBreaks]). */
@@ -135,13 +136,13 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
      * when it is to be, and returns the one to offer a button for, or null.
      */
     fun tick(player: Player, window: Timeline.Window): AdBreak? {
-        if (readyAt == 0L && player.playbackState == Player.STATE_READY) readyAt = SystemClock.elapsedRealtime()
+        if (readyAt == 0L && player.playbackState == Player.STATE_READY) readyAt = clock()
         if (rewound) {
             rewound = false
             back.to(breaks.timeOf(player, window) ?: Long.MIN_VALUE, player.isCurrentMediaItemLive)
         }
         val ad = breaks.current(player, window) ?: return null
-        val gone = back.into(ad.id, player.isCurrentMediaItemLive, SystemClock.elapsedRealtime())
+        val gone = back.into(ad.id, player.isCurrentMediaItemLive, clock())
         if (!ad.skippable) return null
         // A guessed break is skipped unasked only when sure and asked for, or with all asked for: a wrong
         // guess loses programme.

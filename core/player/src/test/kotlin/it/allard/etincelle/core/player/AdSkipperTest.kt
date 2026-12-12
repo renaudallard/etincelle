@@ -3,12 +3,124 @@
 
 package it.allard.etincelle.core.player
 
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AdSkipperTest {
+    // A recording with three breaks placed by its pictures, each sure, the second 5 s after the
+    // first as two runs of the same adverts are, in a player ready to play that goes where it is
+    // sought to and tells its listener so, as a real one does; and the screen that looks at it.
+    private class Screen(skip: SkipAds) {
+        var at = 0L
+        var now = 1_000_000L
+        val skipper = AdSkipper(skip) { now }.apply {
+            recordedSeparated(listOf(FIRST, SECOND, THIRD).map { SeparatedBreak(it, it.first, placed = it) })
+        }
+        val player = Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, args ->
+            when (method.name) {
+                "getPlaybackState" -> Player.STATE_READY
+                "isCurrentMediaItemLive" -> false
+                "getCurrentPosition" -> at
+                "seekTo" -> seek(args[0] as Long)
+                else -> null
+            }
+        } as Player
+        private val window = Timeline.Window()
+
+        fun seek(to: Long) {
+            val from = at
+            at = to
+            skipper.onPositionDiscontinuity(info(from), info(to), Player.DISCONTINUITY_REASON_SEEK)
+        }
+
+        // Playback is at [to], [after] ms later, and the screen looks.
+        fun look(to: Long, after: Long = 1_000L): AdBreak? {
+            at = to
+            now += after
+            return skipper.tick(player, window)
+        }
+
+        fun ask() = skipper.skip(player, window)
+
+        private fun info(ms: Long) = Player.PositionInfo(null, 0, null, null, 0, ms, ms, C.INDEX_UNSET, C.INDEX_UNSET)
+    }
+
+    @Test
+    fun `a sure break played into is skipped, one gone back into left to the button with what follows it`() {
+        val screen = Screen(SkipAds.SURE)
+        assertNull(screen.look(99_000L))
+        assertNull(screen.look(FIRST.first + 500L))
+        assertEquals(FIRST.last, screen.at)
+        // Gone back into, it is offered and playback left where it is, as is the one that follows
+        // it though begun after where the viewer went back to.
+        screen.now += 60_000L
+        screen.seek(150_000L)
+        assertEquals(FIRST.first, screen.look(150_000L)?.id)
+        assertEquals(FIRST.first, screen.look(151_000L)?.id)
+        assertNull(screen.look(FIRST.last - 500L))
+        assertEquals(SECOND.first, screen.look(SECOND.first + 1_000L, after = 6_500L)?.id)
+        assertEquals(SECOND.first + 1_000L, screen.at)
+        // Taken forward by the viewer, what began after where they went back to is skipped again.
+        screen.seek(SECOND.first + 2_000L)
+        assertNull(screen.look(SECOND.first + 3_000L))
+        assertEquals(SECOND.last, screen.at)
+        // And a break come to later by playing.
+        assertNull(screen.look(THIRD.first + 500L, after = 300_000L))
+        assertEquals(THIRD.last, screen.at)
+    }
+
+    @Test
+    fun `the button takes playback past a break gone back into and gives the next back to the setting`() {
+        val screen = Screen(SkipAds.SURE)
+        assertNull(screen.look(300_000L))
+        screen.now += 60_000L
+        screen.seek(150_000L)
+        assertEquals(FIRST.first, screen.look(150_500L)?.id)
+        screen.ask()
+        assertEquals(FIRST.last, screen.at)
+        assertNull(screen.look(SECOND.first + 500L, after = 5_500L))
+        assertEquals(SECOND.last, screen.at)
+    }
+
+    @Test
+    fun `a seek back as the stream loads, or the screen's own, is not the viewer's`() {
+        val screen = Screen(SkipAds.SURE)
+        assertNull(screen.look(300_000L))
+        // Less than 5 s after the stream was first seen ready.
+        screen.seek(150_000L)
+        assertNull(screen.look(150_500L))
+        assertEquals(FIRST.last, screen.at)
+        // Later, when the screen says the seek was its own.
+        screen.now += 60_000L
+        screen.seek(150_000L)
+        screen.skipper.ownSeek()
+        assertNull(screen.look(150_500L))
+        assertEquals(FIRST.last, screen.at)
+        // And as the stream is loaded again, after an error.
+        screen.now += 60_000L
+        screen.skipper.onPlaybackStateChanged(Player.STATE_IDLE)
+        assertNull(screen.look(300_000L))
+        screen.seek(150_000L)
+        assertNull(screen.look(150_500L))
+        assertEquals(FIRST.last, screen.at)
+    }
+
+    @Test
+    fun `with nothing skipped unasked a break is offered and the button skips it`() {
+        val screen = Screen(SkipAds.OFF)
+        assertEquals(FIRST.first, screen.look(FIRST.first + 500L)?.id)
+        assertEquals(FIRST.first + 500L, screen.at)
+        screen.ask()
+        assertEquals(FIRST.last, screen.at)
+    }
+
     @Test
     fun `what aired before is looked for about breaks as they are skipped`() {
         val guess = Guess(100_000L..400_000L)
@@ -64,5 +176,11 @@ class AdSkipperTest {
         back.own()
         assertFalse(back.into(100L, live = true, now = 34_000L))
         assertFalse(back.into(200L, live = true, now = 35_000L))
+    }
+
+    private companion object {
+        val FIRST = 100_000L..200_000L
+        val SECOND = 205_000L..260_000L
+        val THIRD = 600_000L..700_000L
     }
 }
