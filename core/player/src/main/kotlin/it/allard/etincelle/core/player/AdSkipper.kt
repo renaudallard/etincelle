@@ -51,11 +51,13 @@ class AdSkipper(private val skip: SkipAds, private val clock: () -> Long = Syste
     // The player [tick] looks at, for where a seek lands, and a scratch window to read its timeline.
     private var looked: Player? = null
     private val seekWindow = Timeline.Window()
-    // When the stream loaded was first seen ready to play; 0 until it is.
+    // When the stream loaded was first seen ready to play; 0 until it is. Heard from the player, as
+    // the screen may not be looking, or seen by [tick], as this may listen only once it is ready.
     private var readyAt = 0L
 
     override fun onPlaybackStateChanged(playbackState: Int) {
         if (playbackState == Player.STATE_IDLE) readyAt = 0L
+        if (playbackState == Player.STATE_READY && readyAt == 0L) readyAt = clock()
     }
 
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {

@@ -190,6 +190,19 @@ class AdSkipperTest {
     }
 
     @Test
+    fun `a stream loaded again while the screen does not look still tells the viewer's rewinds`() {
+        val screen = Screen(SkipAds.SURE)
+        assertNull(screen.look(300_000L))
+        screen.skipper.onPlaybackStateChanged(Player.STATE_IDLE)
+        screen.now += 1_000L
+        screen.skipper.onPlaybackStateChanged(Player.STATE_READY)
+        screen.now += 60_000L
+        screen.seek(150_000L)
+        assertEquals(FIRST.first, screen.look(180_000L, after = 30_000L)?.id)
+        assertEquals(180_000L, screen.at)
+    }
+
+    @Test
     fun `with nothing skipped unasked a break is offered and the button skips it`() {
         val screen = Screen(SkipAds.OFF)
         assertEquals(FIRST.first, screen.look(FIRST.first + 500L)?.id)
