@@ -391,14 +391,19 @@ class AdBreaks {
                 // left, the break itself being offered after: the button stays, and goes as far as
                 // that break's does. Gone back into where they began, they were gone back into,
                 // and they began, whatever of them playback has come to, with the break by the
-                // blacks they begin in, from its first black less SEPARATED_LEAD_MS to its last
-                // moment sure: what aired before and follows on from it is that break still, into
-                // the next one too, and would otherwise be skipped unasked once playback has left
-                // its blacks. Not where a logo's break that is sure holds them, skipped as the
-                // logo's from its first advert known whatever its blacks: there, and in no break
-                // by the blacks, with the logo's break they lie in, even past where that one is
-                // taken to end, or SEPARATED_LEAD_MS before themselves, as more of them may be
-                // found later.
+                // blacks their first advert lies in, from its first black less
+                // SEPARATED_LEAD_MS to the end of its blacks, or where its pictures place its
+                // end, or to that of what is sure of it when later: what aired before and
+                // follows on from it is that break still, and would otherwise be skipped unasked
+                // once playback has left its blacks, into the next one too, until that one,
+                // when placed surely, takes over under its own id; or, their first advert past
+                // that but playback still in the break, offered on from its sure end, with that
+                // break. Not where a logo's break that is sure overlaps them, skipped as the
+                // logo's from its first advert known whatever its blacks while playback is in
+                // it: there, and in no break by the blacks, SEPARATED_LEAD_MS before themselves,
+                // as more of them may be found later, or with the logo's break playback is in,
+                // or the first they overlap, when that one began sooner, even past where it is
+                // taken to end.
                 told.firstOrNull { at >= it.first - start && at < it.last - start - WORTH_MS }?.let { adverts ->
                     val to = adverts.last - start
                     val whole = pressed ?: guess?.let { liveEnd(it, landed) - start }

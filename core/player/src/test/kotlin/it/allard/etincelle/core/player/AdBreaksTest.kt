@@ -633,8 +633,9 @@ class AdBreaksTest {
             assertEquals(t(18, 5, 10) - 45_000, ad.id)
         }
         // In a logo's break that is sure, skipped as the logo's from its first advert known:
-        // what of them goes on past where that one is taken to end keeps the logo's id,
-        // whether the logo went before the first black less 45 s or after.
+        // what of them goes on past where that one is taken to end keeps the logo's id
+        // where the logo went 45 s or more before their first advert, before the first black
+        // less 45 s or after it.
         for (gone in listOf(t(18, 4, 0), t(18, 5, 16))) {
             val sure = listOf(Guess(gone..t(18, 11, 0), sure = true))
             val inLogo = AdBreaks.guessedBreak(at(18, 8, 0), start, live, sure, chain, on)!!
