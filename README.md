@@ -89,7 +89,9 @@ En bref :
 En différé, dans une coupure publicitaire, un bouton **Passer la pub** mène à sa fin. Sur le
 téléviseur, **OK** suffit, ou, les commandes affichées, la flèche **Droite** depuis leur dernier bouton
 puis **OK**. Le réglage **Passer les publicités automatiquement**, dans **Paramètres**, le fait sans
-rien demander, sauf dans une coupure où l'on est revenu en arrière :
+rien demander, sauf dans une coupure où l'on est revenu en arrière, qui reste au bouton avec les
+publicités où la lecture passe ensuite, à moins de dix secondes d'écart ; avancer soi-même, ou avec
+le bouton, rend la main au réglage pour ce qui a commencé après l'endroit où l'on était revenu :
 
 | Réglage | Ce qui est passé tout seul |
 |---|---|

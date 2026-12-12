@@ -31,7 +31,11 @@ private const val SURE_AFTER_MS = 12_000L
  * who rewinds into the ads, or within them, wants to see them, or to get past them backwards, and
  * would otherwise be thrown forward to their end. The app's own seeks are no such choice. Most take a
  * stream just loaded back to where it was (a place handed over, a programme resumed, an error got
- * over) and are told by that; one made later says so with [ownSeek].
+ * over) and are told by that; one made later says so with [ownSeek]. Once in a break gone back into,
+ * playback stays in one, whatever break it is in next, gone back to or come to, until it has been
+ * in none for some seconds as [tick] sees it, is taken forward by a seek, or [ownSeek] is told:
+ * the adverts about it are the same break to the viewer, whatever they are found by and wherever
+ * each is taken to begin (see [GoneBack]).
  */
 class AdSkipper(private val skip: SkipAds) : Player.Listener {
     private val breaks = AdBreaks()
@@ -40,8 +44,7 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
     // later, as a live channel's guessed breaks are. A time of day on a live stream, a position in a
     // recording: it counts only in its own.
     private var rewound = false
-    private var backTo = Long.MIN_VALUE
-    private var backToLive = false
+    private val back = GoneBack()
     // When the stream loaded was first seen ready to play; 0 until it is.
     private var readyAt = 0L
 
@@ -54,7 +57,9 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
     }
 
     override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
-        if (reason != Player.DISCONTINUITY_REASON_SEEK || newPosition.positionMs >= oldPosition.positionMs) return
+        if (reason != Player.DISCONTINUITY_REASON_SEEK) return
+        if (newPosition.positionMs > oldPosition.positionMs) back.forward()
+        if (newPosition.positionMs >= oldPosition.positionMs) return
         if (readyAt != 0L && SystemClock.elapsedRealtime() - readyAt >= SETTLING_MS) rewound = true
     }
 
@@ -122,7 +127,7 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
     /** The seek just made was the screen's own, not the viewer's. */
     fun ownSeek() {
         rewound = false
-        backTo = Long.MIN_VALUE
+        back.own()
     }
 
     /**
@@ -133,15 +138,15 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
         if (readyAt == 0L && player.playbackState == Player.STATE_READY) readyAt = SystemClock.elapsedRealtime()
         if (rewound) {
             rewound = false
-            backTo = breaks.timeOf(player, window) ?: Long.MIN_VALUE
-            backToLive = player.isCurrentMediaItemLive
+            back.to(breaks.timeOf(player, window) ?: Long.MIN_VALUE, player.isCurrentMediaItemLive)
         }
         val ad = breaks.current(player, window) ?: return null
+        val gone = back.into(ad.id, player.isCurrentMediaItemLive, SystemClock.elapsedRealtime())
         if (!ad.skippable) return null
         // A guessed break is skipped unasked only when sure and asked for, or with all asked for: a wrong
         // guess loses programme.
         val auto = if (ad.guessed) (skip == SkipAds.SURE && ad.sure) || skip == SkipAds.ALL else skip != SkipAds.OFF
-        if (!auto || (ad.id <= backTo && player.isCurrentMediaItemLive == backToLive)) return ad
+        if (!auto || gone) return ad
         if (ad.guessed && !ad.separated && skip != SkipAds.ALL && player.currentPosition < ad.startMs + SURE_AFTER_MS) return ad
         // A marked break's tail is skipped unasked only with the sure ones or all, and offered once past its
         // mark, or on its last second, as a break is. A guessed one not sure goes where the button would,
@@ -163,5 +168,60 @@ class AdSkipper(private val skip: SkipAds) : Player.Listener {
      */
     fun skip(player: Player, window: Timeline.Window) {
         breaks.current(player, window)?.takeIf { it.skippable }?.let { player.seekTo(it.askedEndMs) }
+    }
+}
+
+/**
+ * Whether the break playback is in was gone back into: one that began where the viewer went back
+ * to or before, as its id says (see [AdBreak.id]), in the same time, a live stream's or a
+ * recording's ([to]); and, from one such on, every break playback is found in ([into]) until it
+ * has been found in none for [LEFT_MS], is taken forward by a seek ([forward]), or the screen
+ * says the seek back was its own ([own]): one run of adverts comes as several breaks, found by a
+ * logo, by the blacks or as aired before, each with a beginning of its own, and one of them begun
+ * after where the viewer went back to would be skipped unasked in the middle of what was left to
+ * the button. Not sooner than [LEFT_MS]: between two of them playback is in none for a few
+ * seconds, as over the last ones of what aired before (see AdBreaks.guessedBreak) or while a
+ * stream is loaded again. Nor longer: a screen that stopped looking, as the phone's does while
+ * the app is left with the sound on, finds another break when it looks again.
+ */
+internal class GoneBack {
+    private var backTo = Long.MIN_VALUE
+    private var backToLive = false
+    private var inOne = false
+    private var seen = 0L
+
+    /** The viewer went back to [at], in a live stream's time ([live]) or a recording's. */
+    fun to(at: Long, live: Boolean) {
+        backTo = at
+        backToLive = live
+    }
+
+    /** The seek back just made was the screen's own: nothing was gone back into. */
+    fun own() {
+        backTo = Long.MIN_VALUE
+        inOne = false
+    }
+
+    /**
+     * Playback was taken forward by a seek, the viewer's or a skip: what it lands in is told by
+     * where it began again.
+     */
+    fun forward() {
+        inOne = false
+    }
+
+    /**
+     * Whether the break with [id] that playback is found in at [now] (ms, of a clock that only
+     * goes forward), [live] or not, was gone back into.
+     */
+    fun into(id: Long, live: Boolean, now: Long): Boolean {
+        if (now - seen > LEFT_MS) inOne = false
+        seen = now
+        inOne = inOne || (id <= backTo && live == backToLive)
+        return inOne
+    }
+
+    private companion object {
+        const val LEFT_MS = 10_000L
     }
 }

@@ -436,7 +436,8 @@ class AdBreaks {
          * [tail] has its tail end (see [PlacedBreaks.tail]), from where its mark does, and to the end of
          * another mark that holds that; to its mark's end where it has none. Within such a tail, a later
          * mark playback is in is the break, as far as that tail goes: it is skipped to its own end where
-         * only marked breaks are, and gone back into only from its own start.
+         * only marked breaks are, and by itself gone back into only from its own start (one that
+         * follows a break gone back into is left to the button with it, see [AdSkipper]).
          */
         fun markedBreak(at: Long, start: Long, live: Long, marks: List<LongRange>, tail: (Long) -> Long?): AdBreak? {
             for (mark in marks) {
