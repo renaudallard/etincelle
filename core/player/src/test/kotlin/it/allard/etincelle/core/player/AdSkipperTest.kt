@@ -77,6 +77,27 @@ class AdSkipperTest {
     }
 
     @Test
+    fun `the adverts that follow a break gone back into are told by the stream's time, not the clock's`() {
+        val screen = Screen(SkipAds.SURE)
+        assertNull(screen.look(300_000L))
+        screen.now += 60_000L
+        screen.seek(150_000L)
+        assertEquals(FIRST.first, screen.look(150_500L)?.id)
+        // The screen not looking for 80 s, as the phone's while the app is left, or playback
+        // paused between the two runs.
+        assertEquals(SECOND.first, screen.look(SECOND.first + 25_000L, after = 80_000L)?.id)
+        // Back between the two runs after some time in the programme.
+        assertNull(screen.look(290_000L, after = 30_000L))
+        screen.seek(202_000L)
+        assertNull(screen.look(203_000L))
+        assertEquals(SECOND.first, screen.look(SECOND.first + 500L, after = 2_500L)?.id)
+        assertEquals(SECOND.first + 500L, screen.at)
+        // But a break begun long after them is skipped.
+        assertNull(screen.look(THIRD.first + 500L, after = 400_000L))
+        assertEquals(THIRD.last, screen.at)
+    }
+
+    @Test
     fun `the button takes playback past a break gone back into and gives the next back to the setting`() {
         val screen = Screen(SkipAds.SURE)
         assertNull(screen.look(300_000L))
@@ -138,44 +159,40 @@ class AdSkipperTest {
     }
 
     @Test
-    fun `a break gone back into stays so until playback has been in none for more than ten seconds`() {
+    fun `a break gone back into stays so with those begun within ten seconds of its end`() {
         val back = GoneBack()
-        // Nothing gone back into before the viewer goes back, whenever a break began, in a
-        // recording or live.
-        assertFalse(back.into(100L, live = false, now = 1_000L))
-        assertFalse(back.into(100L, live = true, now = 2_000L))
+        // Nothing gone back into before the viewer goes back, in a recording or live.
+        assertFalse(back.into(100L, 1_000L, live = false))
+        assertFalse(back.into(100L, 1_000L, live = true))
         // Back to 150: a break begun there or before was gone back into, one begun after was not.
         back.to(150L, live = true)
-        assertFalse(back.into(200L, live = true, now = 3_000L))
-        assertTrue(back.into(150L, live = true, now = 4_000L))
-        // From there on, so is the one that follows it, though begun after, playback found in
-        // none for up to 10 s between the two.
-        assertTrue(back.into(200L, live = true, now = 5_000L))
-        assertTrue(back.into(900L, live = true, now = 15_000L))
-        // And when the viewer goes back again, within it or to a break before it.
-        back.to(170L, live = true)
-        assertTrue(back.into(200L, live = true, now = 16_000L))
-        // Not once playback was found in none for longer, as in the programme, or while nothing
-        // looked: the next is told by where it began again.
-        assertFalse(back.into(200L, live = true, now = 26_001L))
-        assertTrue(back.into(160L, live = true, now = 27_000L))
+        assertFalse(back.into(200L, 1_000L, live = true))
+        assertTrue(back.into(150L, 1_000L, live = true))
+        // From there on, so is one begun up to 10 s after it ended, though begun after where the
+        // viewer went back to, and one begun as little after that, however long playback took to
+        // get there, paused or played on with nothing looking.
+        assertTrue(back.into(11_000L, 20_000L, live = true))
+        assertTrue(back.into(30_000L, 40_000L, live = true))
+        // Not one begun later: it is told by where it began, as the next one is.
+        assertFalse(back.into(50_001L, 60_000L, live = true))
+        assertTrue(back.into(100L, 1_000L, live = true))
         // Nor once a seek took playback forward, the viewer's or the button's.
         back.forward()
-        assertFalse(back.into(200L, live = true, now = 28_000L))
-        assertTrue(back.into(160L, live = true, now = 29_000L))
+        assertFalse(back.into(11_000L, 20_000L, live = true))
+        assertTrue(back.into(100L, 1_000L, live = true))
         // A time of day and a position in a recording are not set against each other.
         back.forward()
-        assertFalse(back.into(100L, live = false, now = 30_000L))
+        assertFalse(back.into(100L, 1_000L, live = false))
         back.to(150L, live = false)
-        assertTrue(back.into(100L, live = false, now = 31_000L))
+        assertTrue(back.into(100L, 1_000L, live = false))
         back.forward()
-        assertFalse(back.into(100L, live = true, now = 32_000L))
+        assertFalse(back.into(100L, 1_000L, live = true))
         // The screen's own seek back is no choice of the viewer's.
         back.to(150L, live = true)
-        assertTrue(back.into(100L, live = true, now = 33_000L))
+        assertTrue(back.into(100L, 1_000L, live = true))
         back.own()
-        assertFalse(back.into(100L, live = true, now = 34_000L))
-        assertFalse(back.into(200L, live = true, now = 35_000L))
+        assertFalse(back.into(100L, 1_000L, live = true))
+        assertFalse(back.into(5_000L, 6_000L, live = true))
     }
 
     private companion object {

@@ -32,10 +32,10 @@ private const val SURE_AFTER_MS = 12_000L
  * would otherwise be thrown forward to their end. The app's own seeks are no such choice. Most take a
  * stream just loaded back to where it was (a place handed over, a programme resumed, an error got
  * over) and are told by that; one made later says so with [ownSeek]. Once in a break gone back into,
- * playback stays in one, whatever break it is in next, gone back to or come to, until it has been
- * in none for some seconds as [tick] sees it, is taken forward by a seek, or [ownSeek] is told:
- * the adverts about it are the same break to the viewer, whatever they are found by and wherever
- * each is taken to begin (see [GoneBack]). [clock] tells the time (ms) by one that only goes
+ * playback stays in one, whatever break it is in next, gone back to or come to, until it comes to
+ * one begun some seconds after the last of them ended, is taken forward by a seek, or [ownSeek] is
+ * told: the adverts about it are the same break to the viewer, whatever they are found by and
+ * wherever each is taken to begin (see [GoneBack]). [clock] tells the time (ms) by one that only goes
  * forward, the device's own but in a test.
  */
 class AdSkipper(private val skip: SkipAds, private val clock: () -> Long = SystemClock::elapsedRealtime) : Player.Listener {
@@ -142,7 +142,7 @@ class AdSkipper(private val skip: SkipAds, private val clock: () -> Long = Syste
             back.to(breaks.timeOf(player, window) ?: Long.MIN_VALUE, player.isCurrentMediaItemLive)
         }
         val ad = breaks.current(player, window) ?: return null
-        val gone = back.into(ad.id, player.isCurrentMediaItemLive, clock())
+        val gone = goneBack(player, window, ad)
         if (!ad.skippable) return null
         // A guessed break is skipped unasked only when sure and asked for, or with all asked for: a wrong
         // guess loses programme.
@@ -170,26 +170,34 @@ class AdSkipper(private val skip: SkipAds, private val clock: () -> Long = Syste
     fun skip(player: Player, window: Timeline.Window) {
         breaks.current(player, window)?.takeIf { it.skippable }?.let { player.seekTo(it.askedEndMs) }
     }
+
+    // Whether [ad], the break [player] plays in, was gone back into, its end set in the time of its id.
+    private fun goneBack(player: Player, window: Timeline.Window, ad: AdBreak): Boolean {
+        val at = breaks.timeOf(player, window) ?: return false
+        return back.into(ad.id, at - player.currentPosition + ad.endMs, player.isCurrentMediaItemLive)
+    }
 }
 
 /**
  * Whether the break playback is in was gone back into: one that began where the viewer went back
  * to or before, as its id says (see [AdBreak.id]), in the same time, a live stream's or a
  * recording's ([to]); and, from one such on, every break playback is found in ([into]) until it
- * has been found in none for [LEFT_MS], is taken forward by a seek ([forward]), or the screen
- * says the seek back was its own ([own]): one run of adverts comes as several breaks, found by a
- * logo, by the blacks or as aired before, each with a beginning of its own, and one of them begun
- * after where the viewer went back to would be skipped unasked in the middle of what was left to
- * the button. Not sooner than [LEFT_MS]: between two of them playback is in none for a few
- * seconds, as over the last ones of what aired before (see AdBreaks.guessedBreak) or while a
- * stream is loaded again. Nor longer: a screen that stopped looking, as the phone's does while
- * the app is left with the sound on, finds another break when it looks again.
+ * is found in one begun more than [LEFT_MS] after the last of them ended, is taken forward by a
+ * seek ([forward]), or the screen says the seek back was its own ([own]): one run of adverts comes
+ * as several breaks, found by a logo, by the blacks or as aired before, each with a beginning of
+ * its own, and one of them begun after where the viewer went back to would be skipped unasked in
+ * the middle of what was left to the button. Not further than [LEFT_MS]: between two of them are
+ * a few seconds where none is found, as over the last ones of what aired before (see
+ * AdBreaks.guessedBreak). Measured in the stream's time, not the clock's: playback paused there,
+ * or played on while the screen does not look, as the phone's does not while the app is left with
+ * the sound on, is still in those adverts.
  */
 internal class GoneBack {
     private var backTo = Long.MIN_VALUE
     private var backToLive = false
     private var inOne = false
-    private var seen = 0L
+    // Where the last of the breaks playback was found in from there on ended, while [inOne].
+    private var until = Long.MIN_VALUE
 
     /** The viewer went back to [at], in a live stream's time ([live]) or a recording's. */
     fun to(at: Long, live: Boolean) {
@@ -212,13 +220,17 @@ internal class GoneBack {
     }
 
     /**
-     * Whether the break with [id] that playback is found in at [now] (ms, of a clock that only
-     * goes forward), [live] or not, was gone back into.
+     * Whether the break with [id] that ends at [end], in the same time, that playback is found in,
+     * [live] or not, was gone back into.
      */
-    fun into(id: Long, live: Boolean, now: Long): Boolean {
-        if (now - seen > LEFT_MS) inOne = false
-        seen = now
-        inOne = inOne || (id <= backTo && live == backToLive)
+    fun into(id: Long, end: Long, live: Boolean): Boolean {
+        if (inOne && id > until + LEFT_MS) inOne = false
+        if (inOne) {
+            until = maxOf(until, end)
+        } else {
+            inOne = id <= backTo && live == backToLive
+            until = end
+        }
         return inOne
     }
 
