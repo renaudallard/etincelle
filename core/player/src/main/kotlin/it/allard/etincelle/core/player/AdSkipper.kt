@@ -207,6 +207,9 @@ internal class GoneBack {
     // ended, while [inOne].
     private var from = Long.MAX_VALUE
     private var until = Long.MIN_VALUE
+    // Taken forward since the viewer went back: a break begun where they went back to or before is
+    // still one gone back into, but those that follow it are told by where they began.
+    private var forwarded = false
 
     /**
      * The viewer went back to [at], in a live stream's time ([live]) or a recording's: to more
@@ -217,6 +220,7 @@ internal class GoneBack {
         if (at < from - LEFT_MS || live != backToLive) inOne = false
         backTo = at
         backToLive = live
+        forwarded = false
     }
 
     /** The seek back just made was the screen's own: nothing was gone back into. */
@@ -231,6 +235,7 @@ internal class GoneBack {
      */
     fun forward() {
         inOne = false
+        forwarded = true
     }
 
     /**
@@ -242,12 +247,13 @@ internal class GoneBack {
         if (inOne) {
             from = minOf(from, id)
             until = maxOf(until, end)
-        } else {
-            inOne = id <= backTo && live == backToLive
-            from = id
-            until = end
+            return true
         }
-        return inOne
+        val gone = id <= backTo && live == backToLive
+        inOne = gone && !forwarded
+        from = id
+        until = end
+        return gone
     }
 
     private companion object {

@@ -154,6 +154,20 @@ class AdSkipperTest {
     }
 
     @Test
+    fun `a seek forward within a break gone back into gives the next back to the setting`() {
+        val screen = Screen(SkipAds.SURE)
+        assertNull(screen.look(300_000L))
+        screen.now += 60_000L
+        screen.seek(150_000L)
+        assertEquals(FIRST.first, screen.look(150_500L)?.id)
+        screen.seek(180_000L)
+        assertEquals(FIRST.first, screen.look(180_500L)?.id)
+        assertEquals(180_500L, screen.at)
+        assertNull(screen.look(SECOND.first + 500L, after = 25_000L))
+        assertEquals(SECOND.last, screen.at)
+    }
+
+    @Test
     fun `the button takes playback past a break gone back into and gives the next back to the setting`() {
         val screen = Screen(SkipAds.SURE)
         assertNull(screen.look(300_000L))
@@ -249,6 +263,9 @@ class AdSkipperTest {
         back.forward()
         assertFalse(back.into(11_000L, 20_000L, live = true))
         assertTrue(back.into(100L, 1_000L, live = true))
+        // Taken forward within one begun before where the viewer went back to, it still is one
+        // gone back into, but not one that follows it.
+        assertFalse(back.into(1_500L, 2_000L, live = true))
         // Nor once the viewer went back to more than 10 s before the first of the breaks it was
         // found in since, into the programme: the next is told by where it began. As little
         // before it is within the adverts, as between two of them.
