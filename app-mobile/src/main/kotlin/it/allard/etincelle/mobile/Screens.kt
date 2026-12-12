@@ -784,7 +784,7 @@ fun SettingsScreen(
                         "(sur M6, puis ses bandes-annonces qui portent sa marque), et jamais d'après le logo seul. " +
                         "En direct sur ces sept chaînes, aussi les publicités que leurs noirs désignent à eux seuls " +
                         "(sur M6, toute la coupure jusqu'à sa dernière publicité et ses bandes-annonces marquées, même quand le logo d'une émission cache celui de la chaîne) " +
-                        "et celles déjà vues sur l'une d'elles, comme sur W9, 6ter, CSTAR, L'Équipe et T18, " +
+                        "et celles déjà vues sur l'une d'elles (sur M6, avec les bandes-annonces marquées qui les suivent), comme sur W9, 6ter, CSTAR, L'Équipe et T18, " +
                         "y compris dans les coupures de Paris Première, M6 et Gulli que seul le logo devine. " +
                         "Et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée " +
                         "(publicités et bandes-annonces de la chaîne) d'après les vignettes et les sous-titres. " +

@@ -165,7 +165,7 @@ class AdBreaks {
         marked(player)?.let { marks ->
             markedBreak(at, start, live, marks) { end -> tails?.let { PlacedBreaks.tail(end, it.pictures, it.logo.channel, captions) } }?.let { return it }
         }
-        return guessedBreak(at, start, live, guessed, standing(source), aired)
+        return guessedBreak(at, start, live, guessed, standing(source), aired, PlacedBreaks.airedTrailers(aired, pictures?.pictures.orEmpty()))
     }
 
     /**
@@ -332,12 +332,15 @@ class AdBreaks {
          * (see [ledInto]); one placed surely only to the last advert's end its blacks tell, on a
          * channel whose logo is read back late, is offered on from there to where its pictures have
          * the programme back ([SeparatedBreak.asked]), where a skip asked for anywhere in it goes,
-         * what aired before in that stretch being sure as elsewhere. One the logo guesses surely
+         * what aired before in that stretch being sure as elsewhere. What aired before goes on,
+         * where it is sure by itself, over the channel's own [trailers] that follow it (see
+         * [PlacedBreaks.airedTrailers]), each sure and joined to it as a break's chain is, past
+         * where a break it lies in is offered to as well. One the logo guesses surely
          * is sure only from the first advert known in
          * it, by its blacks or as aired before, offered until then, and from there skipped to its end
          * over blacks in it that its pictures do not place surely too.
          */
-        fun guessedBreak(at: Long, start: Long, live: Long, guessed: List<Guess>, separated: List<SeparatedBreak>, aired: List<LongRange> = emptyList()): AdBreak? {
+        fun guessedBreak(at: Long, start: Long, live: Long, guessed: List<Guess>, separated: List<SeparatedBreak>, aired: List<LongRange> = emptyList(), trailers: List<LongRange> = emptyList()): AdBreak? {
             // The blacks between the adverts, whose ends are in them, and as the break began up to
             // SEPARATED_LEAD_MS before its first black, one gone back into there was gone back into.
             // Placed, a break runs from its second black as far as a break by the logo is concerned,
@@ -348,13 +351,13 @@ class AdBreaks {
             val placed = spans.filter { it.placed != null }.map { it.range }
             // One placed begins and ends where its pictures say, and placed surely with what aired
             // before and leads into it or follows on from it.
-            fun from(s: SeparatedBreak) = s.placed?.let { if (s.weak) it.first else ledInto(s, it, aired).first } ?: s.range.first
-            fun until(s: SeparatedBreak) = s.placed?.let { if (s.weak) it.last else ledInto(s, it, aired).last } ?: s.range.last
+            fun from(s: SeparatedBreak) = s.placed?.let { if (s.weak) it.first else ledInto(s, it, aired, trailers).first } ?: s.range.first
+            fun until(s: SeparatedBreak) = s.placed?.let { if (s.weak) it.last else ledInto(s, it, aired, trailers).last } ?: s.range.last
             // One placed surely only to an advert's end its blacks tell is offered on from there,
             // as far as its pictures have the programme back, with what aired before and follows
             // on from that, where a skip asked for in it goes; and a break by the logo offered, or
             // one asked in, runs into it as far.
-            fun offeredTo(s: SeparatedBreak) = maxOf(until(s), s.placed?.let { p -> s.asked?.let { ledInto(s, p.first..it, aired).last } } ?: Long.MIN_VALUE)
+            fun offeredTo(s: SeparatedBreak) = maxOf(until(s), s.placed?.let { p -> s.asked?.let { ledInto(s, p.first..it, aired, trailers).last } } ?: Long.MIN_VALUE)
             val landed = spans.filter { it.placed != null }.map { it.range.first..maxOf(it.range.last, it.asked ?: Long.MIN_VALUE) }
             val span = spans.firstOrNull { at >= from(it) - start && at < offeredTo(it) - start }
             val asked = span?.let { s -> (if (s.placed != null) offeredTo(s) else askedEnd(s, guessed) { liveEnd(it, landed) })?.minus(start)?.takeIf { it <= live - LIVE_MARGIN_MS } }
@@ -366,7 +369,7 @@ class AdBreaks {
             // between a break's second black and the one before its last, no further than where its
             // pictures place its end: its blacks may go on into the programme.
             val blacks = separated.map { s -> s.placed?.let { s.range.first..minOf(s.range.last, it.last) } ?: s.range }
-            val told = AiredBefore.sure(separated.flatMap { it.sure }, aired, blacks)
+            val told = AiredBefore.sure(separated.flatMap { it.sure } + trailers, aired, blacks)
             // A break the logo guesses surely is so only from the first advert known in it: a break's
             // second black, not one before where it is offered from, which the end of the programme
             // can hold, or what aired before. The logo can seem gone while the programme goes on,
@@ -437,15 +440,16 @@ class AdBreaks {
             return null
         }
 
-        // The break [s], [placed] surely, with what [aired] before and AiredBefore.sure joins to it:
+        // The break [s], [placed] surely, with what [aired] before, the channel's own [trailers]
+        // after that, and AiredBefore.sure joins to it:
         // from its first moment sure, an advert or a card of the channel aired again before its
         // first blacks (on M6 in December 2026, in 21 breaks of 41, 25 s sooner by the median and
         // up to 41 s; all of them adverts there), no sooner than SEPARATED_LEAD_MS before its first
         // black, where it began at the earliest (one gone back into after that is left to the
         // button), to its last, adverts and trailers its logo was seen back before (on M6, 6 breaks
         // of 48 went on 29 to 114 s past it, all of it adverts or the channel's trailers and cards).
-        private fun ledInto(s: SeparatedBreak, placed: LongRange, aired: List<LongRange>): LongRange {
-            val joined = AiredBefore.sure(listOf(placed), aired).firstOrNull { placed.first in it } ?: placed
+        private fun ledInto(s: SeparatedBreak, placed: LongRange, aired: List<LongRange>, trailers: List<LongRange>): LongRange {
+            val joined = AiredBefore.sure(listOf(placed) + trailers, aired).firstOrNull { placed.first in it } ?: placed
             return maxOf(joined.first, s.firstMs - SEPARATED_LEAD_MS)..maxOf(joined.last, placed.last)
         }
 

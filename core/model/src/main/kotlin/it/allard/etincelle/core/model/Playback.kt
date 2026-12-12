@@ -133,7 +133,8 @@ data class PlaybackSource(
     /**
      * Whether this live channel puts a mark of its own on its trailers that its pictures are read
      * for (see TrailerMark): a break ended surely at an advert's end its blacks tell ([lateLogo])
-     * then goes on over the trailers that follow it, as far as the last picture with the mark.
+     * then goes on over the trailers that follow it, as far as the last picture with the mark;
+     * so does what aired before on it (see PlacedBreaks.airedTrailers).
      */
     val trailerMark: Boolean
         get() = isLive && originChannelId in TRAILER_MARK_CHANNELS

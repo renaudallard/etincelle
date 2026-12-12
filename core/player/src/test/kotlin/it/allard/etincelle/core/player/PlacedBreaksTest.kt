@@ -680,6 +680,36 @@ class PlacedBreaksTest {
     }
 
     @Test
+    fun `the channel's own trailers that follow what aired before are told by its mark`() {
+        // M6 on 11 December 2026, the break of 18:05, times from 18:00:00: its last advert ended
+        // by its blacks at 575 s, an advert aired before from 614 to 706 s, sure to 702 s, and the
+        // channel's trailers after it, the pictures of 704 to 720 s and of 728 and 732 s with its
+        // mark on them; the programme was back at 767 s.
+        val aired = listOf(614_000L..629_000L, 615_000L..695_000L, 649_000L..706_000L, 693_000L..705_000L)
+        fun marked(vararg at: Int) = pictures("A".repeat(220)).map { it.copy(mark = (it.atMs / 1_000).toInt() in at) }
+        val seen = marked(704, 708, 712, 716, 720, 728, 732)
+        assertEquals(listOf(702_000L..732_000L), PlacedBreaks.airedTrailers(aired, seen))
+        // None without what aired before, nor without the mark.
+        assertEquals(emptyList<LongRange>(), PlacedBreaks.airedTrailers(emptyList(), seen))
+        assertEquals(emptyList<LongRange>(), PlacedBreaks.airedTrailers(aired, marked()))
+        // The first picture with the mark 18 s after the end is theirs, one 22 s after is not.
+        assertEquals(listOf(702_000L..724_000L), PlacedBreaks.airedTrailers(aired, marked(720, 724)))
+        assertEquals(emptyList<LongRange>(), PlacedBreaks.airedTrailers(aired, marked(724, 728)))
+        // Two pictures with it 16 s apart are one run, 20 s apart two: it ends at the first.
+        assertEquals(listOf(702_000L..720_000L), PlacedBreaks.airedTrailers(aired, marked(704, 720)))
+        assertEquals(listOf(702_000L..704_000L), PlacedBreaks.airedTrailers(aired, marked(704, 724)))
+        // Those in what aired before, a trailer seen again, are not after it.
+        assertEquals(emptyList<LongRange>(), PlacedBreaks.airedTrailers(aired, marked(620, 640, 660, 680, 700)))
+        // Nor after what is too short to be sure by itself, 9 s once 4 s in from each end.
+        assertEquals(emptyList<LongRange>(), PlacedBreaks.airedTrailers(listOf(689_000L..706_000L), seen))
+        // Each stretch has its own: a second one from 800 to 830 s, the mark at 836 s.
+        assertEquals(
+            listOf(702_000L..732_000L, 826_000L..836_000L),
+            PlacedBreaks.airedTrailers(aired + listOf(800_000L..830_000L), marked(704, 708, 712, 716, 720, 728, 732, 836)),
+        )
+    }
+
+    @Test
     fun `where what lies between its chains is adverts too, a live break not placed surely is sure in one stretch`() {
         val cut = listOf(216_000L, 231_500L, 252_000L, 272_500L, 293_000L, 323_500L, 344_000L, 364_500L, 380_000L)
         val shown = SeparatedBreak(231_500L..364_500L, 216_000L)

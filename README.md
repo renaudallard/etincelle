@@ -95,7 +95,7 @@ rien demander, sauf dans une coupure où l'on est revenu en arrière :
 |---|---|
 | **Non** (par défaut) | rien : le bouton est toujours proposé |
 | **Coupures signalées** | les coupures que la chaîne signale : groupes TF1 et France Télévisions exactement, groupe RMC et BFMTV d'après la forme de leurs coupures, ou d'après les publicités que le service place lui-même dans une coupure diffusée pendant qu'on regarde |
-| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, à partir de leur première publicité déjà vue ou de leurs noirs, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris (ou, en direct, quand le logo n'a été appris que faiblement, ou seul celui d'une émission, ou que le retour de l'émission n'a pas été vu, leurs suites de publicités que les noirs désignent à eux seuls, sur M6 toute la coupure jusqu'à sa dernière publicité quand ils en désignent une, et ce que l'une de ces chaînes a déjà diffusé dans ses coupures) : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18 (en direct sur M6 et Gulli, jusqu'au dernier noir qui y termine une publicité seulement, puis sur M6 jusqu'à la fin de ses bandes-annonces qui portent sa marque, et jamais d'après le logo seul) ; en direct sur W9, 6ter, CSTAR, L'Équipe et T18, et dans les coupures de Paris Première, M6 et Gulli que seul le logo devine, les publicités déjà vues sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 ou Automoto ; et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
+| **Signalées et presque sûres** | en plus, celles que le logo de la chaîne désigne sans doute possible, à partir de leur première publicité déjà vue ou de leurs noirs, celles trouvées par les noirs entre les publicités une fois leur fin vue sur les vignettes, par un logo de la chaîne bien appris (ou, en direct, quand le logo n'a été appris que faiblement, ou seul celui d'une émission, ou que le retour de l'émission n'a pas été vu, leurs suites de publicités que les noirs désignent à eux seuls, sur M6 toute la coupure jusqu'à sa dernière publicité quand ils en désignent une, et ce que l'une de ces chaînes a déjà diffusé dans ses coupures, sur M6 avec les bandes-annonces marquées qui le suivent) : sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18 (en direct sur M6 et Gulli, jusqu'au dernier noir qui y termine une publicité seulement, puis sur M6 jusqu'à la fin de ses bandes-annonces qui portent sa marque, et jamais d'après le logo seul) ; en direct sur W9, 6ter, CSTAR, L'Équipe et T18, et dans les coupures de Paris Première, M6 et Gulli que seul le logo devine, les publicités déjà vues sur Paris Première, M6, Gulli, Canal J, TIJI, AB 1 ou Automoto ; et, en direct sur TF1, TMC, TFX, TF1 Séries Films et LCI, la suite d'une coupure signalée, publicités et bandes-annonces de la chaîne, jusqu'à 24 s avant le retour de son logo ou la première ligne de sous-titres tapée en direct |
 | **Toutes** | en plus, toutes celles que le bouton propose, dès leur début et là où il mène : une estimation peut couper la fin ou le début d'une émission (avec les autres réglages, une coupure devinée par le logo n'est passée qu'une fois commencée depuis 12 s et à partir de sa première publicité déjà vue ou de son deuxième noir, la fin de l'émission pouvant encore s'y trouver) |
 
 Les coupures sont trouvées de quatre façons :
@@ -164,7 +164,18 @@ Les coupures sont trouvées de quatre façons :
   prolongeaient ainsi, sur 22 % de ce qui suivait leur dernière publicité, la plus proche de
   l'émission s'arrêtant 19 s avant elle ; la marque n'était lue sur aucune des 1 453 vignettes de
   publicités, d'émissions, de parrainages et de météo regardées, et les bandes-annonces qui suivent
-  la météo ou un programme court parrainé commençaient 88 s ou plus après une telle suite. En direct,
+  la météo ou un programme court parrainé commençaient 88 s ou plus après une telle suite. De même
+  après un passage déjà diffusé et reconnu (voir plus bas), assez long pour être passé à lui seul :
+  quand une vignette montre la marque dans les 20 s qui suivent sa fin (quatre secondes avant celle
+  de ce qui est reconnu), il se poursuit jusqu'à la dernière vignette qui la porte. Rien d'autre que
+  ces vignettes ne borne cette suite, pas même le retour du logo, lu trop souvent sur le coin d'une
+  publicité ou d'une bande-annonce, et elle n'est pas retenue pour être reconnue ; rien ne dit non
+  plus ce qui passe entre le passage reconnu et la première vignette marquée. Les 10
+  et 11 décembre 2026, deux suites de bandes-annonces commencées plus d'une minute après la
+  dernière publicité de leur coupure suivaient un tel passage, de 2 et 19 s (des publicités et le
+  carton de la chaîne entre les deux pour la seconde), et s'arrêtaient 35 et 67 s avant l'émission ;
+  sur les 58 coupures du 9 au 11 décembre, l'émission ne s'est trouvée qu'une fois entre un passage
+  reconnu et la vignette marquée suivante, à 73 s l'un de l'autre. En direct,
   sur le téléphone et le téléviseur, une coupure de ces chaînes placée d'après les vignettes par un
   logo appris nettement commence dès son premier noir quand le deuxième le suit à la durée d'une
   publicité (un multiple de 5 s, 30 s au plus, plus le noir, ou de deux) et que toutes les vignettes de dix secondes

@@ -158,6 +158,22 @@ internal object PlacedBreaks {
     private const val MARK_WITHIN_MS = 60_000L
     private const val MARK_APART_MS = 16_000L
 
+    // After a stretch that aired before, the first picture with the mark comes MARK_AFTER_MS
+    // after its end at the most: what aired before is an advert, a card or a trailer, whatever
+    // blacks lie about it, and less can come between it and the trailers than after a break's
+    // last black. On M6 on 10 and 11 December 2026, two runs of trailers that began more than
+    // MARK_WITHIN_MS after their break's last advert followed such a stretch, by 2 and 19 s,
+    // adverts and the channel's card between them in the second, and ended 35 and 67 s before
+    // the programme; over the 58 breaks of 9 to 11 December set against what aired before
+    // them, the programme lay between such a stretch and the next picture with the mark once,
+    // 73 s apart. Counted from the stretch's last moment sure, AiredBefore.TRIM_MS before its
+    // run's, and nothing tells what lies between that and the first of them, as after a
+    // break's last advert. Nor does the logo bound the run, as where a break's pictures have
+    // the programme back: such a stretch is in no break, or past its end, and of the 11 runs
+    // of trailers that followed one those days, the corner of an advert or of a trailer was
+    // read as the logo on a picture or two of 3, the last picture with the mark among them.
+    private const val MARK_AFTER_MS = 20_000L
+
     // A live channel's stretch without the logo for AWAY_SPAN_MS or more, and no longer than a break
     // by it (BreakGuess.LOGO_MAX_MS), over AWAY_OVER or fewer pictures in a row with it or not read,
     // is a break by its blacks too where AWAY_BLACKS of them or more are in it, none more than
@@ -594,13 +610,13 @@ internal object PlacedBreaks {
 
     // Where the channel's own trailers after a break's last advert, ended at end, are still on by
     // the pictures: at the last of a run of pictures with its mark on them (see TrailerMark), the
-    // first MARK_WITHIN_MS after end at the most, each MARK_APART_MS after the one before at the
-    // most, none later than to; end where there is none, as on a channel without such a mark
-    // (see PlaybackSource.trailerMark). A picture shows what is on some seconds after its time
-    // (see LATE_LEAST_MS): at that time the trailer it shows, or what came before it, is on.
-    private fun trailers(pictures: List<Picture>, end: Long, to: Long): Long {
+    // first no later than first after end, each MARK_APART_MS after the one before at the most,
+    // none later than to; end where there is none, as on a channel without such a mark (see
+    // PlaybackSource.trailerMark). A picture shows what is on some seconds after its time (see
+    // LATE_LEAST_MS): at that time the trailer it shows, or what came before it, is on.
+    private fun trailers(pictures: List<Picture>, end: Long, to: Long, first: Long = MARK_WITHIN_MS): Long {
         var last = end
-        var within = MARK_WITHIN_MS
+        var within = first
         for (p in pictures) {
             if (!p.mark || p.atMs <= end) continue
             if (p.atMs > to || p.atMs - last > within) break
@@ -608,6 +624,23 @@ internal object PlacedBreaks {
             within = MARK_APART_MS
         }
         return last
+    }
+
+    /**
+     * The channel's own trailers that follow what [aired] before on a live channel (see
+     * [AiredBefore.runs]), by [pictures], those read about the playhead in order: from the end of
+     * each stretch of it sure by itself (see [AiredBefore.sure]) to the last of the run of
+     * pictures with the channel's mark on them (see [trailers]), the first of them
+     * [MARK_AFTER_MS] after that end at the most; none where no picture has the mark, as on a
+     * channel without one, nor after what aired before and is sure only with what it touches.
+     * Each is sure as far as it goes, and joins what it follows: nothing but the run of marked
+     * pictures itself bounds it, not where a break's pictures have the programme back.
+     */
+    fun airedTrailers(aired: List<LongRange>, pictures: List<Picture>): List<LongRange> {
+        if (aired.isEmpty() || pictures.none { it.mark }) return emptyList()
+        return AiredBefore.sure(emptyList(), aired).mapNotNull { known ->
+            trailers(pictures, known.last, Long.MAX_VALUE, MARK_AFTER_MS).takeIf { it > known.last }?.let { known.last..it }
+        }
     }
 
     // Whether the break s of a live channel, whose pictures up to to (p, as placed gives them) keep
