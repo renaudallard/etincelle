@@ -595,6 +595,58 @@ class AdBreaksTest {
     }
 
     @Test
+    fun `live, what aired before and follows on from a break not placed keeps that break's id`() {
+        // Blacks from 18:05:10, not placed, a chain sure from 18:06:08 to 18:09:35, and an advert
+        // aired before following on from it to 18:11:46: one stretch, the break's from its
+        // first black less 45 s whatever of it playback is in, and whenever a logo that is not
+        // sure went, so that one gone back into at 18:04:30 keeps the one id past its blacks.
+        val start = t(17, 0, 0)
+        fun at(h: Int, m: Int, s: Int) = t(h, m, s) - start
+        val live = at(18, 40, 0)
+        val chain = listOf(SeparatedBreak(t(18, 6, 8)..t(18, 9, 4), t(18, 5, 10), sure = listOf(t(18, 6, 8)..t(18, 9, 35))))
+        val on = listOf(t(18, 9, 36)..t(18, 11, 46))
+        for (guesses in listOf(listOf(Guess(t(18, 5, 16)..t(18, 12, 24))), listOf(Guess(t(18, 4, 0)..t(18, 12, 24))), emptyList())) {
+            for (now in listOf(at(18, 8, 0), at(18, 9, 30), at(18, 9, 40), at(18, 11, 0))) {
+                val ad = AdBreaks.guessedBreak(now, start, live, guesses, chain, on)!!
+                assertTrue(ad.sure)
+                assertEquals(at(18, 6, 8) to at(18, 11, 42), ad.startMs to ad.endMs)
+                assertEquals(t(18, 5, 10) - 45_000, ad.id)
+            }
+        }
+        // What aired before by itself past the break keeps its own, from the logo's break it
+        // lies in or 45 s before itself.
+        val later = listOf(t(18, 10, 0)..t(18, 11, 46))
+        assertEquals(t(18, 5, 16), AdBreaks.guessedBreak(at(18, 10, 30), start, live, listOf(Guess(t(18, 5, 16)..t(18, 12, 24))), chain, later)!!.id)
+        assertEquals(t(18, 10, 4) - 45_000, AdBreaks.guessedBreak(at(18, 10, 30), start, live, emptyList(), chain, later)!!.id)
+        // And what leads into the break from before its first black less 45 s, 18:04:25.
+        val early = listOf(t(18, 4, 0)..t(18, 6, 7))
+        for (now in listOf(at(18, 4, 10), at(18, 5, 0), at(18, 8, 0), at(18, 9, 20))) {
+            assertEquals(t(18, 4, 4) - 45_000, AdBreaks.guessedBreak(now, start, live, emptyList(), chain, early)!!.id)
+        }
+        // Running on into the next break by the blacks, from 18:11:40, it is the first one's
+        // there too.
+        val two = chain + SeparatedBreak(t(18, 12, 0)..t(18, 14, 30), t(18, 11, 40), sure = listOf(t(18, 12, 0)..t(18, 14, 30)))
+        val through = listOf(t(18, 9, 36)..t(18, 11, 58))
+        for (now in listOf(at(18, 8, 0), at(18, 10, 30), at(18, 11, 50), at(18, 12, 30), at(18, 14, 0))) {
+            val ad = AdBreaks.guessedBreak(now, start, live, emptyList(), two, through)!!
+            assertEquals(at(18, 6, 8) to at(18, 14, 30), ad.startMs to ad.endMs)
+            assertEquals(t(18, 5, 10) - 45_000, ad.id)
+        }
+        // In a logo's break that is sure, skipped as the logo's from its first advert known:
+        // what of them goes on past where that one is taken to end keeps the logo's id,
+        // whether the logo went before the first black less 45 s or after.
+        for (gone in listOf(t(18, 4, 0), t(18, 5, 16))) {
+            val sure = listOf(Guess(gone..t(18, 11, 0), sure = true))
+            val inLogo = AdBreaks.guessedBreak(at(18, 8, 0), start, live, sure, chain, on)!!
+            assertFalse(inLogo.separated)
+            assertEquals(gone to at(18, 10, 36), inLogo.id to inLogo.endMs)
+            val tail = AdBreaks.guessedBreak(at(18, 10, 40), start, live, sure, chain, on)!!
+            assertTrue(tail.separated)
+            assertEquals(gone to at(18, 11, 42), tail.id to tail.endMs)
+        }
+    }
+
+    @Test
     fun `live, the channel's own trailers that follow what aired before go with it`() {
         // M6 on 11 December 2026: blacks from 18:05:10, placed from their second at 18:06:08 to
         // the last advert's end they tell at 18:09:35, the pictures' landing at 18:12:00; an

@@ -389,18 +389,23 @@ class AdBreaks {
             if (if (span != null) span.placed == null || span.weak || at >= until(span) - start else guess?.sure != true) {
                 // Those are sure where no break is surely placed or guessed, while WORTH_MS of them is
                 // left, the break itself being offered after: the button stays, and goes as far as
-                // that break's does. It began when the break it is in or leads to did, a break by the
-                // logo it lies in too, even past where that one is taken to end, or SEPARATED_LEAD_MS
-                // before itself, as more of it may be found later: gone back into there, it was gone
-                // back into.
+                // that break's does. Gone back into where they began, they were gone back into,
+                // and they began, whatever of them playback has come to, with the break by the
+                // blacks they begin in, from its first black less SEPARATED_LEAD_MS to its last
+                // moment sure: what aired before and follows on from it is that break still, into
+                // the next one too, and would otherwise be skipped unasked once playback has left
+                // its blacks. Not where a logo's break that is sure holds them, skipped as the
+                // logo's from its first advert known whatever its blacks: there, and in no break
+                // by the blacks, with the logo's break they lie in, even past where that one is
+                // taken to end, or SEPARATED_LEAD_MS before themselves, as more of them may be
+                // found later.
                 told.firstOrNull { at >= it.first - start && at < it.last - start - WORTH_MS }?.let { adverts ->
                     val to = adverts.last - start
                     val whole = pressed ?: guess?.let { liveEnd(it, landed) - start }
-                    val leads = span ?: spans.firstOrNull { s -> at >= s.firstMs - SEPARATED_LEAD_MS - start && at < maxOf(s.range.last, s.sure.maxOfOrNull { it.last } ?: Long.MIN_VALUE) - start }
                     val within = guess ?: guessed.firstOrNull { adverts.first < it.range.last && adverts.last > it.range.first }
-                    // One begun before the break it leads to can begin, its first black less
-                    // SEPARATED_LEAD_MS, keeps its own id as the playhead nears that break.
-                    val led = leads?.let { it.firstMs - SEPARATED_LEAD_MS }?.takeIf { adverts.first >= it }
+                    val begun = spans.firstOrNull { s -> adverts.first >= s.firstMs - SEPARATED_LEAD_MS && adverts.first < maxOf(s.range.last, s.sure.maxOfOrNull { it.last } ?: Long.MIN_VALUE) }
+                    // One begun before the break playback is in can begin keeps its own id.
+                    val led = (begun ?: span)?.takeUnless { within?.sure == true }?.let { it.firstMs - SEPARATED_LEAD_MS }?.takeIf { adverts.first >= it }
                     val id = led ?: minOf(within?.range?.first ?: Long.MAX_VALUE, adverts.first - SEPARATED_LEAD_MS)
                     return liveBreak(at, live, adverts.first - start, to, id, guessed = true, sure = true, separated = true, askedTo = maxOf(whole?.takeIf { it <= live - LIVE_MARGIN_MS } ?: to, to))
                 }
