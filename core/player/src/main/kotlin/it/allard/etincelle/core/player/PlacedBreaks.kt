@@ -144,6 +144,14 @@ internal object PlacedBreaks {
     private const val LATE_LEAST_MS = 1_000L
     private const val LATE_MOST_MS = 10_000L
 
+    // A live break begins where the channel's logo left before its first black when it left this
+    // close to it, after this many pictures with it of the ones before (see departed), this many
+    // pictures sooner.
+    private const val DEPARTED_MOST_MS = 45_000L
+    private const val DEPARTED_BEFORE = 6
+    private const val DEPARTED_SHOWN = 4
+    private const val DEPARTED_PICTURES = 3
+
     // After a break's last advert that its blacks end, the channel's own trailers are told by its
     // mark on them where the first picture with it comes within MARK_WITHIN_MS, and go on while
     // the next comes within MARK_APART_MS: two in five of a trailer's pictures have it. On M6's 88
@@ -518,7 +526,40 @@ internal object PlacedBreaks {
         val shown = pictures.filter { it.atMs > from && it.atMs <= s.range.first }
         val whole = shown.isNotEmpty() && shown.first().atMs - from <= stepMs && s.range.first - shown.last().atMs < stepMs &&
             shown.zipWithNext().all { (a, b) -> b.atMs - a.atMs <= stepMs }
-        return if (whole && shown.all { it.logo != null && it.gone && it.logo < FAINT }) s.firstMs else s.range.first
+        if (!whole || !shown.all { it.logo != null && it.gone && it.logo < FAINT }) return s.range.first
+        return departed(s, pictures, stepMs)?.takeIf { it < s.firstMs } ?: s.firstMs
+    }
+
+    // Sooner still, a break that begins at its first black, where the channel's logo left at most
+    // DEPARTED_MOST_MS before it: too little for a programme's end credits and the channel's
+    // trailers to come between, only its card or jingle before the adverts and the first of them,
+    // as in the middle of a programme. Where it left is the first of the pictures, one each stepMs,
+    // read without FAINT of it up to the black (the programme can read under BreakGuess.GONE with
+    // the logo on screen, and each such picture taken in would bring the break 4 s sooner), after
+    // DEPARTED_BEFORE read without a gap of which DEPARTED_SHOWN at least had it. One with it in
+    // between ends the walk back: passed over, a run of the programme's dark and lit pictures
+    // would be taken in. The logo can be lost in the
+    // programme's last seconds (M6's, drawn see-through, over a bright scene) or taken off for its
+    // credits (Canal J): the break begins DEPARTED_PICTURES pictures after, LATE_MOST_MS more, as a
+    // picture shows what is on that long after its time at the most. Over a week of December 2026
+    // on the seven channels placed so, 311 of 1 280 breaks began sooner so, 6 to 15 s by the median
+    // of each channel; of the 430 looked at by a looser walk, the programme went on two or three
+    // pictures after the logo left in 10 (M6 6, Automoto 3, Canal J's credits once), and in none
+    // past where the break would begin. Null where it does not hold.
+    private fun departed(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long): Long? {
+        val before = pictures.filter { it.atMs <= s.firstMs }
+        val last = before.lastIndex
+        fun away(i: Int) = before[i].logo?.let { it < FAINT } == true
+        fun near(a: Int, b: Int) = before[b].atMs - before[a].atMs <= stepMs
+        if (last < 0 || !away(last) || s.firstMs - before[last].atMs > stepMs) return null
+        var i = last
+        while (i > 0 && near(i - 1, i) && away(i - 1)) i--
+        val left = before[i].atMs
+        if (s.firstMs - left > DEPARTED_MOST_MS || i < DEPARTED_BEFORE) return null
+        val prior = i - DEPARTED_BEFORE until i
+        if (prior.any { before[it].logo == null || !near(it, it + 1) }) return null
+        if (prior.count { before[it].logo!! >= BreakGuess.GONE } < DEPARTED_SHOWN) return null
+        return left + DEPARTED_PICTURES * stepMs + LATE_MOST_MS
     }
 
     // Where the programme begins by the pictures before k, its first with the logo back, none at

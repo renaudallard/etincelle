@@ -187,7 +187,12 @@ Les coupures sont trouvées de quatre façons :
   jusqu'au deuxième, sans qu'il en manque une, sont sans le logo de la chaîne : ce qui passe entre
   deux noirs sans logo, après autant sans lui, est une publicité, comme plus loin dans la coupure
   (340 des 772 coupures de cinq jours, vingt secondes plus tôt en général ; sinon, avant le deuxième
-  noir, la fin d'une émission ou son générique peuvent passer pour le début). Quand seul
+  noir, la fin d'une émission ou son générique peuvent passer pour le début). Elle commence plus tôt
+  encore quand le logo de la chaîne, vu sur quatre au moins des six vignettes d'avant, est parti 45 s au
+  plus avant ce premier noir, le temps du carton de la chaîne et d'une publicité seulement, comme au
+  milieu d'une émission : trois vignettes après son départ, plus dix secondes, car les dernières
+  secondes d'une émission ou son générique peuvent passer sans le logo (311 des 1 280 coupures d'une
+  semaine de décembre 2026 sur ces sept chaînes, de 6 à 15 s plus tôt selon la chaîne). Quand seul
   le logo d'une émission a pu être appris, comme sur M6 dont le logo en filigrane se perd sur un plateau
   clair, ou celui de la chaîne trop faiblement, ou tant que le retour de l'émission n'a pas été vu,
   la coupure reste proposée par le bouton, et seules ses suites de publicités que les noirs

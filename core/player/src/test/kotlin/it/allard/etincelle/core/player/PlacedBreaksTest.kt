@@ -374,7 +374,8 @@ class PlacedBreaksTest {
         // by a logo learnt faintly, away over some of the programme too.
         assertEquals(232_000L..388_000L, PlacedBreaks.live(found, plain, 4_000L, channel = true, placing = false)?.placed)
         assertEquals(211_000L..388_000L, live(found.copy(firstMs = 211_000L), plain)?.placed)
-        assertEquals(226_500L..388_000L, live(found.copy(firstMs = 226_500L), plain)?.placed)
+        // The logo left 26.5 s before that first black: the break begins after it (see the test below).
+        assertEquals(222_000L..388_000L, live(found.copy(firstMs = 226_500L), plain)?.placed)
         for (first in listOf(216_300L, 216_600L, 222_000L, 230_000L)) assertEquals("$first", 232_000L..388_000L, live(found.copy(firstMs = first), plain)?.placed)
         // A picture between them with the logo, with FAINT of it or more, or not read: what lies
         // there may be the programme's end, and the break begins at its second black.
@@ -405,6 +406,40 @@ class PlacedBreaksTest {
         assertEquals(232_000L..388_000L, PlacedBreaks.live(found, plain, 4_000L, true, ends = listOf(216_500L, 221_000L, 232_000L, 368_000L))?.placed)
         // A recording's break, by a logo learnt faintly, begins at its second black, as before.
         assertEquals(listOf(232_000L..388_000L), placed(found, plain, strong = false))
+    }
+
+    @Test
+    fun `a live break begins after the logo left where it left just before the first black`() {
+        // The logo leaves at 200 s, the first black comes 36.5 s later, an advert's slot before the
+        // second: the break begins three pictures after the logo left, and 10 s more, as a picture
+        // shows what is on up to that long after its time.
+        val found = SeparatedBreak(252_000L..368_000L, 236_500L)
+        assertEquals(222_000L..388_000L, live(found, plain)?.placed)
+        // A picture with the logo between two without it ends the walk back, as an advertiser's in
+        // the corner: where the logo left is then among the adverts, and tells nothing.
+        fun with(c: Char, vararg at: Int) = pictures("P".repeat(50) + "A".repeat(50) + "P".repeat(50)).mapIndexed { i, p -> if (i in at) pictures(c.toString())[0].copy(atMs = p.atMs) else p }
+        assertEquals(236_500L..388_000L, live(found, with('L', 54))?.placed)
+        // A dark picture of the programme just before, read without it, is where it left: the break
+        // begins 4 s sooner, the margin after it still the same.
+        assertEquals(218_000L..388_000L, live(found, with('D', 49))?.placed)
+        // Left more than 45 s before it: the end credits and trailers may lie between, as between
+        // two programmes, and the break begins at its first black.
+        assertEquals(248_500L..388_000L, live(SeparatedBreak(264_000L..368_000L, 248_500L), plain)?.placed)
+        // The logo seen on fewer than four of the six pictures before where it left, or one of them
+        // or of those after it not read: where it left tells nothing.
+        assertEquals(236_500L..388_000L, live(found, with('D', 45, 46, 47))?.placed)
+        assertEquals(222_000L..388_000L, live(found, with('D', 45, 47))?.placed)
+        // Faint pictures of the programme just before, the logo on screen, are not where it left;
+        // three of them leave too few of the six before with it.
+        assertEquals(222_000L..388_000L, live(found, with('F', 48, 49))?.placed)
+        assertEquals(236_500L..388_000L, live(found, with('F', 47, 48, 49))?.placed)
+        assertEquals(236_500L..388_000L, live(found, with('U', 46))?.placed)
+        assertEquals(236_500L..388_000L, live(found, plain.filter { it.atMs != 212_000L })?.placed)
+        // Nor where no advert's slot follows the first black, nor by a logo learnt faintly.
+        assertEquals(252_000L..388_000L, live(SeparatedBreak(252_000L..368_000L, 240_000L), plain)?.placed)
+        assertEquals(252_000L..388_000L, PlacedBreaks.live(found, plain, 4_000L, channel = true, placing = false)?.placed)
+        // Never later than its first black: the logo left 16.5 s before it.
+        assertEquals(216_500L..388_000L, live(SeparatedBreak(232_000L..368_000L, 216_500L), plain)?.placed)
     }
 
     @Test
