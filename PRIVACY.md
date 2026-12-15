@@ -81,6 +81,13 @@ three days is no longer used, and a channel's file is deleted once it
 has learnt nothing for three days, the next time one of these channels
 is watched behind the live point.
 
+For the live channels whose pictures it reads for advert breaks, it also
+keeps the logos it learnt from those pictures, at most sixteen per
+channel: where each logo's edges are and how strong they are, no picture.
+This never leaves the device and is not erased by signing out; a logo not
+learnt again for a month is given up the next time another is learnt, and
+a channel's file is deleted once nothing was learnt on it for a month.
+
 ## Your account
 
 etincelle creates no account: you sign in to an account you opened with
@@ -193,6 +200,14 @@ l'appareil. La déconnexion ne l'efface pas. Ce qui a plus de trois jours
 ne sert plus, et le fichier d'une chaîne est supprimé quand elle n'a
 rien appris depuis trois jours, à la prochaine lecture d'une de ces
 chaînes en différé.
+
+Pour les chaînes en direct dont elle lit les vignettes pour les coupures,
+elle garde aussi les logos appris sur ces vignettes, seize au plus par
+chaîne : l'endroit des contours de chaque logo et leur force, aucune
+image. Cela ne quitte jamais l'appareil et la déconnexion ne l'efface pas ;
+un logo qui n'a pas été réappris depuis un mois est abandonné la prochaine
+fois qu'un autre est appris, et le fichier d'une chaîne est supprimé
+quand rien n'y a été appris depuis un mois.
 
 ## Votre compte
 

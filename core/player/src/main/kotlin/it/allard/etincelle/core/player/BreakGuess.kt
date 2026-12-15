@@ -527,16 +527,19 @@ internal object BreakGuess {
  * edges are, with how strong each mostly is, and what a picture that shows it usually scores.
  */
 internal class Logo(
-    private val width: Int,
-    private val points: IntArray,
-    private val pattern: IntArray,
+    /** The width of the pictures it was learnt on, which [points] count in. */
+    val width: Int,
+    /** Where its edges are: each point's place in a picture, row by row. */
+    val points: IntArray,
+    /** How strong each of [points] mostly is. */
+    val pattern: IntArray,
     val usual: Double,
     /** A show's own logo, lower down, found beside this one, the channel's. */
     val lower: Logo? = null,
     /** In an upper corner: the channel's, which stays from one programme to the next. */
     val channel: Boolean = false,
     /** How strongly its corner stood out where it was learnt. */
-    private val strength: Double = 0.0,
+    val strength: Double = 0.0,
 ) {
     /** This one alone, without the show's beside it, which changes with the programme. */
     fun alone() = if (lower == null) this else Logo(width, points, pattern, usual, null, channel, strength)
@@ -551,7 +554,11 @@ internal class Logo(
     val placing: Boolean get() = channel && clear
 
     /** Whether [pictures], as luma row by row, show it often enough for it to be theirs still. */
-    fun seenIn(pictures: List<ByteArray>, share: Double) = pictures.count { score(it) >= BreakGuess.GONE * usual } >= share * pictures.size
+    fun seenIn(pictures: List<ByteArray>, share: Double) = seen(pictures) >= share
+
+    /** The share of [pictures], as luma row by row, that show it; none of none. */
+    fun seen(pictures: List<ByteArray>): Double =
+        if (pictures.isEmpty()) 0.0 else pictures.count { score(it) >= BreakGuess.GONE * usual }.toDouble() / pictures.size
 
     private val whole = pattern.sum().toDouble()
 

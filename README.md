@@ -311,7 +311,13 @@ Les coupures sont trouvées de quatre façons :
   sauf Arte, qui n'a pas de publicité) : une estimation, proposée dès le départ du logo, ou dès le
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces
   viennent souvent avant), qui s'arrête une demi-minute avant le retour du logo, 24 secondes pour une
-  coupure presque sûre, qu'un logo appris trop faiblement ne donne pas. Une coupure presque sûre n'est
+  coupure presque sûre, qu'un logo appris trop faiblement ne donne pas. Une chaîne change de logo au fil
+  de la journée et des fêtes (six sur Gulli en décembre 2026 : UP le matin, un flocon de Noël, MIDI, un
+  encart pour le film du soir à côté, GOOD, PRIME la nuit ; celui des 40 ans sur Paris Première) :
+  chaque logo de la chaîne appris est gardé sur l'appareil, seize au plus par chaîne, un mois au plus
+  sans être réappris, pour lire les vignettes où aucun ne ressort, comme au passage de l'un à l'autre (en
+  une semaine, sans eux, 17 des 234 coupures de Gulli et 10 des 282 de M6 n'avaient de logo à l'un de
+  leurs bords, et ne pouvaient être placées d'après les vignettes). Une coupure presque sûre n'est
   passée sans le demander qu'à partir de sa première publicité déjà vue (W9, 6ter, CSTAR, L'Équipe, T18, Paris Première) ou
   de son deuxième noir (chaînes à noirs, s'il ne vient pas avant le départ du logo : la fin de
   l'émission peut en avoir), et jusque-là seulement proposée par le bouton : un

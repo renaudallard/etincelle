@@ -47,7 +47,7 @@ import kotlinx.coroutines.withContext
  * without the logo has not ended. One instance per channel being played, kept while the screen is
  * stopped and started again (see [of]); calls to [around] are taken one at a time.
  */
-internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
+internal class LiveBreaks(private val thumbnails: LiveThumbnails, private val logos: LogoBank? = null) {
     private val http = DefaultHttpDataSource.Factory()
     private val step = thumbnails.intervalSec.toLong()
     private val lock = Mutex()
@@ -215,6 +215,7 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
         }
         val own = logoIn(pictures)
         own?.takeIf { it.channel }?.let { remember(it.alone()) }
+        own?.takeIf { it.channel }?.let { logos?.keep(it, height, System.currentTimeMillis()) }
         val found = own ?: kept(at, pictures)
         learntAt = at
         logo = found
@@ -254,9 +255,13 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
     // can fit these pictures too poorly: the top left corner of M6's teleshopping holds its own logo.
     private suspend fun kept(at: Long, pictures: List<ByteArray>): Logo? {
         remembered[rememberedAs()]?.takeIf { it.seenIn(pictures, KEPT_SEEN) }?.let { return it }
+        // Or another the channel showed before, kept from one viewing to the next: one changed
+        // with the block of programmes, or for the season, is not the last one found.
+        logos?.fitting(pictures, width, height, KEPT_SEEN)?.let { return it }
         if (searchedBack) return null
         val back = earlier(at) ?: return null
         remember(back)
+        logos?.keep(back, height, System.currentTimeMillis())
         return back.takeIf { it.seenIn(pictures, KEPT_SEEN) }
     }
 
@@ -336,9 +341,12 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails) {
         // before the evening's programme often shows it too little to be found then. Any thread.
         private val remembered = ConcurrentHashMap<String, Logo>()
 
-        /** The instance of the channel whose pictures are at [thumbnails]. On the main thread. */
-        fun of(thumbnails: LiveThumbnails): LiveBreaks =
-            followed?.takeIf { it.thumbnails == thumbnails } ?: LiveBreaks(thumbnails).also { followed = it }
+        /**
+         * The instance of the channel whose pictures are at [thumbnails], whose logos are kept in
+         * [logos] when given. On the main thread.
+         */
+        fun of(thumbnails: LiveThumbnails, logos: LogoBank? = null): LiveBreaks =
+            followed?.takeIf { it.thumbnails == thumbnails } ?: LiveBreaks(thumbnails, logos).also { followed = it }
 
         private const val AT_ONCE = 6
         private const val TRIES = 3
@@ -398,12 +406,14 @@ internal const val PICTURE_EVERY_S = 4
  * are looked for further ahead (see [LiveBreaks.around]), for [followAired] to be done with one
  * before playback is there. On one whose logo is read back late (see PlaybackSource.lateLogo), none
  * of them is sure. On one with a mark of its own on its trailers (see PlaybackSource.trailerMark),
- * its pictures are read for it, those of the stream played only. Never returns; to be cancelled with the screen.
+ * its pictures are read for it, those of the stream played only. The channel's logos learnt are
+ * kept in [logos] when given, for the pictures where none stands out (see [LogoBank]). Never
+ * returns; to be cancelled with the screen.
  */
-suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, window: Timeline.Window, tails: Boolean = false) {
+suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, window: Timeline.Window, tails: Boolean = false, logos: LogoBank? = null) {
     // The rule counts in pictures four seconds apart, as the service keeps them.
     if (thumbnails.intervalSec != PICTURE_EVERY_S) return
-    val breaks = LiveBreaks.of(thumbnails)
+    val breaks = LiveBreaks.of(thumbnails, logos)
     while (true) {
         val playhead = LivePlayback.playheadEpochMs(player, window)
         val behind = LivePlayback.behindLiveEdgeMs(player, window)

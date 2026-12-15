@@ -94,6 +94,7 @@ import it.allard.etincelle.core.player.AiredLibrary
 import it.allard.etincelle.core.player.LiveBarGeometry
 import it.allard.etincelle.core.player.LivePlayback
 import it.allard.etincelle.core.player.LiveProgramme
+import it.allard.etincelle.core.player.LogoBank
 import it.allard.etincelle.core.player.MediaItemFactory
 import it.allard.etincelle.core.player.PlaybackProgress
 import it.allard.etincelle.core.player.PlaybackRecovery
@@ -1235,7 +1236,9 @@ private fun TvPlayerSurface(
     LaunchedEffect(source, lifecycle) {
         val thumbnails = source.breakPictures ?: source.tailPictures ?: return@LaunchedEffect
         val tails = source.breakPictures == null
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followLive(player, thumbnails, Timeline.Window(), tails) }
+        // The channel's logos learnt, kept from one viewing to the next (see LogoBank).
+        val logos = source.originChannelId?.let { LogoBank(java.io.File(view.context.filesDir, "logos"), it) }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followLive(player, thumbnails, Timeline.Window(), tails, logos) }
     }
     // And on the channels that have them, in the blacks between their adverts.
     LaunchedEffect(source, lifecycle) {
