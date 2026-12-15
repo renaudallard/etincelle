@@ -178,6 +178,18 @@ class AdBreaks {
     }
 
     /**
+     * For each break of [source] its pictures place surely by the channel's logo (see [standing]),
+     * its first black and the times of the pictures it is learnt by (see [PlacedBreaks.screens]),
+     * once they are known.
+     */
+    internal fun screensToLearn(source: PlaybackSource?): List<Pair<Long, List<Long>>> {
+        val shares = livePictures?.takeIf { it.logo.placing } ?: return emptyList()
+        return standing(source).filter { it.placed != null && !it.weak }.mapNotNull { s ->
+            PlacedBreaks.screens(s, shares.pictures, PICTURE_EVERY_S * 1000L, separatorEnds)?.let { s.firstMs to it }
+        }
+    }
+
+    /**
      * The end (ms since 1970) of the break the stream [player] plays marks that playback is in, comes
      * to within [TAIL_AHEAD_MS], or left less than [TAIL_AFTER_MS] ago, for the pictures about it to
      * be read (see followLive); null when there is none. [window] as for [current].

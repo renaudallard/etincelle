@@ -47,7 +47,7 @@ import kotlinx.coroutines.withContext
  * without the logo has not ended. One instance per channel being played, kept while the screen is
  * stopped and started again (see [of]); calls to [around] are taken one at a time.
  */
-internal class LiveBreaks(private val thumbnails: LiveThumbnails, private val logos: LogoBank? = null) {
+internal class LiveBreaks(private val thumbnails: LiveThumbnails, private val logos: LogoBank? = null, private val screens: ScreenBank? = null) {
     private val http = DefaultHttpDataSource.Factory()
     private val step = thumbnails.intervalSec.toLong()
     private val lock = Mutex()
@@ -74,6 +74,10 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails, private val lo
     // [TrailerMark]), looked for only where asked ([marking]).
     private val marks = TreeSet<Long>()
     private var marking = false
+    // The times of the pictures read that are among the channel's screens kept (see [ScreenBank]),
+    // and the first blacks of the breaks learnt for them.
+    private val screened = TreeSet<Long>()
+    private val learnt = TreeSet<Long>()
 
     // The pictures that could not be had, with how many times each was asked for.
     private val missed = HashMap<Long, Int>()
@@ -151,13 +155,15 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails, private val lo
             if (score == null || time in missed) {
                 Picture(time * 1000, null, null, false)
             } else {
-                Picture(time * 1000, score / logo.usual, lower?.let { show -> lowerScores[time]?.let { it / show.usual } }, gone[i], time in marks)
+                Picture(time * 1000, score / logo.usual, lower?.let { show -> lowerScores[time]?.let { it / show.usual } }, gone[i], time in marks, time in screened)
             }
         }
         scores.headMap(at - KEPT_S).clear()
         lowerScores.headMap(at - KEPT_S).clear()
         glances.headMap(at - KEPT_S).clear()
         marks.headSet(at - KEPT_S).clear()
+        screened.headSet(at - KEPT_S).clear()
+        learnt.headSet((at - KEPT_S) * 1000).clear()
         missed.keys.removeAll { it < at - KEPT_S }
         // Sure only by the channel's logo learnt clearly enough (see Logo.placing): a fainter one can
         // read as gone over the programme with the logo on screen. Its breaks keep the edges their
@@ -195,6 +201,22 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails, private val lo
             if (lower != null) lowerScores[time] = picture?.lower ?: lower.usual
             if (picture != null) glances[time] = picture.glance else glances.remove(time)
             if (picture?.mark == true) marks += time else marks -= time
+            // Told against what is kept only without the logo, as a screen is (see PlacedBreaks.screens):
+            // a few milliseconds each against a hundred breaks kept.
+            val away = picture?.takeIf { it.score < PlacedBreaks.FAINT * logo.usual }
+            if (away != null && screens?.screen(away.glance, time * 1000) == true) screened += time else screened -= time
+        }
+    }
+
+    /**
+     * Keeps the glances of the pictures read at [times] (ms since 1970), those about the break whose
+     * first black is at [id], as the channel's screens (see [ScreenBank]): once for each break.
+     */
+    suspend fun keepScreens(id: Long, times: List<Long>) {
+        lock.withLock {
+            val screens = screens ?: return
+            if (!learnt.add(id)) return
+            screens.learn(times.mapNotNull { at -> glances[at / 1000]?.let { at to it } }, System.currentTimeMillis())
         }
     }
 
@@ -223,6 +245,7 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails, private val lo
         lowerScores.clear()
         glances.clear()
         marks.clear()
+        screened.clear()
         missed.clear()
         if (found == null) again(at) else failures = 0
     }
@@ -343,10 +366,10 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails, private val lo
 
         /**
          * The instance of the channel whose pictures are at [thumbnails], whose logos are kept in
-         * [logos] when given. On the main thread.
+         * [logos] and screens in [screens] when given. On the main thread.
          */
-        fun of(thumbnails: LiveThumbnails, logos: LogoBank? = null): LiveBreaks =
-            followed?.takeIf { it.thumbnails == thumbnails } ?: LiveBreaks(thumbnails, logos).also { followed = it }
+        fun of(thumbnails: LiveThumbnails, logos: LogoBank? = null, screens: ScreenBank? = null): LiveBreaks =
+            followed?.takeIf { it.thumbnails == thumbnails } ?: LiveBreaks(thumbnails, logos, screens).also { followed = it }
 
         private const val AT_ONCE = 6
         private const val TRIES = 3
@@ -407,13 +430,14 @@ internal const val PICTURE_EVERY_S = 4
  * before playback is there. On one whose logo is read back late (see PlaybackSource.lateLogo), none
  * of them is sure. On one with a mark of its own on its trailers (see PlaybackSource.trailerMark),
  * its pictures are read for it, those of the stream played only. The channel's logos learnt are
- * kept in [logos] when given, for the pictures where none stands out (see [LogoBank]). Never
- * returns; to be cancelled with the screen.
+ * kept in [logos] when given, for the pictures where none stands out (see [LogoBank]), and what it
+ * shows about the breaks its pictures place in [screens], for those of the next ones to tell where
+ * they begin and end (see [ScreenBank]). Never returns; to be cancelled with the screen.
  */
-suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, window: Timeline.Window, tails: Boolean = false, logos: LogoBank? = null) {
+suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, window: Timeline.Window, tails: Boolean = false, logos: LogoBank? = null, screens: ScreenBank? = null) {
     // The rule counts in pictures four seconds apart, as the service keeps them.
     if (thumbnails.intervalSec != PICTURE_EVERY_S) return
-    val breaks = LiveBreaks.of(thumbnails, logos)
+    val breaks = LiveBreaks.of(thumbnails, logos, screens)
     while (true) {
         val playhead = LivePlayback.playheadEpochMs(player, window)
         val behind = LivePlayback.behindLiveEdgeMs(player, window)
@@ -434,6 +458,7 @@ suspend fun AdSkipper.followLive(player: Player, thumbnails: LiveThumbnails, win
             }
             if (!tails) guessed(AdBreaks.byLogo(looked.guesses, source?.lateLogo == true))
             livePictures(looked.pictures, captions)
+            if (!tails && screens != null) for ((id, times) in screensToLearn(source)) withContext(Dispatchers.IO) { breaks.keepScreens(id, times) }
         }
         delay(LOOK_EVERY_MS)
     }

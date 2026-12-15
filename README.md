@@ -159,7 +159,8 @@ Les coupures sont trouvées de quatre façons :
   bouton jusqu'à deux vignettes avant ce retour, là où il mène depuis toute la coupure, sauf ce qui y
   a déjà été diffusé, passé sans le demander, et n'est plus retenu pour être reconnu ; sans noir de
   ce genre, elle est proposée en entier, et aucune coupure devinée par le logo seul n'y est passée
-  sans le demander. Sur M6, la coupure se poursuit ensuite sur les bandes-annonces de la chaîne,
+  sans le demander. Les écrans de la chaîne reconnus après son dernier noir la prolongent (voir plus
+  bas). Sur M6, la coupure se poursuit ensuite sur les bandes-annonces de la chaîne,
   qui portent sa marque (« M6 » ou « M6 | M6+ » en blanc, à gauche de l'image à mi-hauteur) : quand
   une vignette la montre dans la minute qui suit cette dernière publicité, la coupure va jusqu'à la
   dernière vignette qui la porte, 16 s au plus après la précédente (deux vignettes sur cinq d'une
@@ -192,7 +193,26 @@ Les coupures sont trouvées de quatre façons :
   plus avant ce premier noir, le temps du carton de la chaîne et d'une publicité seulement, comme au
   milieu d'une émission : trois vignettes après son départ, plus dix secondes, car les dernières
   secondes d'une émission ou son générique peuvent passer sans le logo (311 des 1 280 coupures d'une
-  semaine de décembre 2026 sur ces sept chaînes, de 6 à 15 s plus tôt selon la chaîne). Quand seul
+  semaine de décembre 2026 sur ces sept chaînes, de 6 à 15 s plus tôt selon la chaîne). Elle apprend
+  aussi ce que la chaîne montre autour de ses coupures : la loi impose de séparer la publicité de
+  l'émission, avant comme après, par des écrans reconnaissables (décret n° 92-280, article 14), un
+  carton ou un jingle que la chaîne change avec la saison, entourés de publicités et de bandes-annonces
+  qui reviennent d'une coupure à l'autre. Pour chaque coupure placée, l'appareil garde une mosaïque
+  grise de 30 sur 15 des vignettes sans logo juste avant son premier noir et juste après son dernier
+  (les cent dernières coupures, un mois au plus). Une vignette pareille à celles de deux autres
+  coupures est l'un de ces écrans : la coupure commence dix secondes après la vignette qui suit le
+  premier de ces écrans avant son premier noir, même quand une publicité entre ses deux premiers noirs
+  porte une marque dans le coin du logo, et, placée sûrement, elle finit une seconde après la vignette
+  qui précède le dernier de ces écrans après son dernier noir, jamais au-delà d'une vignette avec le
+  logo. Une vignette d'écart de chaque côté, car l'écran reconnu peut être la dernière image d'un
+  générique de fin ou la première d'une ouverture, les mêmes chaque jour. Sur une semaine de décembre
+  2026 sur ces sept chaînes, chaque coupure apprise à sa fin, 316 des 1 280 coupures commençaient
+  ainsi plus tôt (de 8 à 27 s selon la chaîne, près de deux heures en tout) et 293 finissaient plus
+  tard (sur Gulli et M6, au-delà de leur dernière publicité, 25 et 21 s en général ; ailleurs 5 s) ;
+  des 356 débuts et 323 fins regardés, aucun n'était dans une émission, sauf deux débuts sur la
+  dernière image d'un générique de dessin animé de TIJI, d'où la vignette d'écart. Ces chiffres
+  supposent toutes les coupures vues : l'appareil n'apprend que de celles qu'il lit, et il lui faut
+  plusieurs coupures d'une chaîne pour en reconnaître les écrans. Quand seul
   le logo d'une émission a pu être appris, comme sur M6 dont le logo en filigrane se perd sur un plateau
   clair, ou celui de la chaîne trop faiblement, ou tant que le retour de l'émission n'a pas été vu,
   la coupure reste proposée par le bouton, et seules ses suites de publicités que les noirs

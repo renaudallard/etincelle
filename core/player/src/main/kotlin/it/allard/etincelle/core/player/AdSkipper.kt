@@ -132,6 +132,9 @@ class AdSkipper(private val skip: SkipAds, private val clock: () -> Long = Syste
     /** The breaks by the blacks of [source], the stream played, as they stand (see [AdBreaks.standing]). */
     internal fun standing(source: PlaybackSource?): List<SeparatedBreak> = breaks.standing(source)
 
+    /** What the breaks of [source] placed surely are learnt by (see [AdBreaks.screensToLearn]). */
+    internal fun screensToLearn(source: PlaybackSource?): List<Pair<Long, List<Long>>> = breaks.screensToLearn(source)
+
     /** Where the marked break whose tail is looked for ends (see [AdBreaks.markEnd]). */
     internal fun markEnd(player: Player, window: Timeline.Window): Long? = breaks.markEnd(player, window)
 

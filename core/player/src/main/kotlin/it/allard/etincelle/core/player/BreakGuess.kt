@@ -359,29 +359,36 @@ internal object BreakGuess {
         (if (count > 0) (sum + count / 2) / count else 0L).toInt().toByte()
     }
 
-    // A glance's blocks, their mean, the sum of their squared distances to it, and their spread.
-    private class Seen(glance: ByteArray) {
-        val blocks = IntArray(glance.size) { glance[it].toInt() and 0xFF }
-        val mean = blocks.average()
-        val squares = blocks.sumOf { (it - mean) * (it - mean) }
+    /**
+     * A glance's blocks, as it has them (not copied, to be left as it is), their mean, the sum of
+     * their squared distances to it, and their spread.
+     */
+    internal class Seen(val blocks: ByteArray) {
+        val sum = blocks.sumOf { it.toInt() and 0xFF }
+        val mean = if (blocks.isEmpty()) 0.0 else sum.toDouble() / blocks.size
+        val squares = blocks.sumOf { ((it.toInt() and 0xFF) - mean).let { d -> d * d } }
         val spread = if (blocks.isEmpty()) 0.0 else sqrt(squares / blocks.size)
     }
 
     /** Whether the pictures of glances [a] and [b] are the same one (see [glance]). */
     fun alike(a: ByteArray, b: ByteArray): Boolean = a.isNotEmpty() && alike(Seen(a), Seen(b))
 
-    private fun alike(a: Seen, b: Seen): Boolean {
+    /** Whether the pictures [a] and [b] are the same one, their glances worked out once. */
+    internal fun alike(a: Seen, b: Seen): Boolean {
         val x = a.blocks
         val y = b.blocks
         if (x.size != y.size) return false
         if (a.spread >= FLAT) {
             if (b.spread < FLAT) return false
-            var xy = 0.0
-            for (i in x.indices) xy += (x[i] - a.mean) * (y[i] - b.mean)
+            // The sum of the products of their distances to their means, from that of the blocks
+            // themselves, which is whole: once a picture is told against thousands kept.
+            var whole = 0L
+            for (i in x.indices) whole += (x[i].toInt() and 0xFF) * (y[i].toInt() and 0xFF)
+            val xy = whole - a.sum.toDouble() * b.sum / x.size
             return xy / sqrt(a.squares * b.squares) >= SAME
         }
         if (b.spread >= FLAT || a.mean !in DARKEST..BRIGHTEST || abs(a.mean - b.mean) > FLAT_MEAN) return false
-        return x.indices.all { abs(x[it] - y[it]) <= FLAT_BLOCK }
+        return x.indices.all { abs((x[it].toInt() and 0xFF) - (y[it].toInt() and 0xFF)) <= FLAT_BLOCK }
     }
 
     // From the first picture of [held], the pieces of a break, to the last, once a short piece at

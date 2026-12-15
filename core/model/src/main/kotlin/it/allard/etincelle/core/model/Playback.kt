@@ -95,7 +95,8 @@ data class PlaybackSource(
      * Whether the breaks by the blacks between the adverts are placed by the pictures, only on the
      * channels where every edge so placed was checked: a recording's from where the programme stops
      * to where it comes back, a live channel's to two pictures before it comes back, by the channel's
-     * logo only (surely no further than an advert's end its blacks tell where [lateLogo]); read by
+     * logo only (surely no further than an advert's end its blacks tell where [lateLogo], or the
+     * channel's screens after it); read by
      * a show's own logo, a live break is not placed, and only the runs of adverts its blacks alone
      * tell are sure, or all of it up to the last where [wholeByBlacks].
      */
@@ -114,7 +115,9 @@ data class PlaybackSource(
     /**
      * Whether this live channel's programme can be back long before its logo is read, or without
      * it: a break is then skipped unasked only to the end of an advert that its blacks tell (see
-     * PlacedBreaks.live), or of the channel's own trailers after it ([trailerMark]), offered on
+     * PlacedBreaks.live), or of the channel's screens after it, cards, jingles, adverts and
+     * trailers learnt from its breaks before (see ScreenBank), or of its own trailers after them
+     * ([trailerMark]), offered on
      * from there to where its pictures have the programme back,
      * as far as a skip asked for goes, and none by the logo alone is sure.
      */

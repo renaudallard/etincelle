@@ -88,6 +88,14 @@ This never leaves the device and is not erased by signing out; a logo not
 learnt again for a month is given up the next time another is learnt, and
 a channel's file is deleted once nothing was learnt on it for a month.
 
+On those channels, for each of the last hundred advert breaks it placed,
+it also keeps a grey mosaic of 30 by 15 blocks of the pictures without
+the channel's logo just before and after the adverts (450 bytes each, too
+coarse to show any detail), to recognise the channel's advert cards,
+jingles and trailers at the next breaks. This never leaves the device and
+is not erased by signing out; a break's are given up after a month, and a
+channel's file is deleted once nothing was learnt on it for a month.
+
 ## Your account
 
 etincelle creates no account: you sign in to an account you opened with
@@ -208,6 +216,16 @@ image. Cela ne quitte jamais l'appareil et la déconnexion ne l'efface pas ;
 un logo qui n'a pas été réappris depuis un mois est abandonné la prochaine
 fois qu'un autre est appris, et le fichier d'une chaîne est supprimé
 quand rien n'y a été appris depuis un mois.
+
+Sur ces chaînes, pour chacune des cent dernières coupures publicitaires
+qu'elle a placées, elle garde aussi une mosaïque grise de 30 sur 15 des
+vignettes sans le logo de la chaîne juste avant et juste après les
+publicités (450 octets chacune, trop grossière pour montrer un détail),
+pour reconnaître les cartons, jingles et bandes-annonces de la chaîne aux
+coupures suivantes. Cela ne quitte jamais l'appareil et la déconnexion ne
+l'efface pas ; celles d'une coupure sont abandonnées au bout d'un mois, et
+le fichier d'une chaîne est supprimé quand rien n'y a été appris depuis un
+mois.
 
 ## Votre compte
 

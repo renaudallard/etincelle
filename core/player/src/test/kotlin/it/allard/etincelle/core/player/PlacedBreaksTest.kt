@@ -443,6 +443,55 @@ class PlacedBreaksTest {
     }
 
     @Test
+    fun `a live break begins and ends by the channel's screens learnt`() {
+        // As on Gulli, its logo read back late: the logo leaves at 200 s, the first black at 216 s,
+        // the last at 380 s starts the last advert, the programme back at 400 s.
+        val cut = listOf(216_000L, 231_500L, 252_000L, 272_500L, 293_000L, 323_500L, 344_000L, 364_500L, 380_000L)
+        val shown = SeparatedBreak(231_500L..364_500L, 216_000L)
+        // The pictures of plain, those at [at] screens, as learnt from the breaks before.
+        fun screens(vararg at: Int, base: List<Picture> = plain) = base.mapIndexed { i, p -> if (i in at) p.copy(screen = true) else p }
+        fun late(pictures: List<Picture>) = PlacedBreaks.live(shown, pictures, 4_000L, channel = true, ends = cut, late = true)
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(plain))
+        // Begun 10 s after the picture after the first screen before its first black, as that
+        // screen can be the last of a programme's credits.
+        assertEquals(shown.copy(placed = 214_000L..380_000L, asked = 388_000L), late(screens(50)))
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(screens(52)))
+        // Also where a picture between its first two blacks has the logo, an advertiser's.
+        val branded = screens(50).mapIndexed { i, p -> if (i == 56) pictures("L")[0].copy(atMs = p.atMs) else p }
+        assertEquals(shown.copy(placed = 214_000L..380_000L, asked = 388_000L), late(branded))
+        assertEquals(shown.copy(placed = 231_500L..380_000L, asked = 388_000L), late(branded.map { it.copy(screen = false) }))
+        // A screen in the programme before, the logo on, tells nothing.
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(screens(45)))
+        // Ended 1 s after the picture before the last screen after its last black, as that one can
+        // be the first of a programme's opening: past the last advert, past the landing.
+        assertEquals(shown.copy(placed = 216_000L..385_000L, asked = 388_000L), late(screens(97)))
+        assertEquals(shown.copy(placed = 216_000L..393_000L), late(screens(97, 99)))
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(screens(93)))
+        // Not past a picture with the logo, nor one not read, between the black and the screen.
+        val broken = screens(99).mapIndexed { i, p -> if (i == 95) pictures("L")[0].copy(atMs = p.atMs) else p }
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(broken))
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(screens(99).filter { it.atMs != 384_000L }))
+        // Elsewhere, past where the logo is back too.
+        assertEquals(shown.copy(placed = 216_000L..393_000L), PlacedBreaks.live(shown, screens(99), 4_000L, channel = true, ends = cut))
+        assertEquals(shown.copy(placed = 216_000L..388_000L), PlacedBreaks.live(shown, screens(93), 4_000L, channel = true, ends = cut))
+    }
+
+    @Test
+    fun `a live break is learnt by the pictures without the logo about its blacks, once those after are over`() {
+        val cut = listOf(216_000L, 231_500L, 252_000L, 272_500L, 293_000L, 323_500L, 344_000L, 364_500L, 380_000L)
+        val shown = SeparatedBreak(231_500L..364_500L, 216_000L)
+        val before = (200_000L..216_000L step 4_000L).toList()
+        assertEquals(before + (372_000L..396_000L step 4_000L), PlacedBreaks.screens(shown, plain, 4_000L, cut))
+        // The programme not back yet in the pictures read: not yet.
+        assertNull(PlacedBreaks.screens(shown, pictures("P".repeat(50) + "A".repeat(50)), 4_000L, cut))
+        // Two minutes after its last black at the most.
+        val long = pictures("P".repeat(50) + "A".repeat(100))
+        assertEquals(before + (372_000L..508_000L step 4_000L), PlacedBreaks.screens(shown, long, 4_000L, cut))
+        // Without a black after its range, from the last of it.
+        assertEquals(before + (356_000L..396_000L step 4_000L), PlacedBreaks.screens(shown, plain, 4_000L, cut.dropLast(1)))
+    }
+
+    @Test
     fun `a live break by the blacks is placed, left as it is until its pictures tell, or none`() {
         assertEquals(216_000L..388_000L, live(blacks(232, 368, 216), plain)?.placed)
         // The programme not back yet in the pictures read: as it was.

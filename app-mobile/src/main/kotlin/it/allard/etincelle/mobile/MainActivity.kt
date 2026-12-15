@@ -110,6 +110,7 @@ import it.allard.etincelle.core.player.MediaItemFactory
 import it.allard.etincelle.core.player.PlaybackProgress
 import it.allard.etincelle.core.player.PlaybackRecovery
 import it.allard.etincelle.core.player.PlayedSeparators
+import it.allard.etincelle.core.player.ScreenBank
 import it.allard.etincelle.core.player.followAired
 import it.allard.etincelle.core.player.followLive
 import it.allard.etincelle.core.player.followRecording
@@ -1104,9 +1105,11 @@ private fun PlayerSurface(
         if (currentPlayer !is ExoPlayer) return@LaunchedEffect
         val thumbnails = source.breakPictures ?: source.tailPictures ?: return@LaunchedEffect
         val tails = source.breakPictures == null
-        // The channel's logos learnt, kept from one viewing to the next (see LogoBank).
+        // The channel's logos learnt, and what it shows about its breaks, kept from one viewing to
+        // the next (see LogoBank, ScreenBank).
         val logos = source.originChannelId?.let { LogoBank(java.io.File(view.context.filesDir, "logos"), it) }
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followLive(currentPlayer, thumbnails, Timeline.Window(), tails, logos) }
+        val screens = source.originChannelId?.let { ScreenBank(java.io.File(view.context.filesDir, "screens"), it) }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followLive(currentPlayer, thumbnails, Timeline.Window(), tails, logos, screens) }
     }
     // And on the channels that have them, in the blacks between their adverts.
     LaunchedEffect(currentPlayer, source, lifecycle) {
