@@ -213,8 +213,9 @@ Les coupures sont trouvées de quatre façons :
   dernière image d'un générique de dessin animé de TIJI, d'où la vignette d'écart. Et une coupure
   ne commence pas sur un écran que la vignette suivante répète, comme un carton de fin de générique
   tenu quelques secondes, mais au dernier, ce qui écartait 6 des 316 débuts de la semaine ; elle ne
-  finit jamais au-delà d'un plan fixe de l'émission avant le retour de son logo, et les écrans ne
-  s'apprennent pas sur ce plan. Ces chiffres
+  finit pas non plus sur un écran que la vignette précédente répète, comme le carton d'une ouverture,
+  mais au premier (une fin de moins sur 293), ni jamais au-delà d'un plan fixe de l'émission avant le
+  retour de son logo, et les écrans ne s'apprennent pas sur ce plan. Ces chiffres
   supposent toutes les coupures vues : l'appareil n'apprend que de celles qu'il lit, et il lui faut
   plusieurs coupures d'une chaîne pour en reconnaître les écrans. Quand seul
   le logo d'une émission a pu être appris, comme sur M6 dont le logo en filigrane se perd sur un plateau

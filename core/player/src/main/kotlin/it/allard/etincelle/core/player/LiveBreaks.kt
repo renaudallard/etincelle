@@ -172,10 +172,9 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails, private val lo
         return Looked(if (logo.placing) guesses else guesses.map { it.copy(sure = false) }, LogoTrack.Shares(logo, pictures))
     }
 
-    // Whether the picture at [time] and the next are among the channel's screens and alike, as two
-    // of a still card are.
+    // Whether the picture at [time] and the next are alike, as two of a card held are, whether or not
+    // the next is among the channel's screens too: alike to a card is not alike to all it is alike to.
     private fun still(time: Long): Boolean {
-        if (time !in screened || time + step !in screened) return false
         val one = glances[time] ?: return false
         val next = glances[time + step] ?: return false
         return BreakGuess.alike(BreakGuess.Seen(one), BreakGuess.Seen(next))

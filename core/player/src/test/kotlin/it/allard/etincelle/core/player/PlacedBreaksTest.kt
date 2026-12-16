@@ -480,7 +480,11 @@ class PlacedBreaksTest {
         assertEquals(shown.copy(placed = 216_000L..385_000L, asked = 388_000L), late(screens(97)))
         assertEquals(shown.copy(placed = 216_000L..393_000L), late(screens(97, 99)))
         assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(screens(93)))
-        // Not past a still shot of the programme before its logo is back, which the screens of the
+        // Not on an opening's card held, the picture before alike to it: from the first of it only.
+        val opening = screens(97, 98, 99).mapIndexed { i, p -> if (i in 97..98) p.copy(still = true) else p }
+        assertEquals(shown.copy(placed = 216_000L..393_000L), late(screens(97, 98, 99)))
+        assertEquals(shown.copy(placed = 216_000L..385_000L, asked = 388_000L), late(opening))
+        // Nor past a still shot of the programme before its logo is back, which the screens of the
         // breaks before can have learnt where they end the same way.
         val intro = pictures("P".repeat(50) + "A".repeat(45) + "TTTTT" + "P".repeat(50))
         assertNotNull(late(intro))

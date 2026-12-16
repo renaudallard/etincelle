@@ -10,7 +10,7 @@ package it.allard.etincelle.core.player
  * where it shows the mark the channel puts on its own trailers, on a live channel that has one
  * (see PlaybackSource.trailerMark). [screen] where it is one of those the live channel shows about
  * its breaks, as learnt from those before (see ScreenBank), and [still] where the next picture is
- * one too, alike to it, as on a card held.
+ * alike to it, as on a card held.
  */
 data class Picture(val atMs: Long, val logo: Double?, val show: Double?, val gone: Boolean, val mark: Boolean = false, val screen: Boolean = false, val still: Boolean = false)
 
@@ -576,11 +576,13 @@ internal object PlacedBreaks {
     // afterLast) that is one of them, as a picture shows what is on that long after its time at the
     // least, when what it shows is still on. Not after that screen's own: one can be the first of a
     // programme's opening, the same each day, as the last of its credits can (see screenedStart).
-    // Never past where the pictures have the programme back, by the logo or as a still shot before
-    // it (see placed), at [backMs]. Null where none is.
+    // Nor that of one the picture before repeats, as an opening's card held some seconds: the first
+    // of them only, which costs 1 of the 293 ends of that week. Never past where the pictures have
+    // the programme back, by the logo or as a still shot before it (see placed), at [backMs]. Null
+    // where none is.
     private fun screenedEnd(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>, backMs: Long?): Long? {
         val run = afterLast(s, pictures, stepMs, ends, backMs ?: return null).first
-        val last = run.indexOfLast { it.screen }
+        val last = run.indices.lastOrNull { it >= 1 && run[it].screen && !run[it - 1].still } ?: -1
         return run.getOrNull(last - 1)?.takeIf { last >= 1 }?.let { it.atMs + LATE_LEAST_MS }
     }
 
