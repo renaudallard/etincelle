@@ -31,8 +31,8 @@ class ScreenBank(directory: File, channel: String) {
 
     /**
      * Whether the picture of [glance], at [atMs], is one of those the channel shows about its
-     * breaks: alike to pictures kept about [SUPPORT] breaks or more of the month before it, not
-     * counting the one it is about, as when a break is looked at again.
+     * breaks: alike to pictures kept about [SUPPORT] breaks or more, none ended more than a month
+     * before it, not counting the one it is about, as when a break is looked at again.
      */
     internal fun screen(glance: ByteArray, atMs: Long): Boolean = synchronized(this) {
         val all = all() ?: return false

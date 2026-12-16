@@ -74,7 +74,8 @@ class AiredLibrary(directory: File, channel: String) {
 
     /**
      * Keeps [stretch], in place of what was kept of the same time; false when it could not be
-     * written, and is then kept until the app stops only, or the file could not be read.
+     * written, and is then kept until the app stops only, or when the file could not be read, and
+     * is then not kept at all.
      */
     internal fun learn(stretch: AiredBefore.Stretch): Boolean {
         if (stretch.values.isEmpty()) return true

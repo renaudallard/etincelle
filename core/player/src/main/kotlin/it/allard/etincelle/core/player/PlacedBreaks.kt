@@ -577,9 +577,9 @@ internal object PlacedBreaks {
     // least, when what it shows is still on. Not after that screen's own: one can be the first of a
     // programme's opening, the same each day, as the last of its credits can (see screenedStart).
     // Nor that of one the picture before repeats, as an opening's card held some seconds: the first
-    // of them only, which costs 1 of the 293 ends of that week. Never past where the pictures have
-    // the programme back, by the logo or as a still shot before it (see placed), at [backMs]. Null
-    // where none is.
+    // of them only, which costs 1 of the 293 ends of that week. Never past [backMs], the last picture
+    // before the programme is back in them, by the logo or as a still shot before it (see placed).
+    // Null where none is.
     private fun screenedEnd(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>, backMs: Long?): Long? {
         val run = afterLast(s, pictures, stepMs, ends, backMs ?: return null).first
         val last = run.indices.lastOrNull { it >= 1 && run[it].screen && !run[it - 1].still } ?: -1

@@ -20,18 +20,20 @@ class LogoBank(directory: File, channel: String) {
     private val file = ChannelFile(directory, channel, MAGIC, KEPT_MS)
     private var loaded: ArrayList<Kept>? = null
 
-    // A logo kept: learnt on pictures [height] high (and its own width wide), last learnt at [lastMs].
+    // A logo kept: learnt on pictures [height] high (and its own width wide), last learnt or seen
+    // again at [lastMs].
     private class Kept(val logo: Logo, val height: Int, val lastMs: Long)
 
-    /** The logos kept for pictures [width] by [height], the last learnt first. */
+    /** The logos kept for pictures [width] by [height], the last learnt or seen again first. */
     internal fun logos(width: Int, height: Int): List<Logo> = synchronized(this) {
         all().orEmpty().filter { it.logo.width == width && it.height == height }.sortedByDescending { it.lastMs }.map { it.logo }
     }
 
     /**
-     * Keeps [logo], the channel's, learnt at [nowMs] on pictures [height] high, in place of one kept
-     * that is the same logo: of the same pictures, with half the points of the one with fewer or
-     * more in common. False when it could not be written: it is kept then until the app stops only.
+     * Keeps [logo], the channel's, learnt or seen again at [nowMs] on pictures [height] high, in
+     * place of one kept that is the same logo: of the same pictures, with half the points of the one
+     * with fewer or more in common. False when it could not be written: it is kept then until the
+     * app stops only.
      */
     internal fun keep(logo: Logo, height: Int, nowMs: Long): Boolean = synchronized(this) {
         if (!logo.channel || !(logo.usual > 0) || !fits(logo.width, height, logo.points, logo.pattern)) return true

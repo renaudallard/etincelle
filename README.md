@@ -345,7 +345,7 @@ Les coupures sont trouvées de quatre façons :
   de la journée et des fêtes (six sur Gulli en décembre 2026 : UP le matin, un flocon de Noël, MIDI, un
   encart pour le film du soir à côté, GOOD, PRIME la nuit ; celui des 40 ans sur Paris Première) :
   chaque logo de la chaîne appris est gardé sur l'appareil, seize au plus par chaîne, un mois au plus
-  sans être réappris, pour lire les vignettes où aucun ne ressort, comme au passage de l'un à l'autre (en
+  sans être revu, pour lire les vignettes où aucun ne ressort, comme au passage de l'un à l'autre (en
   une semaine, sans eux, 17 des 234 coupures de Gulli et 10 des 282 de M6 n'avaient de logo à l'un de
   leurs bords, et ne pouvaient être placées d'après les vignettes). Une coupure presque sûre n'est
   passée sans le demander qu'à partir de sa première publicité déjà vue (W9, 6ter, CSTAR, L'Équipe, T18, Paris Première) ou
