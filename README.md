@@ -210,7 +210,9 @@ Les coupures sont trouvées de quatre façons :
   ainsi plus tôt (de 8 à 27 s selon la chaîne, près de deux heures en tout) et 293 finissaient plus
   tard (sur Gulli et M6, au-delà de leur dernière publicité, 25 et 21 s en général ; ailleurs 5 s) ;
   des 356 débuts et 323 fins regardés, aucun n'était dans une émission, sauf deux débuts sur la
-  dernière image d'un générique de dessin animé de TIJI, d'où la vignette d'écart. Ces chiffres
+  dernière image d'un générique de dessin animé de TIJI, d'où la vignette d'écart. Et une coupure
+  ne commence pas sur un écran que la vignette suivante répète, comme un carton de fin de générique
+  tenu quelques secondes, mais au dernier, ce qui écartait 6 des 316 débuts de la semaine. Ces chiffres
   supposent toutes les coupures vues : l'appareil n'apprend que de celles qu'il lit, et il lui faut
   plusieurs coupures d'une chaîne pour en reconnaître les écrans. Quand seul
   le logo d'une émission a pu être appris, comme sur M6 dont le logo en filigrane se perd sur un plateau

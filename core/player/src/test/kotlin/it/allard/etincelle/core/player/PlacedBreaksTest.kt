@@ -456,6 +456,18 @@ class PlacedBreaksTest {
         // screen can be the last of a programme's credits.
         assertEquals(shown.copy(placed = 214_000L..380_000L, asked = 388_000L), late(screens(50)))
         assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(screens(52)))
+        // Nor on a card the next picture repeats, as credits held: from the last of it only.
+        val held = screens(50, 51, 52)
+        assertEquals(shown.copy(placed = 214_000L..380_000L, asked = 388_000L), late(held))
+        val still = held.mapIndexed { i, p -> if (i in 50..51) p.copy(still = true) else p }
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(still))
+        // From the last picture of the card: here the logo left at 180 s.
+        val early = pictures("P".repeat(45) + "A".repeat(55) + "P".repeat(50))
+        val card = screens(45, 46, 47, base = early)
+        assertEquals(shown.copy(placed = 194_000L..380_000L, asked = 388_000L), late(card))
+        assertEquals(shown.copy(placed = 198_000L..380_000L, asked = 388_000L), late(card.mapIndexed { i, p -> if (i == 45) p.copy(still = true) else p }))
+        // A card held later on does not hold back the first screen.
+        assertEquals(shown.copy(placed = 214_000L..380_000L, asked = 388_000L), late(still.mapIndexed { i, p -> if (i == 50) p.copy(still = false) else p }))
         // Also where a picture between its first two blacks has the logo, an advertiser's.
         val branded = screens(50).mapIndexed { i, p -> if (i == 56) pictures("L")[0].copy(atMs = p.atMs) else p }
         assertEquals(shown.copy(placed = 214_000L..380_000L, asked = 388_000L), late(branded))

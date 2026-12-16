@@ -9,9 +9,10 @@ package it.allard.etincelle.core.player
  * own beside it ([show], null without one), and whether it is without the logo ([gone]). [mark]
  * where it shows the mark the channel puts on its own trailers, on a live channel that has one
  * (see PlaybackSource.trailerMark). [screen] where it is one of those the live channel shows about
- * its breaks, as learnt from those before (see ScreenBank).
+ * its breaks, as learnt from those before (see ScreenBank), and [still] where the next picture is
+ * one too, alike to it, as on a card held.
  */
-data class Picture(val atMs: Long, val logo: Double?, val show: Double?, val gone: Boolean, val mark: Boolean = false, val screen: Boolean = false)
+data class Picture(val atMs: Long, val logo: Double?, val show: Double?, val gone: Boolean, val mark: Boolean = false, val screen: Boolean = false, val still: Boolean = false)
 
 /** A caption cue: when it begins (ms since 1970) and what it says. */
 internal data class Cue(val atMs: Long, val text: String)
@@ -561,10 +562,12 @@ internal object PlacedBreaks {
     // a week), the adverts are on from LATE_MOST_MS after the picture after it, as a picture shows
     // what is on that long after its time at the most. Not the screen's own: one can be the last of
     // a programme's end credits, the same each day, as on TIJI twice in a week of December 2026,
-    // the channel's trailer in the picture after it. Null where none is.
+    // the channel's trailer in the picture after it. Nor one the next repeats, as the credits' last
+    // card held some seconds can be: the last of them only, which costs 6 of the 316 starts of that
+    // week. Null where none is.
     private fun screenedStart(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long): Long? {
         val run = beforeFirst(s, pictures, stepMs)
-        val first = run.indexOfFirst { it.screen }
+        val first = run.indexOfFirst { it.screen && !it.still }
         return run.getOrNull(first + 1)?.takeIf { first >= 0 }?.let { it.atMs + LATE_MOST_MS }?.takeIf { it < s.firstMs }
     }
 

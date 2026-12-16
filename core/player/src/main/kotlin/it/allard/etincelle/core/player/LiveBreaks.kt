@@ -155,7 +155,7 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails, private val lo
             if (score == null || time in missed) {
                 Picture(time * 1000, null, null, false)
             } else {
-                Picture(time * 1000, score / logo.usual, lower?.let { show -> lowerScores[time]?.let { it / show.usual } }, gone[i], time in marks, time in screened)
+                Picture(time * 1000, score / logo.usual, lower?.let { show -> lowerScores[time]?.let { it / show.usual } }, gone[i], time in marks, time in screened, still(time))
             }
         }
         scores.headMap(at - KEPT_S).clear()
@@ -170,6 +170,15 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails, private val lo
         // anchors draw in, which end them sooner.
         val guesses = BreakGuess.logoBreaks(gone, first * 1000, step * 1000, lowerGone, seen, logo.channel)
         return Looked(if (logo.placing) guesses else guesses.map { it.copy(sure = false) }, LogoTrack.Shares(logo, pictures))
+    }
+
+    // Whether the picture at [time] and the next are among the channel's screens and alike, as two
+    // of a still card are.
+    private fun still(time: Long): Boolean {
+        if (time !in screened || time + step !in screened) return false
+        val one = glances[time] ?: return false
+        val next = glances[time + step] ?: return false
+        return BreakGuess.alike(BreakGuess.Seen(one), BreakGuess.Seen(next))
     }
 
     // The pictures read, without a gap, around [at]: the time of the first, and whether each is
