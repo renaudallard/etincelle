@@ -510,7 +510,7 @@ internal object PlacedBreaks {
             val from = begins(s, pictures, stepMs, ends)
             // Past the screens after its last black, and on a channel whose logo is back late, past
             // those after the last advert its blacks end, their end its own (see screenedEnd).
-            val screened = screenedEnd(s, pictures, stepMs, ends)
+            val screened = screenedEnd(s, pictures, stepMs, ends, p.toMs)
             val ended = if (late) advertEnd(s, from, to, ends)?.let { trailers(pictures, maxOf(it, screened ?: it), to) } else maxOf(to, screened ?: to)
             ended?.let { end -> s.copy(placed = from..end, asked = to.takeIf { it > end }) }
         } else {
@@ -576,9 +576,10 @@ internal object PlacedBreaks {
     // afterLast) that is one of them, as a picture shows what is on that long after its time at the
     // least, when what it shows is still on. Not after that screen's own: one can be the first of a
     // programme's opening, the same each day, as the last of its credits can (see screenedStart).
-    // Null where none is.
-    private fun screenedEnd(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>): Long? {
-        val run = afterLast(s, pictures, stepMs, ends).first
+    // Never past where the pictures have the programme back, by the logo or as a still shot before
+    // it (see placed), at [backMs]. Null where none is.
+    private fun screenedEnd(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>, backMs: Long?): Long? {
+        val run = afterLast(s, pictures, stepMs, ends, backMs ?: return null).first
         val last = run.indexOfLast { it.screen }
         return run.getOrNull(last - 1)?.takeIf { last >= 1 }?.let { it.atMs + LATE_LEAST_MS }
     }
@@ -586,10 +587,11 @@ internal object PlacedBreaks {
     /**
      * The times of the pictures the live break [s] is learnt by (see ScreenBank), by [pictures]
      * [stepMs] apart and the blacks ending at [ends]: those without the logo just before its first
-     * black and from just before its last on, once that run is over; null before.
+     * black and from just before its last on, up to where they have the programme back (see placed),
+     * once that run is over; null before.
      */
     internal fun screens(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>): List<Long>? {
-        val (after, over) = afterLast(s, pictures, stepMs, ends)
+        val (after, over) = afterLast(s, pictures, stepMs, ends, placed(s, pictures).toMs ?: return null)
         if (!over) return null
         return (beforeFirst(s, pictures, stepMs) + after).map { it.atMs }.distinct()
     }
@@ -608,17 +610,18 @@ internal object PlacedBreaks {
 
     // The pictures read without FAINT of the logo, one each stepMs, from the first within stepMs
     // after LATE_MOST_MS before the last black of s (see lastBlack), as a picture shows what is on
-    // up to that long after its time, to SCREENS_AFTER_MS after the black at the most: its last
-    // adverts, a card, a jingle, trailers; with whether that run is over, a picture after it read
-    // with the logo, not had, or that far.
-    private fun afterLast(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>): Pair<List<Picture>, Boolean> {
+    // up to that long after its time, to SCREENS_AFTER_MS after the black at the most, and to
+    // untilMs, the last picture before the programme: its last adverts, a card, a jingle,
+    // trailers; with whether that run is over, a picture after it read with the logo, not had, or
+    // that far.
+    private fun afterLast(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>, untilMs: Long): Pair<List<Picture>, Boolean> {
         val black = lastBlack(s, ends)
         val from = black - LATE_MOST_MS
         val after = pictures.filter { it.atMs > from }
         if (after.isEmpty()) return emptyList<Picture>() to false
         if (after[0].atMs - from > stepMs) return emptyList<Picture>() to true
         var n = 0
-        while (n < after.size && after[n].atMs <= black + SCREENS_AFTER_MS && without(after[n]) && (n == 0 || after[n].atMs - after[n - 1].atMs <= stepMs)) n++
+        while (n < after.size && after[n].atMs <= minOf(black + SCREENS_AFTER_MS, untilMs) && without(after[n]) && (n == 0 || after[n].atMs - after[n - 1].atMs <= stepMs)) n++
         return after.subList(0, n) to (n < after.size)
     }
 

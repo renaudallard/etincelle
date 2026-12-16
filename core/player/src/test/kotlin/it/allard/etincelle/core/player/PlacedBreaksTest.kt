@@ -5,6 +5,7 @@ package it.allard.etincelle.core.player
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -479,6 +480,15 @@ class PlacedBreaksTest {
         assertEquals(shown.copy(placed = 216_000L..385_000L, asked = 388_000L), late(screens(97)))
         assertEquals(shown.copy(placed = 216_000L..393_000L), late(screens(97, 99)))
         assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(screens(93)))
+        // Not past a still shot of the programme before its logo is back, which the screens of the
+        // breaks before can have learnt where they end the same way.
+        val intro = pictures("P".repeat(50) + "A".repeat(45) + "TTTTT" + "P".repeat(50))
+        assertNotNull(late(intro))
+        assertEquals(late(intro), late(screens(96, 97, 98, 99, base = intro)))
+        assertEquals(
+            PlacedBreaks.live(shown, intro, 4_000L, channel = true, ends = cut),
+            PlacedBreaks.live(shown, screens(96, 97, 98, 99, base = intro), 4_000L, channel = true, ends = cut),
+        )
         // Not past a picture with the logo, nor one not read, between the black and the screen.
         val broken = screens(99).mapIndexed { i, p -> if (i == 95) pictures("L")[0].copy(atMs = p.atMs) else p }
         assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(broken))
@@ -496,11 +506,15 @@ class PlacedBreaksTest {
         assertEquals(before + (372_000L..396_000L step 4_000L), PlacedBreaks.screens(shown, plain, 4_000L, cut))
         // The programme not back yet in the pictures read: not yet.
         assertNull(PlacedBreaks.screens(shown, pictures("P".repeat(50) + "A".repeat(50)), 4_000L, cut))
-        // Two minutes after its last black at the most.
-        val long = pictures("P".repeat(50) + "A".repeat(100))
+        // Two minutes after its last black at the most, once the programme is back.
+        val long = pictures("P".repeat(50) + "A".repeat(100) + "P".repeat(10))
         assertEquals(before + (372_000L..508_000L step 4_000L), PlacedBreaks.screens(shown, long, 4_000L, cut))
+        assertNull(PlacedBreaks.screens(shown, pictures("P".repeat(50) + "A".repeat(100)), 4_000L, cut))
         // Without a black after its range, from the last of it.
         assertEquals(before + (356_000L..396_000L step 4_000L), PlacedBreaks.screens(shown, plain, 4_000L, cut.dropLast(1)))
+        // Not over a still shot of the programme before its logo is back.
+        val intro = pictures("P".repeat(50) + "A".repeat(45) + "TTTTT" + "P".repeat(50))
+        assertEquals(before + listOf(372_000L, 376_000L), PlacedBreaks.screens(shown, intro, 4_000L, cut))
     }
 
     @Test
