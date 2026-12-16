@@ -781,7 +781,10 @@ fun SettingsScreen(
                         "et d'après les noirs qui séparent les publicités, une fois leur fin vue sur les vignettes, " +
                         "sur Paris Première et M6, en direct sur Gulli, Canal J, TIJI, AB 1 et Automoto, et dans les enregistrements de T18. " +
                         "En direct sur M6 et Gulli, pas plus loin que la dernière publicité que leurs noirs terminent " +
-                        "(sur M6, puis ses bandes-annonces qui portent sa marque), et jamais d'après le logo seul. " +
+                        "(sur M6, puis ses bandes-annonces qui portent sa marque) ou que les écrans de la chaîne reconnus après elle, " +
+                        "et jamais d'après le logo seul. " +
+                        "En direct sur ces sept chaînes, une coupure placée par ses noirs commence et finit aussi aux écrans de la chaîne " +
+                        "(cartons, jingles, publicités, bandes-annonces) appris des coupures précédentes. " +
                         "En direct sur ces sept chaînes, aussi les publicités que leurs noirs désignent à eux seuls " +
                         "(sur M6, toute la coupure jusqu'à sa dernière publicité et ses bandes-annonces marquées, même quand le logo d'une émission cache celui de la chaîne) " +
                         "et celles déjà vues sur l'une d'elles (sur M6, avec les bandes-annonces marquées qui les suivent), comme sur W9, 6ter, CSTAR, L'Équipe et T18, " +
