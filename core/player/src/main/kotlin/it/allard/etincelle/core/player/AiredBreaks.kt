@@ -10,9 +10,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.dash.manifest.DashManifest
 import it.allard.etincelle.core.model.PlaybackSource
 import java.io.DataInputStream
-import java.io.DataOutputStream
 import java.io.File
-import java.io.IOException
 import java.util.TreeMap
 import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
@@ -33,7 +31,7 @@ import kotlinx.coroutines.withContext
  * not the main one: it reads and writes its file.
  */
 class AiredLibrary(directory: File, channel: String) {
-    private val file = File(directory, channel.filter { it.isLetterOrDigit() }.take(NAME_MOST).ifEmpty { "channel" })
+    private val file = ChannelFile(directory, channel, MAGIC, KEPT_MS)
     private var loaded: ArrayList<AiredBefore.Stretch>? = null
 
     // What the other channels' files held when first asked for, and all that is set against, as
@@ -46,8 +44,11 @@ class AiredLibrary(directory: File, channel: String) {
     internal var version = 0
         private set
 
-    /** The stretches kept, in order. */
-    internal fun stretches(): List<AiredBefore.Stretch> = loaded ?: read(file).also { loaded = it }
+    /** The stretches kept, in order: none while the file cannot be read. */
+    internal fun stretches(): List<AiredBefore.Stretch> = own().orEmpty()
+
+    // What is kept, read once; null while the file cannot be read.
+    private fun own(): ArrayList<AiredBefore.Stretch>? = loaded ?: file.read(ArrayList(), ::parse)?.also { loaded = it }
 
     /**
      * The stretches kept and those the other channels' files of the directory hold, in order:
@@ -57,7 +58,7 @@ class AiredLibrary(directory: File, channel: String) {
      */
     internal fun all(): List<AiredBefore.Stretch> {
         every?.takeIf { everyOf == version }?.let { return it }
-        val theirs = others ?: file.parentFile?.listFiles()?.filter { it.isFile && it.name != file.name && !it.name.endsWith(BESIDE) }.orEmpty().flatMap { read(it) }.also { others = it }
+        val theirs = others ?: file.others(ArrayList(), ::parse).flatten().also { others = it }
         val out = ArrayList<AiredBefore.Stretch>()
         var left = MOST_VALUES
         for (stretch in stretches().sortedByDescending { it.startMs } + theirs.sortedByDescending { it.startMs }) {
@@ -73,11 +74,12 @@ class AiredLibrary(directory: File, channel: String) {
 
     /**
      * Keeps [stretch], in place of what was kept of the same time; false when it could not be
-     * written, and is then kept until the app stops only.
+     * written, and is then kept until the app stops only, or the file could not be read.
      */
     internal fun learn(stretch: AiredBefore.Stretch): Boolean {
         if (stretch.values.isEmpty()) return true
-        val all = loaded ?: read(file).also { loaded = it }
+        // Not over a file that could not be read for now: what it holds would be lost.
+        val all = own() ?: return false
         // Learnt again as it was, as when the screen comes back: nothing changes.
         if (all.any { it.startMs == stretch.startMs && it.values.size == stretch.values.size }) return true
         all.removeAll { it.startMs < stretch.endMs && it.endMs > stretch.startMs }
@@ -90,60 +92,39 @@ class AiredLibrary(directory: File, channel: String) {
         return write(all)
     }
 
-    // What [file] holds; nothing when there is none or it is not what was written.
-    private fun read(file: File): ArrayList<AiredBefore.Stretch> {
-        val out = ArrayList<AiredBefore.Stretch>()
-        // What was kept before a long pause is too old by now, whatever was the newest then: a
-        // file not written since holds nothing else, this channel's or another's.
+    // What a file holds after its magic, the stretches of the last KEPT_MS; null where it is not what
+    // was written. What was kept before a long pause is too old by now, whatever was the newest
+    // then: a file not written since holds nothing else, this channel's or another's (see
+    // ChannelFile).
+    private fun parse(data: DataInputStream): ArrayList<AiredBefore.Stretch>? {
         val oldest = System.currentTimeMillis() - KEPT_MS
-        file.parentFile?.listFiles()?.forEach { if (it.isFile && it.lastModified() < oldest) it.delete() }
-        try {
-            DataInputStream(file.inputStream().buffered()).use { data ->
-                if (data.readInt() != MAGIC) return out
-                val count = data.readInt()
-                var left = MOST_VALUES
-                repeat(count.coerceIn(0, MOST_STRETCHES)) {
-                    val startMs = data.readLong()
-                    val frameMs = data.readDouble()
-                    val length = data.readInt()
-                    if (length !in 1..left || !(frameMs > 0)) return ArrayList()
-                    left -= length
-                    out += AiredBefore.Stretch(startMs, frameMs, ByteArray(length).also { data.readFully(it) })
-                }
-            }
-        } catch (e: IOException) {
-            return ArrayList()
+        val out = ArrayList<AiredBefore.Stretch>()
+        val count = data.readInt()
+        var left = MOST_VALUES
+        repeat(count.coerceIn(0, MOST_STRETCHES)) {
+            val startMs = data.readLong()
+            val frameMs = data.readDouble()
+            val length = data.readInt()
+            if (length !in 1..left || !(frameMs > 0)) return null
+            left -= length
+            out += AiredBefore.Stretch(startMs, frameMs, ByteArray(length).also { data.readFully(it) })
         }
         out.removeAll { it.startMs < oldest }
         return out
     }
 
-    // Written beside, then put in its place: a write cut short leaves what was there. One at a
-    // time: the library of a stream just left may still be writing the same file.
-    private fun write(all: List<AiredBefore.Stretch>): Boolean = synchronized(WRITING) {
-        try {
-            file.parentFile?.mkdirs()
-            val beside = File(file.path + BESIDE)
-            DataOutputStream(beside.outputStream().buffered()).use { data ->
-                data.writeInt(MAGIC)
-                data.writeInt(all.size)
-                for (stretch in all) {
-                    data.writeLong(stretch.startMs)
-                    data.writeDouble(stretch.frameMs)
-                    data.writeInt(stretch.values.size)
-                    data.write(stretch.values)
-                }
-            }
-            beside.renameTo(file)
-        } catch (e: IOException) {
-            false
+    private fun write(all: List<AiredBefore.Stretch>): Boolean = file.write { data ->
+        data.writeInt(all.size)
+        for (stretch in all) {
+            data.writeLong(stretch.startMs)
+            data.writeDouble(stretch.frameMs)
+            data.writeInt(stretch.values.size)
+            data.write(stretch.values)
         }
     }
 
     private companion object {
         const val MAGIC = 0x41495231
-        const val NAME_MOST = 40
-        const val BESIDE = ".new"
 
         // Three days: a channel's trailers and cards air again for days, its adverts for weeks.
         const val KEPT_MS = 72 * 3_600_000L
@@ -152,7 +133,6 @@ class AiredLibrary(directory: File, channel: String) {
         // of them, 14 ms of a Raspberry Pi 4 for 59 000.
         const val MOST_VALUES = 250_000
         const val MOST_STRETCHES = 2_000
-        val WRITING = Any()
     }
 }
 

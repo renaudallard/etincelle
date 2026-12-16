@@ -16,7 +16,7 @@ import java.io.IOException
  * [directory], one for each kind, that begins with [magic]. The files of channels not watched for
  * [keptMs], which nothing else prunes, are deleted.
  */
-internal class ChannelFile(directory: File, channel: String, private val magic: Int, private val keptMs: Long) {
+internal class ChannelFile(private val directory: File, channel: String, private val magic: Int, private val keptMs: Long) {
     private val file = File(directory, channel.filter { it.isLetterOrDigit() }.take(NAME_MOST).ifEmpty { "channel" })
 
     /**
@@ -24,11 +24,17 @@ internal class ChannelFile(directory: File, channel: String, private val magic: 
      * not what was written, as when [parse] gives null or it ends short; null when it could not be
      * read, as what it holds would be lost if written over.
      */
-    fun <T : Any> read(empty: T, parse: (DataInputStream) -> T?): T? {
+    fun <T : Any> read(empty: T, parse: (DataInputStream) -> T?): T? = read(file, empty, parse)
+
+    /** What the files of the other channels of [directory] hold, as [read] gives it: none of one that could not be read. */
+    fun <T : Any> others(empty: T, parse: (DataInputStream) -> T?): List<T> =
+        directory.listFiles()?.filter { it.isFile && it.name != file.name && !it.name.endsWith(BESIDE) }.orEmpty().mapNotNull { read(it, empty, parse) }
+
+    private fun <T : Any> read(from: File, empty: T, parse: (DataInputStream) -> T?): T? {
         val oldest = System.currentTimeMillis() - keptMs
-        file.parentFile?.listFiles()?.forEach { if (it.isFile && it.lastModified() < oldest) it.delete() }
+        directory.listFiles()?.forEach { if (it.isFile && it.lastModified() < oldest) it.delete() }
         return try {
-            DataInputStream(file.inputStream().buffered()).use { data -> if (data.readInt() != magic) empty else parse(data) ?: empty }
+            DataInputStream(from.inputStream().buffered()).use { data -> if (data.readInt() != magic) empty else parse(data) ?: empty }
         } catch (e: FileNotFoundException) {
             empty
         } catch (e: EOFException) {
@@ -40,11 +46,12 @@ internal class ChannelFile(directory: File, channel: String, private val magic: 
 
     /**
      * Writes [magic], then what [put] writes, beside the file, then in its place: a write cut short,
-     * or the power with it, leaves what was there.
+     * or the power with it, leaves what was there. One at a time: the instance of a channel just
+     * left may still be writing the same file.
      */
     fun write(put: (DataOutputStream) -> Unit): Boolean = synchronized(WRITING) {
         try {
-            file.parentFile?.mkdirs()
+            directory.mkdirs()
             val beside = File(file.path + BESIDE)
             FileOutputStream(beside).use { out ->
                 val data = DataOutputStream(out.buffered())
