@@ -31,15 +31,15 @@ class ScreenBank(directory: File, channel: String) {
 
     /**
      * Whether the picture of [glance], at [atMs], is one of those the channel shows about its
-     * breaks: alike to pictures kept about [SUPPORT] breaks or more, not counting the one it is
-     * about, as when a break is looked at again.
+     * breaks: alike to pictures kept about [SUPPORT] breaks or more of the month before it, not
+     * counting the one it is about, as when a break is looked at again.
      */
     internal fun screen(glance: ByteArray, atMs: Long): Boolean = synchronized(this) {
         val all = all() ?: return false
         val seen = BreakGuess.Seen(glance)
         val by = HashSet<Long>()
         for (kept in all) {
-            if (atMs in kept.fromMs..kept.toMs || kept.fromMs in by || !BreakGuess.alike(seen, kept.seen)) continue
+            if (atMs in kept.fromMs..kept.toMs || kept.toMs < atMs - KEPT_MS || kept.fromMs in by || !BreakGuess.alike(seen, kept.seen)) continue
             by += kept.fromMs
             if (by.size >= SUPPORT) return true
         }

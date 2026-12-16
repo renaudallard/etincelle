@@ -54,6 +54,16 @@ class ScreenBankTest {
     }
 
     @Test
+    fun `a picture is told only by the breaks of the month before it`() {
+        val card = glance(1)
+        val old = now - 40 * day
+        bank().learn(about(10, card).map { (at, g) -> at - 39 * day to g }, old)
+        bank().learn(about(30, card).map { (at, g) -> at - 39 * day to g }, old)
+        assertTrue(bank().screen(card, now - 39 * day))
+        assertFalse(bank().screen(card, now))
+    }
+
+    @Test
     fun `black and white pictures are not kept, a card of one colour is`() {
         val black = ByteArray(size)
         val grey = ByteArray(size) { 120 }
