@@ -288,7 +288,11 @@ internal class LiveBreaks(private val thumbnails: LiveThumbnails, private val lo
         remembered[rememberedAs()]?.takeIf { it.seenIn(pictures, KEPT_SEEN) }?.let { return it }
         // Or another the channel showed before, kept from one viewing to the next: one changed
         // with the block of programmes, or for the season, is not the last one found.
-        logos?.fitting(pictures, width, height, KEPT_SEEN)?.let { return it }
+        logos?.fitting(pictures, width, height, KEPT_SEEN)?.let { found ->
+            // Seen again: kept for another month.
+            logos.keep(found, height, System.currentTimeMillis())
+            return found
+        }
         if (searchedBack) return null
         val back = earlier(at) ?: return null
         remember(back)
