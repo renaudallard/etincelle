@@ -188,8 +188,17 @@ Les coupures sont trouvées de quatre façons :
   jusqu'au deuxième, sans qu'il en manque une, sont sans le logo de la chaîne : ce qui passe entre
   deux noirs sans logo, après autant sans lui, est une publicité, comme plus loin dans la coupure
   (340 des 772 coupures de cinq jours, vingt secondes plus tôt en général ; sinon, avant le deuxième
-  noir, la fin d'une émission ou son générique peuvent passer pour le début). Elle commence plus tôt
-  encore quand le logo de la chaîne, vu sur quatre au moins des six vignettes d'avant, est parti 45 s au
+  noir, la fin d'une émission ou son générique peuvent passer pour le début). Elle commence aussi
+  entre ses deux premiers noirs quand certaines de ces vignettes ont le logo : les premières, à la
+  suite, sont l'émission, et la coupure commence dix secondes après la dernière d'entre elles,
+  au premier noir au plus tôt ; après elles, moins de la moitié des vignettes jusqu'au deuxième noir
+  peuvent l'avoir, la marque d'un annonceur dans son coin, les autres étant sans lui. Des 442
+  coupures d'une semaine de décembre 2026 qui commençaient au deuxième noir pour une vignette avec le
+  logo, toutes avaient entre leurs deux premiers noirs des publicités, des bandes-annonces ou un
+  habillage de la chaîne, sauf une, le générique de fin d'un dessin animé avec le logo de la chaîne
+  sur chaque vignette ; 342 commencent ainsi plus tôt, près de deux heures par semaine. Quand toutes
+  ces vignettes sont sans le logo, elle commence plus tôt encore si le logo de la chaîne, vu sur
+  quatre au moins des six vignettes d'avant, est parti 45 s au
   plus avant ce premier noir, le temps du carton de la chaîne et d'une publicité seulement, comme au
   milieu d'une émission : trois vignettes après son départ, plus dix secondes, car les dernières
   secondes d'une émission ou son générique peuvent passer sans le logo (311 des 1 280 coupures d'une

@@ -336,11 +336,12 @@ class PlacedBreaksTest {
         // Its blacks, from 09:23:31.04 to 09:25:23.92, each an advert's slot after the one before.
         val ends = listOf(63_040L, 83_520L, 99_000L, 119_480L, 139_960L, 160_440L, 175_920L)
         val found = SeparatedBreak(83_520L..160_440L, 63_040L)
-        // By its pictures it ended at 09:25:48 (200 s), 8 s into the opening, as it was skipped.
-        assertEquals(83_520L..200_000L, PlacedBreaks.live(found, seen, 4_000L, channel = true, ends = ends)?.placed)
+        // By its pictures it ended at 09:25:48 (200 s), 8 s into the opening, as it was skipped;
+        // it begins 10 s after the picture with the logo before its first black, in the trailers.
+        assertEquals(66_000L..200_000L, PlacedBreaks.live(found, seen, 4_000L, channel = true, ends = ends)?.placed)
         // By its last black, 16 s before the opening: the last advert and the jingle are left,
         // offered as far as that landing.
-        assertEquals(found.copy(placed = 83_520L..175_920L, asked = 200_000L), PlacedBreaks.live(found, seen, 4_000L, channel = true, ends = ends, late = true))
+        assertEquals(found.copy(placed = 66_000L..175_920L, asked = 200_000L), PlacedBreaks.live(found, seen, 4_000L, channel = true, ends = ends, late = true))
     }
 
     @Test
@@ -378,19 +379,37 @@ class PlacedBreaksTest {
         // The logo left 26.5 s before that first black: the break begins after it (see the test below).
         assertEquals(222_000L..388_000L, live(found.copy(firstMs = 226_500L), plain)?.placed)
         for (first in listOf(216_300L, 216_600L, 222_000L, 230_000L)) assertEquals("$first", 232_000L..388_000L, live(found.copy(firstMs = first), plain)?.placed)
-        // A picture between them with the logo, with FAINT of it or more, or not read: what lies
-        // there may be the programme's end, and the break begins at its second black.
+        // A picture between them with the logo, FAINT of it or more, after the programme: the mark
+        // of an advertiser in its corner, the break begins at its first black still; not with one
+        // not read, nor one darker than the logo but not without it.
         fun with(index: Int, c: Char) = pictures("P".repeat(50) + "A".repeat(index - 50) + c + "A".repeat(99 - index) + "P".repeat(50))
-        for (c in "PHDFU") assertEquals("$c", 232_000L..388_000L, live(found, with(56, c))?.placed)
+        for (c in "PHF") assertEquals("$c", 216_500L..388_000L, live(found, with(56, c))?.placed)
+        for (c in "DU") assertEquals("$c", 232_000L..388_000L, live(found, with(56, c))?.placed)
         for (c in "TVW") assertEquals("$c", 216_500L..388_000L, live(found, with(56, c))?.placed)
+        // Not where half of the pictures from the programme to the second black have it, or more:
+        // the end credits of a cartoon have the channel's logo all through.
+        fun marks(vararg at: Int) = plain.mapIndexed { i, p -> if (i in at) pictures("P")[0].copy(atMs = p.atMs) else p }
+        assertEquals(216_500L..388_000L, live(found, marks(55, 56, 57))?.placed)
+        assertEquals(232_000L..388_000L, live(found, marks(55, 56, 57, 58))?.placed)
         // A show's own logo there, as the corner of an advert can score, changes nothing.
         assertEquals(216_500L..388_000L, live(found, plain.map { if (it.atMs == 224_000L) it.copy(show = 0.9) else it })?.placed)
-        // A picture shows what is on up to 10 s after its time: one with the logo within 10 s
-        // before the first black may show what follows it, and so may the one at the second; one
-        // 10 s before or earlier shows what came before.
-        assertEquals(232_000L..388_000L, live(found, with(52, 'P'))?.placed)
-        assertEquals(232_000L..388_000L, live(found, with(54, 'P'))?.placed)
-        assertEquals(232_000L..388_000L, live(found, with(58, 'P'))?.placed)
+        // A picture shows what is on up to 10 s after its time: those with the logo up to the first
+        // black, the programme, may show what follows it, and the break begins 10 s after the last
+        // of them, before the second black or not at all; one 10 s before or earlier shows what came
+        // before. One after a picture without the logo is an advertiser's mark.
+        assertEquals(218_000L..388_000L, live(found, with(52, 'P'))?.placed)
+        assertEquals(222_000L..388_000L, live(found, marks(52, 53))?.placed)
+        assertEquals(232_000L..388_000L, live(found, marks(52, 53, 54, 55, 56))?.placed)
+        assertEquals(216_500L..388_000L, live(found, with(54, 'P'))?.placed)
+        // The programme leading, then an advertiser's mark; half of those after the programme with
+        // the logo is too many; a dark picture of the programme is the programme still; one past the
+        // first black too, the break beginning 10 s after it.
+        assertEquals(218_000L..388_000L, live(found, marks(52, 55))?.placed)
+        assertEquals(218_000L..388_000L, live(found, marks(52, 55, 56))?.placed)
+        assertEquals(232_000L..388_000L, live(found, marks(52, 55, 56, 57))?.placed)
+        assertEquals(218_000L..388_000L, live(found, with(52, 'D'))?.placed)
+        assertEquals(230_000L..388_000L, live(found, marks(52, 53, 54, 55))?.placed)
+        assertEquals(216_500L..388_000L, live(found, with(58, 'P'))?.placed)
         assertEquals(216_500L..388_000L, live(found, with(51, 'P'))?.placed)
         assertEquals(218_000L..388_000L, live(SeparatedBreak(233_500L..368_000L, 218_000L), with(52, 'P'))?.placed)
         // Not with one of them missing, wherever the blacks lie against the pictures, nor with
@@ -469,10 +488,11 @@ class PlacedBreaksTest {
         assertEquals(shown.copy(placed = 198_000L..380_000L, asked = 388_000L), late(card.mapIndexed { i, p -> if (i == 45) p.copy(still = true) else p }))
         // A card held later on does not hold back the first screen.
         assertEquals(shown.copy(placed = 214_000L..380_000L, asked = 388_000L), late(still.mapIndexed { i, p -> if (i == 50) p.copy(still = false) else p }))
-        // Also where a picture between its first two blacks has the logo, an advertiser's.
+        // Also where a picture between its first two blacks has the logo, an advertiser's; without
+        // the screens, at the first black then (see marked).
         val branded = screens(50).mapIndexed { i, p -> if (i == 56) pictures("L")[0].copy(atMs = p.atMs) else p }
         assertEquals(shown.copy(placed = 214_000L..380_000L, asked = 388_000L), late(branded))
-        assertEquals(shown.copy(placed = 231_500L..380_000L, asked = 388_000L), late(branded.map { it.copy(screen = false) }))
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(branded.map { it.copy(screen = false) }))
         // A screen in the programme before, the logo on, tells nothing.
         assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(screens(45)))
         // Ended 1 s after the picture before the last screen after its last black, as that one can
@@ -581,20 +601,20 @@ class PlacedBreaksTest {
         // No break without its blacks told, nor in a recording, where none was checked.
         assertNull(PlacedBreaks.live(branded, marked, 4_000L, channel = true))
         assertEquals(emptyList<SeparatedBreak>(), PlacedBreaks.counted(listOf(branded), emptyList(), marked, 4_000L, strong = true, place = true))
-        // Advertisers' marks by them: placed.
-        assertEquals(215_500L..360_000L, live(marked, cut)?.placed)
+        // Advertisers' marks by them: placed, from 10 s after the last picture of the programme.
+        assertEquals(206_000L..360_000L, live(marked, cut)?.placed)
         // A black not found between two adverts leaves their two slots in one, 41 s here before the
         // brand's own; but with none within what the run shows, a piece between two slots could be
         // the programme's.
-        assertEquals(215_500L..360_000L, live(marked, cut - 256_500L)?.placed)
+        assertEquals(206_000L..360_000L, live(marked, cut - 256_500L)?.placed)
         assertNull(live(marked, cut - 277_000L))
         // Their pictures, of 256 to 296 s, show what is on 1 to 10 s later: from 266 to 297 s however
         // late. A black at 265 s, or at 297.5 s, may be the brand's own first or last, not one within;
         // one at 266.5 s, or at 296.5 s, is within it however late.
         assertNull(live(marked, listOf(200_000L, 215_500L, 244_500L, 265_000L, 306_000L, 326_500L, 347_000L), SeparatedBreak(215_500L..347_000L, 200_000L)))
         assertNull(live(marked, listOf(200_000L, 215_500L, 236_000L, 256_500L, 297_500L, 318_000L, 338_500L, 359_000L), SeparatedBreak(215_500L..359_000L, 200_000L)))
-        assertEquals(215_500L..360_000L, live(marked, listOf(200_000L, 215_500L, 246_000L, 266_500L, 307_500L, 328_000L, 348_500L), SeparatedBreak(215_500L..348_500L, 200_000L))?.placed)
-        assertEquals(215_500L..360_000L, live(marked, listOf(200_000L, 215_500L, 236_000L, 255_500L, 296_500L, 317_000L, 337_500L, 358_000L), SeparatedBreak(215_500L..358_000L, 200_000L))?.placed)
+        assertEquals(206_000L..360_000L, live(marked, listOf(200_000L, 215_500L, 246_000L, 266_500L, 307_500L, 328_000L, 348_500L), SeparatedBreak(215_500L..348_500L, 200_000L))?.placed)
+        assertEquals(206_000L..360_000L, live(marked, listOf(200_000L, 215_500L, 236_000L, 255_500L, 296_500L, 317_000L, 337_500L, 358_000L), SeparatedBreak(215_500L..358_000L, 200_000L))?.placed)
         // Nor are the blacks about them fewer: a black at 257.5 s, 1.5 s after their first picture,
         // may come after what it shows begins, and the one before it, 21.5 s sooner, is no advert's;
         // one at 305.5 s, 9.5 s after their last, may come before what that shows, and the next,
@@ -602,18 +622,18 @@ class PlacedBreaksTest {
         assertNull(live(marked, listOf(200_000L, 215_500L, 236_000L, 257_500L, 278_000L, 308_500L, 329_000L, 349_500L), SeparatedBreak(215_500L..349_500L, 200_000L)))
         assertNull(live(marked, listOf(198_000L, 213_500L, 234_000L, 254_500L, 275_000L, 305_500L, 329_500L, 350_000L), SeparatedBreak(213_500L..350_000L, 198_000L)))
         // The gaps measured on air: 15.48, 30.48 and 40.96 s.
-        assertEquals(215_500L..360_000L, live(marked, listOf(200_000L, 215_500L, 236_000L, 256_480L, 271_960L, 302_440L, 343_400L, 358_880L), SeparatedBreak(215_500L..358_880L, 200_000L))?.placed)
+        assertEquals(206_000L..360_000L, live(marked, listOf(200_000L, 215_500L, 236_000L, 256_480L, 271_960L, 302_440L, 343_400L, 358_880L), SeparatedBreak(215_500L..358_880L, 200_000L))?.placed)
         // How far from a slot a gap may be, the blacks from 277 s on moved together so that one gap
         // only changes: one advert's is 60 ms short to 20 ms long, as on air, not 100 ms short or
         // 60 ms long; two adverts', with the black at 256.5 s not found, 80 ms short to 40 ms long,
         // not 120 ms short or 80 ms long.
         fun moved(list: List<Long>, by: Long) = list.map { if (it >= 277_000L) it + by else it }
-        assertEquals(215_500L..360_000L, live(marked, moved(cut, -60))?.placed)
-        assertEquals(215_500L..360_000L, live(marked, moved(cut, 20))?.placed)
+        assertEquals(206_000L..360_000L, live(marked, moved(cut, -60))?.placed)
+        assertEquals(206_000L..360_000L, live(marked, moved(cut, 20))?.placed)
         assertNull(live(marked, moved(cut, -100)))
         assertNull(live(marked, moved(cut, 60)))
-        assertEquals(215_500L..360_000L, live(marked, moved(cut - 256_500L, -80))?.placed)
-        assertEquals(215_500L..360_000L, live(marked, moved(cut - 256_500L, 40))?.placed)
+        assertEquals(206_000L..360_000L, live(marked, moved(cut - 256_500L, -80))?.placed)
+        assertEquals(206_000L..360_000L, live(marked, moved(cut - 256_500L, 40))?.placed)
         assertNull(live(marked, moved(cut - 256_500L, -120)))
         assertNull(live(marked, moved(cut - 256_500L, 80)))
         // To the second: a black 1 s after their first picture is the one before what they show,
@@ -623,7 +643,7 @@ class PlacedBreaksTest {
         // first picture without the logo does not count, one 1 s after the last of the break's, at
         // 360 s, does.
         assertEquals(
-            215_500L..360_000L,
+            206_000L..360_000L,
             live(marked, listOf(200_000L, 215_500L, 235_000L, 257_000L, 277_500L, 308_000L, 328_500L, 344_000L, 364_500L), SeparatedBreak(215_500L..364_500L, 200_000L))?.placed,
         )
         assertNull(live(marked, listOf(200_000L, 214_000L, 234_500L, 255_000L, 275_500L, 306_000L, 328_000L, 343_500L, 364_000L), SeparatedBreak(214_000L..364_000L, 200_000L)))
@@ -631,13 +651,13 @@ class PlacedBreaksTest {
         assertNull(live(marked, listOf(200_000L, 215_000L, 235_500L, 256_000L, 297_000L, 317_500L, 338_000L, 358_500L), SeparatedBreak(215_000L..358_500L, 200_000L)))
         assertNull(live(marked, listOf(200_000L, 215_500L, 228_500L, 249_000L, 279_500L, 310_000L, 330_500L), SeparatedBreak(215_500L..330_500L, 200_000L)))
         assertEquals(
-            215_500L..360_000L,
+            206_000L..360_000L,
             live(marked, listOf(200_000L, 215_500L, 236_000L, 256_500L, 277_000L, 307_500L, 328_000L, 361_000L), SeparatedBreak(215_500L..361_000L, 200_000L))?.placed,
         )
         // Two adverts last 10 s at the least and 60 s at the most: 6 s is not two of none, nor 66 s two.
         assertNull(live(marked, listOf(200_000L, 215_500L, 236_000L, 256_500L, 277_000L, 283_000L, 303_500L, 324_000L, 344_500L), SeparatedBreak(215_500L..344_500L, 200_000L)))
         assertNull(live(marked, listOf(195_500L, 211_000L, 277_000L, 307_500L, 328_000L, 343_500L, 364_000L), SeparatedBreak(211_000L..364_000L, 195_500L)))
-        assertEquals(216_000L..360_000L, live(marked, listOf(200_500L, 216_000L, 277_000L, 307_500L, 328_000L, 343_500L, 364_000L), SeparatedBreak(216_000L..364_000L, 200_500L))?.placed)
+        assertEquals(206_000L..360_000L, live(marked, listOf(200_500L, 216_000L, 277_000L, 307_500L, 328_000L, 343_500L, 364_000L), SeparatedBreak(216_000L..364_000L, 200_500L))?.placed)
         // A fade or a held picture of the programme falls anywhere: 13.5 and 37.5 s from its
         // neighbours, or 43.5 s between two, is no advert's slot, nor is one of 35.5 s, longer than 32 s.
         assertNull(live(marked, cut - 277_000L + 270_000L))
@@ -649,14 +669,14 @@ class PlacedBreaksTest {
         // Nor with one black only in what follows, however many renditions found it: a black counts once.
         assertNull(live(marked, cut - 343_500L))
         assertNull(live(marked, cut - 343_500L + listOf(328_100L, 328_150L)))
-        assertEquals(215_500L..360_000L, live(marked, cut + listOf(256_600L, 277_100L, 328_100L))?.placed)
+        assertEquals(206_000L..360_000L, live(marked, cut + listOf(256_600L, 277_100L, 328_100L))?.placed)
         // Nor are those of the run's own counted for them: the pictures without the logo, from 300 s,
         // show what is on from 310 s at the latest, and blacks at 297.5 and 303 s may come before.
         assertNull(live(marked, listOf(200_000L, 215_500L, 236_000L, 256_500L, 277_000L, 297_500L, 303_000L, 364_000L), SeparatedBreak(215_500L..303_000L, 200_000L)))
         // Nor with the logo away 56 s after them, where 60 s do.
         val shorter = SeparatedBreak(215_500L..343_500L, 200_000L)
         assertNull(live(pictures("P".repeat(50) + "A".repeat(14) + "L".repeat(11) + "A".repeat(16) + "P".repeat(59)), cut - 364_000L, shorter))
-        assertEquals(215_500L..356_000L, live(pictures("P".repeat(50) + "A".repeat(14) + "L".repeat(11) + "A".repeat(17) + "P".repeat(58)), cut - 364_000L, shorter)?.placed)
+        assertEquals(206_000L..356_000L, live(pictures("P".repeat(50) + "A".repeat(14) + "L".repeat(11) + "A".repeat(17) + "P".repeat(58)), cut - 364_000L, shorter)?.placed)
         // Nor past a picture not read after them: it may have the logo.
         assertNull(live(pictures("P".repeat(50) + "A".repeat(14) + "L".repeat(11) + "U" + "A".repeat(17) + "P".repeat(57)), cut))
         assertNull(live(pictures("P".repeat(50) + "A".repeat(14) + "L".repeat(11) + "A".repeat(8) + "U" + "A".repeat(9) + "P".repeat(57)), cut))
@@ -896,11 +916,11 @@ class PlacedBreaksTest {
         val led = SeparatedBreak(215_500L..364_000L, 200_000L)
         fun live(pictures: List<Picture>, ends: List<Long>, s: SeparatedBreak = led) = PlacedBreaks.live(s, pictures, 4_000L, channel = true, ends = ends)
         assertEquals(led, PlacedBreaks.live(led, lead, 4_000L, channel = true))
-        assertEquals(215_500L..388_000L, live(lead, cut)?.placed)
+        assertEquals(206_000L..388_000L, live(lead, cut)?.placed)
         // Each found by three renditions too, the break's first as another of them found it.
         val thrice = cut.flatMap { listOf(it, it + 40, it + 80) }
-        assertEquals(215_500L..388_000L, live(lead, thrice)?.placed)
-        assertEquals(215_500L..388_000L, live(lead, thrice, SeparatedBreak(215_500L..364_000L, 200_080L))?.placed)
+        assertEquals(206_000L..388_000L, live(lead, thrice)?.placed)
+        assertEquals(206_000L..388_000L, live(lead, thrice, SeparatedBreak(215_500L..364_000L, 200_080L))?.placed)
         // Not in a recording.
         assertEquals(emptyList<SeparatedBreak>(), PlacedBreaks.counted(listOf(led), emptyList(), lead, 4_000L, strong = true, place = true))
         // Not where the logo is away from none of its own pictures, to its last black.
@@ -928,12 +948,12 @@ class PlacedBreaksTest {
         val lead8 = pictures("P".repeat(50) + "A".repeat(5) + "L".repeat(8) + "A".repeat(37) + "P".repeat(50))
         val later = SeparatedBreak(217_000L..362_000L, 201_500L)
         assertEquals(later, live(lead8, listOf(201_500L, 217_000L, 237_500L, 258_000L, 280_000L, 300_500L, 331_000L, 362_000L), later))
-        assertEquals(217_000L..388_000L, live(lead8, listOf(201_500L, 217_000L, 237_500L, 258_500L, 280_000L, 300_500L, 331_000L, 362_000L), later)?.placed)
+        assertEquals(206_000L..388_000L, live(lead8, listOf(201_500L, 217_000L, 237_500L, 258_500L, 280_000L, 300_500L, 331_000L, 362_000L), later)?.placed)
         // The logo for 40 s from the second black, longer than a break may show it, and no adverts
         // told after it: not placed, and kept as it is, not dropped.
         val lead10 = pictures("P".repeat(50) + "A".repeat(4) + "L".repeat(10) + "A".repeat(36) + "P".repeat(50))
         assertEquals(led, live(lead10, listOf(200_000L, 215_500L, 246_000L, 276_500L)))
-        assertEquals(215_500L..388_000L, live(lead, listOf(200_000L, 215_500L, 246_000L, 276_500L))?.placed)
+        assertEquals(206_000L..388_000L, live(lead, listOf(200_000L, 215_500L, 246_000L, 276_500L))?.placed)
     }
 
     @Test

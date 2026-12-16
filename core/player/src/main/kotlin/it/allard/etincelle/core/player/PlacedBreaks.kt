@@ -454,7 +454,8 @@ internal object PlacedBreaks {
      * where every break is, but for its sure stretches, which its blacks tell whatever the logo.
      * It begins at its second black, as before that the end of a programme
      * and its credits can pass for its start, or at its first where the pictures have the logo
-     * away about it and from there on (see [begins]), which one learnt weaker than [PLACING_LOGO],
+     * away about it and from there on, or have it only as the programme up to it or as the marks of
+     * advertisers (see [begins]), which one learnt weaker than [PLACING_LOGO],
      * away over some of the programme too, does not tell, or sooner by the channel's screens seen
      * just before it (see screenedStart). Placed surely, it ends no sooner than by those seen after
      * its last black (see screenedEnd). On a channel whose programme can be back
@@ -542,7 +543,8 @@ internal object PlacedBreaks {
     // like it now and then. Nor where the break begins past its second black, one of those ending
     // at ends lying between: no advert follows its first then (see Separators.found). Sooner by the
     // channel's screens, which also begin one before its first black where the pictures between
-    // its first two blacks have the logo (see screenedStart).
+    // its first two blacks have the logo (see screenedStart). Or where some of those pictures have
+    // the logo, an advertiser's mark in its corner (see brandedStart).
     private fun begins(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>): Long {
         if (!slot(s.range.first - s.firstMs) || ends.any { it > s.firstMs + Separators.SAME_MS && it < s.range.first - Separators.SAME_MS }) return s.range.first
         val from = s.firstMs - LATE_MOST_MS
@@ -550,8 +552,31 @@ internal object PlacedBreaks {
         val whole = shown.isNotEmpty() && shown.first().atMs - from <= stepMs && s.range.first - shown.last().atMs < stepMs &&
             shown.zipWithNext().all { (a, b) -> b.atMs - a.atMs <= stepMs }
         val screened = screenedStart(s, pictures, stepMs)
-        if (!whole || !shown.all { it.logo != null && it.gone && it.logo < FAINT }) return screened ?: s.range.first
-        return listOfNotNull(departed(s, pictures, stepMs), screened).filter { it < s.firstMs }.minOrNull() ?: s.firstMs
+        if (!whole || shown.any { it.logo == null }) return screened ?: s.range.first
+        if (shown.all { it.gone && it.logo!! < FAINT }) return listOfNotNull(departed(s, pictures, stepMs), screened).filter { it < s.firstMs }.minOrNull() ?: s.firstMs
+        return screened ?: brandedStart(s, shown) ?: s.range.first
+    }
+
+    // Where a live break begins at its first black or after it (see begins) though some of the
+    // pictures [shown], all read, from LATE_MOST_MS before its first black to its second, have the
+    // channel's logo, FAINT of it or more, or are not without it. Those leading, one after the
+    // other from the first, are the programme: the break begins LATE_MOST_MS after the last of
+    // them, as that one can show the programme up to then, and at its first black at the soonest.
+    // Of those after them, fewer than half may have it, the marks of advertisers in its corner,
+    // and the others must be without it.
+    // Null where it does not, or would not before its second black. Over a week of December 2026
+    // on the seven channels placed so, the 442 breaks that began at their second black for a
+    // picture with the logo were all adverts, trailers and idents between their first two blacks
+    // but one, a cartoon's end credits with the channel's logo on every picture; so 342 of them
+    // begin sooner, 117 minutes in all.
+    private fun brandedStart(s: SeparatedBreak, shown: List<Picture>): Long? {
+        fun logo(p: Picture) = !p.gone || p.logo!! >= FAINT
+        val leading = shown.takeWhile { logo(it) }
+        // After the programme, one with the logo is an advertiser's, before the first black too.
+        val rest = shown.drop(leading.size)
+        if (rest.any { !it.gone && it.logo!! < FAINT } || rest.count { logo(it) } * 2 >= rest.size) return null
+        val begins = leading.lastOrNull()?.let { maxOf(s.firstMs, it.atMs + LATE_MOST_MS) } ?: s.firstMs
+        return begins.takeIf { it < s.range.first }
     }
 
     // Sooner still, a break that begins at its first black or could (see begins), by the first of
