@@ -224,7 +224,13 @@ Les coupures sont trouvées de quatre façons :
   tenu quelques secondes, mais au dernier, ce qui écartait 6 des 316 débuts de la semaine ; elle ne
   finit pas non plus sur un écran que la vignette précédente répète, comme le carton d'une ouverture,
   mais au premier (une fin de moins sur 293), ni jamais au-delà d'un plan fixe de l'émission avant le
-  retour de son logo, et les écrans ne s'apprennent pas sur ce plan. Ces chiffres
+  retour de son logo, et les écrans ne s'apprennent pas sur ce plan. Avant le premier noir, la
+  recherche de ces écrans passe aussi une vignette lue avec le logo entre deux qui en sont sans,
+  comme celle d'une publicité que la lecture du logo confond avec lui ; cette vignette n'est jamais
+  un écran et ne s'apprend pas (99 coupures de plus de la semaine commençaient ainsi plus tôt,
+  40 minutes en tout, toutes dans les publicités, sur le carton de la chaîne ou une
+  bande-annonce, et, par les écrans appris plus loin, 12 finissaient plus tard, près de
+  2 minutes en tout, toutes avant l'émission). Ces chiffres
   supposent toutes les coupures vues : l'appareil n'apprend que de celles qu'il lit, et il lui faut
   plusieurs coupures d'une chaîne pour en reconnaître les écrans. Quand seul
   le logo d'une émission a pu être appris, comme sur M6 dont le logo en filigrane se perd sur un plateau

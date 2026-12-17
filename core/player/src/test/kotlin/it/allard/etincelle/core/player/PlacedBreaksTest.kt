@@ -486,6 +486,18 @@ class PlacedBreaksTest {
         val card = screens(45, 46, 47, base = early)
         assertEquals(shown.copy(placed = 194_000L..380_000L, asked = 388_000L), late(card))
         assertEquals(shown.copy(placed = 198_000L..380_000L, asked = 388_000L), late(card.mapIndexed { i, p -> if (i == 45) p.copy(still = true) else p }))
+        // Past one picture with the logo between the screen and the first black, as an advert's
+        // read like it: not two, nor two in a row, nor one not read.
+        fun stray(c: Char, vararg at: Int, base: List<Picture> = card) = base.mapIndexed { i, p -> if (i in at) pictures(c.toString())[0].copy(atMs = p.atMs) else p }
+        assertEquals(shown.copy(placed = 194_000L..380_000L, asked = 388_000L), late(stray('H', 49)))
+        assertEquals(shown.copy(placed = 194_000L..380_000L, asked = 388_000L), late(stray('L', 52)))
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(stray('H', 49, 51)))
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(stray('H', 48, 49)))
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(stray('U', 49)))
+        // Nor one more than a picture's step from the one before it.
+        assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(stray('H', 49).filter { it.atMs != 192_000L }))
+        // Where that picture follows the screen, the start 10 s after it, as after any.
+        assertEquals(shown.copy(placed = 202_000L..380_000L, asked = 388_000L), late(stray('H', 48, base = screens(47, base = early))))
         // A card held later on does not hold back the first screen.
         assertEquals(shown.copy(placed = 214_000L..380_000L, asked = 388_000L), late(still.mapIndexed { i, p -> if (i == 50) p.copy(still = false) else p }))
         // Also where a picture between its first two blacks has the logo, an advertiser's; without
@@ -528,6 +540,9 @@ class PlacedBreaksTest {
         val shown = SeparatedBreak(231_500L..364_500L, 216_000L)
         val before = (200_000L..216_000L step 4_000L).toList()
         assertEquals(before + (372_000L..396_000L step 4_000L), PlacedBreaks.screens(shown, plain, 4_000L, cut))
+        // Past one picture with the logo before its first black, that one not learnt.
+        val early = pictures("P".repeat(45) + "A".repeat(55) + "P".repeat(50)).mapIndexed { i, p -> if (i == 49) pictures("H")[0].copy(atMs = p.atMs) else p }
+        assertEquals((180_000L..216_000L step 4_000L).filter { it != 196_000L } + (372_000L..396_000L step 4_000L), PlacedBreaks.screens(shown, early, 4_000L, cut))
         // The programme not back yet in the pictures read: not yet.
         assertNull(PlacedBreaks.screens(shown, pictures("P".repeat(50) + "A".repeat(50)), 4_000L, cut))
         // Two minutes after its last black at the most, once the programme is back.

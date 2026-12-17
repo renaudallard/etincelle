@@ -592,7 +592,7 @@ internal object PlacedBreaks {
     // week. Null where none is.
     private fun screenedStart(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long): Long? {
         val run = beforeFirst(s, pictures, stepMs)
-        val first = run.indexOfFirst { it.screen && !it.still }
+        val first = run.indexOfFirst { it.screen && !it.still && without(it) }
         return run.getOrNull(first + 1)?.takeIf { first >= 0 }?.let { it.atMs + LATE_MOST_MS }?.takeIf { it < s.firstMs }
     }
 
@@ -620,18 +620,33 @@ internal object PlacedBreaks {
     internal fun screens(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>): List<Long>? {
         val (after, over) = afterLast(s, pictures, stepMs, ends, placed(s, pictures).toMs ?: return null)
         if (!over) return null
-        return (beforeFirst(s, pictures, stepMs) + after).map { it.atMs }.distinct()
+        return (beforeFirst(s, pictures, stepMs).filter { without(it) } + after).map { it.atMs }.distinct()
     }
 
     // The pictures read without FAINT of the logo, one each stepMs, up to the last at or before the
     // first black of s, within stepMs of it, and no further back than SCREENS_BEFORE_MS: what aired
     // just before its adverts, a card, a jingle, the first advert, trailers. None where that last
-    // one is not so.
+    // one is not so. Past one picture read with FAINT of it or more between two without it, as an
+    // advert's can be, which is then in the run too: never a screen, never learnt (see screens).
+    // On a week of December 2026 that let 99 of 1 280 breaks begin sooner by a screen further
+    // back, 40 minutes in all, every start in adverts, on the channel's card or a trailer; and,
+    // by the screens learnt further back, 12 end later, about 2 minutes in all, each before the
+    // programme.
     private fun beforeFirst(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long): List<Picture> {
         val before = pictures.filter { it.atMs <= s.firstMs && it.atMs >= s.firstMs - SCREENS_BEFORE_MS }
         var i = before.lastIndex
         if (i < 0 || !without(before[i]) || s.firstMs - before[i].atMs > stepMs) return emptyList()
-        while (i > 0 && without(before[i - 1]) && before[i].atMs - before[i - 1].atMs <= stepMs) i--
+        var stray = true
+        while (i > 0 && before[i].atMs - before[i - 1].atMs <= stepMs) {
+            if (without(before[i - 1])) {
+                i--
+            } else if (stray && i > 1 && before[i - 1].logo != null && without(before[i - 2]) && before[i - 1].atMs - before[i - 2].atMs <= stepMs) {
+                stray = false
+                i -= 2
+            } else {
+                break
+            }
+        }
         return before.subList(i, before.size)
     }
 
