@@ -377,9 +377,9 @@ internal object PlacedBreaks {
     // channel's and then one advert's slot, no black between them: the card lasting a whole number
     // of seconds, the gap is a slot and 1 s to CARD_MOST_MS more (on Gulli in December 2026, its PUB
     // card and an advert made 21.48 or 22.48 s). Of the 1281 breaks of seven channels from 1 to 12
-    // December 2026, 171 had no slot between their first two blacks; 47 of them so begin sooner, 18
+    // December 2026, 171 had no slot between their first two blacks; 47 of them so begin sooner, 17
     // minutes in all, every one on the channel's card or adverts, two as a cartoon's end credits
-    // ended there.
+    // ended there; never before the first black (see begins).
     internal fun carded(gapMs: Long): Boolean = (1..CARD_MOST_MS / CARD_STEP_MS).any { slots(gapMs - it * CARD_STEP_MS, 1) }
 
     // Whether the run of pictures with the logo from the first to the last of inside, those of a
@@ -566,14 +566,18 @@ internal object PlacedBreaks {
     // brandedStart).
     private fun begins(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>): Long {
         val gapMs = s.range.first - s.firstMs
-        if (!(slot(gapMs) || carded(gapMs)) || ends.any { it > s.firstMs + Separators.SAME_MS && it < s.range.first - Separators.SAME_MS }) return s.range.first
+        val slotted = slot(gapMs)
+        if (!(slotted || carded(gapMs)) || ends.any { it > s.firstMs + Separators.SAME_MS && it < s.range.first - Separators.SAME_MS }) return s.range.first
         val from = s.firstMs - LATE_MOST_MS
         val shown = pictures.filter { it.atMs > from && it.atMs <= s.range.first }
         val whole = shown.isNotEmpty() && shown.first().atMs - from <= stepMs && s.range.first - shown.last().atMs < stepMs &&
             shown.zipWithNext().all { (a, b) -> b.atMs - a.atMs <= stepMs }
-        val screened = screenedStart(s, pictures, stepMs)
+        // Past a card's slot only, what lies before the first black is the end of the programme as
+        // likely as adverts, without the logo as end credits can be: neither where the logo left
+        // nor the channel's screens move the start before that black (see carded).
+        val screened = screenedStart(s, pictures, stepMs).takeIf { slotted }
         if (!whole || shown.any { it.logo == null }) return screened ?: s.range.first
-        if (shown.all { it.gone && it.logo!! < FAINT }) return listOfNotNull(departed(s, pictures, stepMs), screened).filter { it < s.firstMs }.minOrNull() ?: s.firstMs
+        if (shown.all { it.gone && it.logo!! < FAINT }) return listOfNotNull(departed(s, pictures, stepMs).takeIf { slotted }, screened).filter { it < s.firstMs }.minOrNull() ?: s.firstMs
         return screened ?: brandedStart(s, shown) ?: s.range.first
     }
 

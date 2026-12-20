@@ -486,6 +486,13 @@ class PlacedBreaksTest {
         assertEquals(232_000L..388_000L, live(card, marks(52, 53, 54, 55, 56))?.placed)
         assertEquals(232_000L..388_000L, PlacedBreaks.live(card, plain, 4_000L, true, ends = listOf(210_520L, 221_000L, 232_000L, 368_000L))?.placed)
         assertEquals(232_000L..388_000L, live(card.copy(firstMs = 210_800L), plain)?.placed)
+        // Never before that black: neither where the logo left, 30.5 s before it here, nor a screen
+        // of the channel's before it, as end credits without the logo can lie there; with an
+        // advert's slot from it, both begin it sooner (see the tests above and below).
+        assertEquals(230_500L..388_000L, live(SeparatedBreak(252_980L..368_000L, 230_500L), plain)?.placed)
+        val early = pictures("P".repeat(45) + "A".repeat(55) + "P".repeat(50))
+        val screens = early.mapIndexed { i, p -> if (i in 45..47) p.copy(screen = true) else p }
+        assertEquals(209_020L..388_000L, live(SeparatedBreak(231_500L..368_000L, 209_020L), screens)?.placed)
     }
 
     @Test
