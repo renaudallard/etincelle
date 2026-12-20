@@ -367,8 +367,8 @@ class AdBreaksTest {
         val offered = AdBreaks.guessedBreak(at(19, 1, 0), start, live, listOf(before), listOf(whole), listOf(t(19, 2, 20)..t(19, 3, 19)))!!
         assertFalse(offered.separated)
         assertEquals(offered.startMs to offered.endMs, AdBreaks.guessedBreak(at(19, 1, 0), start, live, listOf(before), listOf(whole))!!.let { it.startMs to it.endMs })
-        // What aired before further from it is not part of it, nor is any of one placed by a logo
-        // learnt faintly.
+        // What aired before 3 s from it is part of it; further from it, not, nor is any of one
+        // placed by a logo learnt faintly.
         assertEquals(at(19, 2, 34), AdBreaks.guessedBreak(at(19, 3, 25), start, live, emptyList(), listOf(whole), listOf(t(19, 2, 30)..t(19, 3, 17)))!!.startMs)
         assertEquals(at(19, 3, 20), AdBreaks.guessedBreak(at(19, 3, 25), start, live, emptyList(), listOf(whole), listOf(t(19, 2, 30)..t(19, 3, 17) - 1))!!.startMs)
         assertEquals(at(19, 3, 20), AdBreaks.guessedBreak(at(19, 3, 25), start, live, emptyList(), listOf(whole.copy(weak = true)), listOf(t(19, 2, 40)..t(19, 3, 19)))!!.startMs)
