@@ -35,7 +35,12 @@ internal object AiredBefore {
     const val ALIKE = 0.85
     const val SHIFT = 2
     const val TRIM_MS = 4_000L
-    const val JOIN_MS = 2_000L
+
+    // How far apart two parts may lie and be one (see [sure]). Replayed on eight runs of M6 and Gulli
+    // in December 2026 (110 breaks), 3 s rather than 2 s skipped 55 s more of adverts and 8 s of the
+    // channel's trailers in 7 breaks, and none of the programme: the nearest piece of it aired
+    // before lay 63 s from what a break held.
+    const val JOIN_MS = 3_000L
     const val LEAST_MS = 10_000L
 
     // The most a gap within a break's blacks may last to be joined (see [sure]): two blocks of

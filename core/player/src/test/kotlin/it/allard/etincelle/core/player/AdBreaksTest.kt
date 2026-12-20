@@ -333,7 +333,7 @@ class AdBreaksTest {
         val whole = told.copy(placed = t(19, 3, 20)..t(19, 7, 12), sure = emptyList())
         val placedOne = AdBreaks.guessedBreak(at(19, 4, 10), start, live, listOf(logo), listOf(whole), listOf(t(19, 4, 0)..t(19, 4, 40)))!!
         assertEquals(at(19, 3, 20) to at(19, 7, 12), placedOne.startMs to placedOne.endMs)
-        // It ends with what aired before and follows on from it, no further than 2 s from it, four
+        // It ends with what aired before and follows on from it, no further than 3 s from it, four
         // seconds in, as where its logo was seen back too soon: there too, and asked as far.
         val on = listOf(t(19, 7, 14)..t(19, 8, 0))
         val going = AdBreaks.guessedBreak(at(19, 4, 10), start, live, listOf(logo), listOf(whole), on)!!
@@ -342,10 +342,11 @@ class AdBreaksTest {
         val past = AdBreaks.guessedBreak(at(19, 7, 30), start, live, listOf(logo), listOf(whole), on)!!
         assertTrue(past.sure && past.separated)
         assertEquals(at(19, 3, 20) to at(19, 7, 56), past.startMs to past.endMs)
-        assertEquals(at(19, 7, 12), AdBreaks.guessedBreak(at(19, 4, 10), start, live, listOf(logo), listOf(whole), listOf(t(19, 7, 15)..t(19, 8, 0)))!!.endMs)
+        assertEquals(at(19, 7, 56), AdBreaks.guessedBreak(at(19, 4, 10), start, live, listOf(logo), listOf(whole), listOf(t(19, 7, 15)..t(19, 8, 0)))!!.endMs)
+        assertEquals(at(19, 7, 12), AdBreaks.guessedBreak(at(19, 4, 10), start, live, listOf(logo), listOf(whole), listOf(t(19, 7, 15) + 1..t(19, 8, 0)))!!.endMs)
         // Not by a logo learnt faintly.
         assertEquals(at(19, 7, 12), AdBreaks.guessedBreak(at(19, 4, 10), start, live, listOf(logo), listOf(whole.copy(weak = true)), on)!!.askedEndMs)
-        // It begins with what aired before and leads into it, no further than 2 s from it, four
+        // It begins with what aired before and leads into it, no further than 3 s from it, four
         // seconds in: an advert before its first blacks. Its id stays, as the break began no later.
         val into = AdBreaks.guessedBreak(at(19, 2, 50), start, live, emptyList(), listOf(whole), listOf(t(19, 2, 40)..t(19, 3, 19)))!!
         assertTrue(into.sure && into.separated && into.skippable)
@@ -368,7 +369,8 @@ class AdBreaksTest {
         assertEquals(offered.startMs to offered.endMs, AdBreaks.guessedBreak(at(19, 1, 0), start, live, listOf(before), listOf(whole))!!.let { it.startMs to it.endMs })
         // What aired before further from it is not part of it, nor is any of one placed by a logo
         // learnt faintly.
-        assertEquals(at(19, 3, 20), AdBreaks.guessedBreak(at(19, 3, 25), start, live, emptyList(), listOf(whole), listOf(t(19, 2, 30)..t(19, 3, 17)))!!.startMs)
+        assertEquals(at(19, 2, 34), AdBreaks.guessedBreak(at(19, 3, 25), start, live, emptyList(), listOf(whole), listOf(t(19, 2, 30)..t(19, 3, 17)))!!.startMs)
+        assertEquals(at(19, 3, 20), AdBreaks.guessedBreak(at(19, 3, 25), start, live, emptyList(), listOf(whole), listOf(t(19, 2, 30)..t(19, 3, 17) - 1))!!.startMs)
         assertEquals(at(19, 3, 20), AdBreaks.guessedBreak(at(19, 3, 25), start, live, emptyList(), listOf(whole.copy(weak = true)), listOf(t(19, 2, 40)..t(19, 3, 19)))!!.startMs)
         val faint = AdBreaks.guessedBreak(at(19, 4, 10), start, live, listOf(logo), listOf(whole.copy(weak = true)), listOf(t(19, 4, 0)..t(19, 4, 40)))!!
         assertTrue(faint.sure)

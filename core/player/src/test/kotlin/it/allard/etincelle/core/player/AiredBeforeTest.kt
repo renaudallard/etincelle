@@ -203,16 +203,18 @@ class AiredBeforeTest {
         // Under ten seconds sure is not worth a seek: 18 s of run is, 17.9 s is not.
         assertEquals(listOf(104_000L..114_000L), AiredBefore.sure(emptyList(), listOf(100_000L..118_000L)))
         assertEquals(emptyList<LongRange>(), AiredBefore.sure(emptyList(), listOf(100_000L..117_900L)))
-        // Two that touch are one, or two seconds apart at the most, as are a run and a chain: the
+        // Two that touch are one, or three seconds apart at the most, as are a run and a chain: the
         // chain's own ends are sure.
         assertEquals(listOf(104_000L..136_000L), AiredBefore.sure(emptyList(), listOf(100_000L..120_000L, 120_000L..140_000L)))
         assertEquals(listOf(104_000L..138_000L), AiredBefore.sure(emptyList(), listOf(100_000L..120_000L, 122_000L..142_000L)))
-        assertEquals(listOf(104_000L..116_000L, 126_100L..138_100L), AiredBefore.sure(emptyList(), listOf(100_000L..120_000L, 122_100L..142_100L)))
+        assertEquals(listOf(104_000L..139_000L), AiredBefore.sure(emptyList(), listOf(100_000L..120_000L, 123_000L..143_000L)))
+        assertEquals(listOf(104_000L..116_000L, 127_100L..139_100L), AiredBefore.sure(emptyList(), listOf(100_000L..120_000L, 123_100L..143_100L)))
         assertEquals(listOf(90_000L..136_000L), AiredBefore.sure(listOf(90_000L..101_000L), listOf(100_000L..140_000L)))
         assertEquals(listOf(104_000L..150_000L), AiredBefore.sure(listOf(139_000L..150_000L), listOf(100_000L..140_000L)))
         assertEquals(listOf(70_000L..136_000L), AiredBefore.sure(listOf(70_000L..98_000L), listOf(100_000L..140_000L)))
+        assertEquals(listOf(70_000L..136_000L), AiredBefore.sure(listOf(70_000L..97_000L), listOf(100_000L..140_000L)))
         // Further apart, each keeps its own.
-        assertEquals(listOf(70_000L..97_000L, 104_000L..136_000L), AiredBefore.sure(listOf(70_000L..97_000L), listOf(100_000L..140_000L)))
+        assertEquals(listOf(70_000L..96_000L, 104_000L..136_000L), AiredBefore.sure(listOf(70_000L..96_000L), listOf(100_000L..140_000L)))
         assertEquals(listOf(10_000L..20_000L), AiredBefore.sure(listOf(10_000L..20_000L), emptyList()))
     }
 

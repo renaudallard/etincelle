@@ -316,18 +316,20 @@ Les coupures sont trouvées de quatre façons :
   d'une émission appris, ou celui de la chaîne trop faiblement) et autour d'elle, d'une minute avant son premier noir
   à trois minutes après son dernier, ce qui a déjà été diffusé est passé sans le demander avec
   **Signalées et presque sûres** : quatre secondes à l'intérieur de chaque bord que rien de sûr ne
-  touche, deux passages séparés de deux secondes au plus n'en faisant qu'un, ou de 30 s au plus entre
+  touche, deux passages séparés de trois secondes au plus n'en faisant qu'un (rejoué sur huit
+  séances de M6 et de Gulli en décembre 2026, 110 coupures, trois secondes au lieu de deux passent
+  55 s de publicité de plus, et rien des émissions), ou de 30 s au plus entre
   le deuxième noir de la coupure et son avant-dernier, sans dépasser la fin que ses vignettes placent (sur M6, une après-midi et une soirée de
   coupures non placées passent ainsi en 40 fois au lieu de 60), de dix secondes au moins, et tant
   qu'il en reste cinq à passer. Devant une coupure placée sans doute possible, ce
   qui précède son début, d'une minute avant son premier noir jusqu'à lui ou jusqu'au deuxième quand
   elle ne commence pas au premier, est lu de même (70 à 100 ko de plus) : ce qui y a déjà été diffusé, à un autre moment que cette coupure,
-  et touche la coupure, à deux secondes près, en fait partie, qui commence alors là, quatre secondes
+  et touche la coupure, à trois secondes près, en fait partie, qui commence alors là, quatre secondes
   à l'intérieur du passage et jamais plus de 45 s avant le premier noir (sur M6, 21 coupures sur 41
   commencent ainsi 25 s plus tôt en général, jusqu'à 41 s) ; ce qui y est reconnu sans la toucher
   est passé comme ailleurs (publicités, carton « publicité », bandes-annonces de la chaîne). Les
   trois minutes qui suivent sa fin placée sont lues de même (190 ko de plus environ) : ce qui y a déjà été diffusé et la
-  touche, à deux secondes près, la prolonge, quand le logo a semblé revenir trop tôt (sur M6, 6
+  touche, à trois secondes près, la prolonge, quand le logo a semblé revenir trop tôt (sur M6, 6
   coupures sur 48 continuaient ainsi de 29 à 114 s, toujours des publicités ou des bandes-annonces de
   la chaîne). Ce qui est retenu l'est par chaîne, sur l'appareil, mais comparé pour toutes ces
   chaînes, 250 000 valeurs au plus en tout, celles de la chaîne regardée d'abord puis les plus récentes
