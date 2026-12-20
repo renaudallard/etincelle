@@ -140,6 +140,11 @@ internal object PlacedBreaks {
     private const val SLOT_SHORT_MS = 90L
     private const val SLOT_LONG_MS = 50L
 
+    // What a card of the channel's before the first advert adds to a slot, a whole number of seconds
+    // up to this (see carded).
+    private const val CARD_MOST_MS = 4_000L
+    private const val CARD_STEP_MS = 1_000L
+
     // A picture shows what is on some seconds after its time, the same on a channel and other on
     // another: 1.9 to 8.3 s on the eight measured in December 2026, by the pictures that fell on a
     // black between two adverts. Between LATE_LEAST_MS and LATE_MOST_MS here.
@@ -358,11 +363,24 @@ internal object PlacedBreaks {
 
     // Whether from one black's end to the next, gapMs later, there is one advert's slot, or two (see
     // SLOT_MS).
-    internal fun slot(gapMs: Long): Boolean = (1..2).any { n ->
+    internal fun slot(gapMs: Long): Boolean = (1..2).any { slots(gapMs, it) }
+
+    // Whether gapMs from one black's end to the next is n adverts' slots in a row, the blacks between
+    // them not found (see SLOT_MS).
+    private fun slots(gapMs: Long, n: Int): Boolean {
         val length = gapMs - n * SLOT_BLACK_MS
         val k = Math.round(length.toDouble() / SLOT_MS)
-        k >= n && k * SLOT_MS <= n * INNER_MS && length - k * SLOT_MS in -SLOT_SHORT_MS..SLOT_LONG_MS
+        return k >= n && k * SLOT_MS <= n * INNER_MS && length - k * SLOT_MS in -SLOT_SHORT_MS..SLOT_LONG_MS
     }
+
+    // Whether from a break's first black to its second, gapMs later, there is a card of the
+    // channel's and then one advert's slot, no black between them: the card lasting a whole number
+    // of seconds, the gap is a slot and 1 s to CARD_MOST_MS more (on Gulli in December 2026, its PUB
+    // card and an advert made 21.48 or 22.48 s). Of the 1281 breaks of seven channels from 1 to 12
+    // December 2026, 171 had no slot between their first two blacks; 47 of them so begin sooner, 18
+    // minutes in all, every one on the channel's card or adverts, two as a cartoon's end credits
+    // ended there.
+    internal fun carded(gapMs: Long): Boolean = (1..CARD_MOST_MS / CARD_STEP_MS).any { slots(gapMs - it * CARD_STEP_MS, 1) }
 
     // Whether the run of pictures with the logo from the first to the last of inside, those of a
     // break, is advertisers' marks by its blacks, each once and in order (see MARKS_AFTER_MS). As a
@@ -531,22 +549,24 @@ internal object PlacedBreaks {
             inside.all { it.logo != null } && inside.zipWithNext().all { (a, b) -> b.atMs - a.atMs <= stepMs }
     }
 
-    // Where a live break placed by its pictures begins: at its second black, or at its first
-    // where from the one to the other there is an advert's slot (see slot), which the end of a
-    // programme between a fade and the adverts is not, and every picture that can show what lies
-    // between them was read without FAINT of the channel's logo: those from LATE_MOST_MS before
-    // the first black, as a picture shows what is on that long after its time at the most, to the
-    // second, none missing at one each stepMs. Of the 772 breaks placed on seven channels over
-    // five days in December 2026, 340 began so, 20 s sooner by the median; all those looked at
-    // were adverts there, and in one with its first two blacks 2 s apart they were those of a
-    // programme's end credits. A show's own logo is not looked at: the corner of an advert scores
-    // like it now and then. Nor where the break begins past its second black, one of those ending
-    // at ends lying between: no advert follows its first then (see Separators.found). Sooner by the
-    // channel's screens, which also begin one before its first black where the pictures between
-    // its first two blacks have the logo (see screenedStart). Or where some of those pictures have
-    // the logo, an advertiser's mark in its corner (see brandedStart).
+    // Where a live break placed by its pictures begins: at its second black, or at its first where
+    // from the one to the other there is an advert's slot (see slot), or a card of the channel's
+    // and one (see carded), which the end of a programme between a fade and the adverts is not, and
+    // every picture that can show what lies between them was read without FAINT of the channel's
+    // logo: those from LATE_MOST_MS before the first black, as a picture shows what is on that long
+    // after its time at the most, to the second, none missing at one each stepMs. Of the 772 breaks
+    // placed on seven channels over five days in December 2026, 340 began so, 20 s sooner by the
+    // median; all those looked at were adverts there, and in one with its first two blacks 2 s
+    // apart they were those of a programme's end credits. A show's own logo is not looked at: the
+    // corner of an advert scores like it now and then. Nor where the break begins past its second
+    // black, one of those ending at ends lying between: no advert follows its first then (see
+    // Separators.found). Sooner by the channel's screens, which also begin one before its first
+    // black where the pictures between its first two blacks have the logo (see screenedStart). Or
+    // where some of those pictures have the logo, an advertiser's mark in its corner (see
+    // brandedStart).
     private fun begins(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>): Long {
-        if (!slot(s.range.first - s.firstMs) || ends.any { it > s.firstMs + Separators.SAME_MS && it < s.range.first - Separators.SAME_MS }) return s.range.first
+        val gapMs = s.range.first - s.firstMs
+        if (!(slot(gapMs) || carded(gapMs)) || ends.any { it > s.firstMs + Separators.SAME_MS && it < s.range.first - Separators.SAME_MS }) return s.range.first
         val from = s.firstMs - LATE_MOST_MS
         val shown = pictures.filter { it.atMs > from && it.atMs <= s.range.first }
         val whole = shown.isNotEmpty() && shown.first().atMs - from <= stepMs && s.range.first - shown.last().atMs < stepMs &&

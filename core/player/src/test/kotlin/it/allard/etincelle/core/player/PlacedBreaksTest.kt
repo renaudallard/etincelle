@@ -358,11 +358,13 @@ class PlacedBreaksTest {
         val ends = listOf(86_200L, 105_680L, 141_640L, 182_600L, 203_080L, 218_560L)
         val found = SeparatedBreak(105_680L..203_080L, 86_200L)
         // By its pictures it ends in the forecast: at 300 s by these shares, at 19:44:32 (288 s)
-        // by the finer ones it was skipped by.
-        assertEquals(105_680L..300_000L, PlacedBreaks.live(found, seen, 4_000L, channel = true, ends = ends)?.placed)
+        // by the finer ones it was skipped by. It begins at its first black, the second 19.48 s
+        // after it, a slot and 4 s as a card and an advert make (see carded): adverts of Google and
+        // Président there.
+        assertEquals(86_200L..300_000L, PlacedBreaks.live(found, seen, 4_000L, channel = true, ends = ends)?.placed)
         // By its last black, 50 s before the forecast's first picture: the last advert, the
         // jingle and the trailers are left, offered as far as that landing.
-        assertEquals(found.copy(placed = 105_680L..218_560L, asked = 300_000L), PlacedBreaks.live(found, seen, 4_000L, channel = true, ends = ends, late = true))
+        assertEquals(found.copy(placed = 86_200L..218_560L, asked = 300_000L), PlacedBreaks.live(found, seen, 4_000L, channel = true, ends = ends, late = true))
     }
 
     @Test
@@ -460,6 +462,30 @@ class PlacedBreaksTest {
         assertEquals(252_000L..388_000L, PlacedBreaks.live(found, plain, 4_000L, channel = true, placing = false)?.placed)
         // Never later than its first black: the logo left 16.5 s before it.
         assertEquals(216_500L..388_000L, live(SeparatedBreak(232_000L..368_000L, 216_500L), plain)?.placed)
+    }
+
+    @Test
+    fun `a card of the channel's and an advert from the first black are as an advert's slot`() {
+        // Gulli on 20 December 2026: a film fades to black, then its PUB card and an advert, 21.48 s
+        // to the next black; 22.48 s on other days. A slot and 1 to 4 s, a card lasting whole seconds.
+        for (gap in listOf(21_480L, 22_480L, 23_480L, 24_480L, 19_480L, 29_480L, 34_480L, 6_480L)) assertTrue("$gap", PlacedBreaks.carded(gap))
+        // As far off as a slot may be, 90 ms short to 50 ms long, and no further.
+        assertTrue(PlacedBreaks.carded(21_410L))
+        assertFalse(PlacedBreaks.carded(21_409L))
+        assertTrue(PlacedBreaks.carded(21_550L))
+        assertFalse(PlacedBreaks.carded(21_551L))
+        // Not a gap off a whole second, nor a card alone, nor more than a card and an advert, nor
+        // the end credits of a programme between two blacks 2 s apart.
+        for (gap in listOf(21_200L, 4_480L, 35_480L, 2_000L)) assertFalse("$gap", PlacedBreaks.carded(gap))
+        // A live break so begins at its first black, the pictures from 10 s before it to its second
+        // without the logo; not where half of them have it, as the end credits of a cartoon do, nor
+        // with a black between, nor with a gap off a whole second.
+        val card = SeparatedBreak(232_000L..368_000L, 210_520L)
+        assertEquals(210_520L..388_000L, live(card, plain)?.placed)
+        fun marks(vararg at: Int) = plain.mapIndexed { i, p -> if (i in at) pictures("P")[0].copy(atMs = p.atMs) else p }
+        assertEquals(232_000L..388_000L, live(card, marks(52, 53, 54, 55, 56))?.placed)
+        assertEquals(232_000L..388_000L, PlacedBreaks.live(card, plain, 4_000L, true, ends = listOf(210_520L, 221_000L, 232_000L, 368_000L))?.placed)
+        assertEquals(232_000L..388_000L, live(card.copy(firstMs = 210_800L), plain)?.placed)
     }
 
     @Test
