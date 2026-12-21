@@ -91,8 +91,8 @@ data class SeparatedBreak(
  * be counted in it: a break runs from the second to the one before the last, which one stray at
  * either end leaves in the adverts, and it can be skipped from the one to the other; from a later
  * one where no advert follows its first, as a programme's end credits on black read as several
- * (see [found]). A black that a segment's edge cuts is split by the next segment's first frame, a
- * key frame, into two parts too short to count: those are joined (see [cut]).
+ * (see [found]). A black that a segment's edge cuts is counted in neither segment, the next one
+ * opening on a key frame, the black's own: the two parts are joined (see [cut]).
  * All times in ms.
  */
 internal object Separators {
@@ -123,11 +123,11 @@ internal object Separators {
     // nothing more was found.
     private val BLACK = 10..20
 
-    // A black's own key frame opening a segment is under the key limit over this (see cut): at 270
-    // lines 163 to 201 bytes of 400, at 540 231 to 434 of 800, at 1080 581 to 683 on M6 and 518 to
-    // 1198 on Gulli of 1200. One over it there is still found at 270 lines, cut the same in each
-    // rendition. Two segments follow each other where one starts within EDGE_JOIN_MS of the other's
-    // end.
+    // A black's own key frame opening a segment is under the key limit over this (see cut): over 20
+    // hours of M6 and Gulli in December 2026, at 270 lines 163 to 207 bytes of 400, at 540 220 to 434
+    // of 800, at 1080 581 to 683 on M6 and 518 to 1198 on Gulli of 1200. One over it there is still
+    // found at 270 lines, cut the same in each rendition. Two segments follow each other where one
+    // starts within EDGE_JOIN_MS of the other's end.
     private const val EDGE_SHARE = 10
     private const val EDGE_JOIN_MS = 50L
 
@@ -205,17 +205,20 @@ internal object Separators {
      * Where a black that the edge between two segments of a rendition cuts ends: the tiny frames
      * [before] ends with, the next segment's own key frame, the tiny frames [after] opens with past
      * it, then the next advert's key frame, as long and as dark on average as a black counted in
-     * one segment (see [ends]), [after] starting at [startMs] where [before] ends; null where they
-     * make none. A segment opens on a key frame, which a black's own is: 163 to 201 bytes at 270
-     * lines on M6 in December 2026, over the tiny limit, so the black was two parts too short to
-     * count, and it is the same in each rendition. Over 20 hours of M6 and Gulli 41 blacks were so
-     * missed, 9.6 %, and of the 55 looked at on the pictures 54 lay in a break, one between a
-     * programme's end credits and the channel's card. At 270 lines alone, placed live by their
-     * pictures over 190 hours of M6, Gulli and Paris Première from 4 to 11 December, one black in
-     * nine more changed what 110 breaks skip unasked: 2.8 hours more over most of them, every new
-     * edge and each run of pictures with the logo in what was added being adverts or the channel's
-     * cards, and 4.3 minutes less over 4. Not where the black ends right at the edge, the next
-     * segment opening on the advert's key frame: a dark scene of a programme did that too.
+     * one segment (see [ends]), with the segment's own key frame in its length but not in its
+     * average, [after] starting at [startMs] where [before] ends; null where they make none. A
+     * segment opens on a key frame, which a black's own is: 163 to 207 bytes at 270 lines on M6 and
+     * Gulli in December 2026, over the tiny limit, so that neither part counted, the first with no
+     * key frame after it in its segment and the second too short, and it is the same in each
+     * rendition. Over 20 hours of M6 and Gulli 41 blacks were so missed by every rendition, 9.6 %;
+     * of those and 14 that 270 lines missed in the 8 hours before, 54 lay in a break on the
+     * pictures, one between a programme's end credits and the channel's card. At 270 lines alone,
+     * placed live by their pictures over 190 hours of M6, Gulli and Paris Première from 4 to 11
+     * December, one black in nine more changed what 110 breaks skip unasked: 2.8 hours more over
+     * most of them, every new edge and each run of pictures with the logo in what was added being
+     * adverts or the channel's cards, and 4.3 minutes less over 4. Not where the black ends right
+     * at the edge, the next segment opening on the advert's key frame: a dark scene of a programme
+     * did that too.
      */
     fun cut(before: Edges, after: Edges, startMs: Long, black: Black): Long? {
         if (before.tail < 1 || after.head < 0 || before.tail + 1 + after.head !in BLACK) return null
