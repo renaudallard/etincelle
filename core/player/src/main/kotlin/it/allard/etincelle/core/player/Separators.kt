@@ -233,6 +233,15 @@ internal object Separators {
     class Read(val startMs: Long, val endMs: Long, val ends: LongArray, val edges: Edges?)
 
     /**
+     * What a segment of a rendition where a black is [black] tells, from [startMs] for
+     * [durationMs], by the sizes of its frames, [sizes].
+     */
+    fun read(sizes: IntArray, startMs: Long, durationMs: Long, black: Black): Read {
+        val frameMs = durationMs.toDouble() / sizes.size
+        return Read(startMs, startMs + durationMs, ends(sizes, startMs, frameMs, black).toLongArray(), edges(sizes, frameMs, black))
+    }
+
+    /**
      * The separators of the segments [read] of a rendition where a black is [black], in order of
      * their start, with those cut by the edge between two of them that follow each other, within
      * [EDGE_JOIN_MS] (see [cut]).
@@ -520,24 +529,21 @@ internal class SeparatorBreaks {
         Separators.found(recorded(read))
     }
 
-    // The separators of a recording's segments [read], by height and start, with those an edge
-    // cuts.
-    private fun recorded(read: Map<Pair<Int, Long>, Separators.Read?>): List<Long> =
-        read.entries.filter { it.value != null }.groupBy({ it.key.first }, { it.value!! }).flatMap { (height, segments) ->
-            Separators.joined(segments.sortedBy { it.startMs }, Separators.BLACKS.getValue(height))
-        }
-
-    // What [segment] tells: where its separators end, and its edges; null when it cannot be read.
-    private fun separators(segment: Segment): Separators.Read? {
-        val sizes = http.frames(segment) ?: return null
-        val black = Separators.BLACKS.getValue(segment.height)
-        val frameMs = segment.durationMs.toDouble() / sizes.size
-        val ends = Separators.ends(sizes, segment.startMs, frameMs, black).toLongArray()
-        return Separators.Read(segment.startMs, segment.startMs + segment.durationMs, ends, Separators.edges(sizes, frameMs, black))
-    }
+    // What [segment] tells (see Separators.read); null when it cannot be read.
+    private fun separators(segment: Segment): Separators.Read? =
+        http.frames(segment)?.let { Separators.read(it, segment.startMs, segment.durationMs, Separators.BLACKS.getValue(segment.height)) }
 
     companion object {
         private const val AT_ONCE = 6
+
+        /**
+         * The separators of a recording's segments [read], by height and start, null where one
+         * could not be read, with those an edge cuts.
+         */
+        internal fun recorded(read: Map<Pair<Int, Long>, Separators.Read?>): List<Long> =
+            read.entries.filter { it.value != null }.groupBy({ it.key.first }, { it.value!! }).flatMap { (height, segments) ->
+                Separators.joined(segments.sortedBy { it.startMs }, Separators.BLACKS.getValue(height))
+            }
 
         // A segment that cannot be read is asked for again at the next looks, TRIES times in all,
         // then AGAIN_MS later, and twice as long after each of the LATER tries that fail: the service

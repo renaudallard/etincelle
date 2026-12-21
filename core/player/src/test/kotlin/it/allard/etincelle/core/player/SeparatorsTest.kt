@@ -161,11 +161,14 @@ class SeparatorsTest {
         val a = Separators.Read(0L, 3840L, longArrayOf(1000L), Separators.edges(before, 40.0, low))
         val b = Separators.Read(3840L, 7680L, longArrayOf(7000L), Separators.edges(after, 40.0, low))
         assertEquals(listOf(1000L, 4080L, 7000L), Separators.joined(listOf(a, b), low))
-        // Not where the two do not follow each other, nor where one could not be read.
-        assertEquals(listOf(1000L, 7000L), Separators.joined(listOf(a, Separators.Read(3900L, 7740L, longArrayOf(7000L), b.edges)), low))
-        assertEquals(listOf(1000L, 7000L), Separators.joined(listOf(a, Separators.Read(3840L, 7680L, longArrayOf(7000L), null)), low))
-        // Within 50 ms they follow each other.
+        // Within 50 ms they follow each other, one starting after the other ends or before.
         assertEquals(listOf(1000L, 4130L, 7000L), Separators.joined(listOf(a, Separators.Read(3890L, 7730L, longArrayOf(7000L), b.edges)), low))
+        assertEquals(listOf(1000L, 4030L, 7000L), Separators.joined(listOf(a, Separators.Read(3790L, 7630L, longArrayOf(7000L), b.edges)), low))
+        // Not where the two do not follow each other, nor where one could not be read.
+        assertEquals(listOf(1000L, 7000L), Separators.joined(listOf(a, Separators.Read(3891L, 7731L, longArrayOf(7000L), b.edges)), low))
+        assertEquals(listOf(1000L, 7000L), Separators.joined(listOf(a, Separators.Read(3789L, 7629L, longArrayOf(7000L), b.edges)), low))
+        assertEquals(listOf(1000L, 7000L), Separators.joined(listOf(a, Separators.Read(3840L, 7680L, longArrayOf(7000L), null)), low))
+        assertEquals(listOf(1000L, 7000L), Separators.joined(listOf(Separators.Read(0L, 3840L, longArrayOf(1000L), null), b), low))
     }
 
     @Test
@@ -178,19 +181,53 @@ class SeparatorsTest {
         assertNull(cut(edge(tail = 3, key = 180, head = 5)))
         assertEquals(3840L + 6 * 40, cut(edge(tail = 14, key = 180, head = 5)))
         assertNull(cut(edge(tail = 15, key = 180, head = 5)))
-        // Dark on average as a black is, and ended by an advert's key frame.
-        assertNull(cut(edge(tail = 6, key = 180, head = 5, tiny = 100)))
+        // Dark on average as a black is, 40 bytes a frame at 270 lines and no more, its own key frame
+        // left out, and ended by an advert's key frame.
+        assertEquals(3840L + 6 * 40, cut(edge(tail = 6, key = 180, head = 5, tiny = 40)))
+        assertNull(cut(edge(tail = 6, key = 180, head = 5, tiny = 41)))
         assertNull(cut(edge(tail = 6, key = 180, head = 5, next = 3000)))
-        // Ten frames of black past the key frame are a black the next segment counts itself.
+        // Up to nine frames of black past the key frame; ten are a black the next segment counts
+        // itself.
+        assertEquals(3840L + 10 * 40, cut(edge(tail = 6, key = 180, head = 9)))
         val low = Separators.BLACKS.getValue(270)
         val (_, after) = edge(tail = 6, key = 180, head = 10)
         assertEquals(listOf(3840L + 11 * 40), Separators.ends(after, 3840L, 40.0, low))
         assertNull(cut(edge(tail = 6, key = 180, head = 10)))
+        // Only a black the edge cuts: not one that opens the segment on its own key frame, with
+        // none of it before the edge.
+        val (_, opens) = edge(tail = 0, key = 180, head = 9)
+        assertTrue(Separators.ends(opens, 3840L, 40.0, low).isEmpty())
+        assertNull(cut(edge(tail = 0, key = 180, head = 9)))
         // Nor a black that ends right at the edge, the next segment opening on the advert's key
         // frame: a dark scene of a programme did that too.
         val (before, _) = edge(tail = 12, key = 180, head = 0)
         val opening = IntArray(96) { if (it % 4 == 0) 2500 else 300 }.also { it[0] = 5600 }
         assertNull(Separators.cut(Separators.edges(before, 40.0, low), Separators.edges(opening, 40.0, low), 3840L, low))
+    }
+
+    @Test
+    fun `what each segment tells is joined by rendition, in order, and not across one not read`() {
+        // A segment's frames tell where it plays from and to, its separators and its edges.
+        val low = Separators.BLACKS.getValue(270)
+        val mid = Separators.BLACKS.getValue(540)
+        val (before, after) = edge(tail = 6, key = 180, head = 5, next = 9000)
+        val a = Separators.read(before, 0L, 3840L, low)
+        val b = Separators.read(after, 3840L, 3840L, low)
+        assertEquals(3840L, a.endMs)
+        assertEquals(7680L, b.endMs)
+        assertEquals(listOf(3840L + 6 * 40), Separators.joined(listOf(a, b), low))
+        // A recording's segments, given in any order: those of each rendition are joined in the
+        // order they play, and not across one that could not be read.
+        val read = linkedMapOf(
+            (540 to 3840L) to Separators.read(after, 3840L, 3840L, mid),
+            (270 to 3840L) to b,
+            (270 to 0L) to a,
+            (540 to 0L) to Separators.read(before, 0L, 3840L, mid),
+            (270 to 7680L) to Separators.read(before, 7680L, 3840L, low),
+            (270 to 11_520L) to null,
+            (270 to 15_360L) to Separators.read(after, 15_360L, 3840L, low),
+        )
+        assertEquals(listOf(4080L, 4080L), SeparatorBreaks.recorded(read).sorted())
     }
 
     // Blacks from first on, each as many seconds after the one before as given, and the half second
