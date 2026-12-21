@@ -141,7 +141,8 @@ internal object PlacedBreaks {
     private const val SLOT_LONG_MS = 50L
 
     // What a card of the channel's before the first advert adds to a slot, a whole number of seconds
-    // up to this (see carded).
+    // up to this: as adverts last multiples of SLOT_MS, a card of any whole number of seconds (see
+    // carded).
     private const val CARD_MOST_MS = 4_000L
     private const val CARD_STEP_MS = 1_000L
 
@@ -376,10 +377,15 @@ internal object PlacedBreaks {
     // Whether from a break's first black to its second, gapMs later, there is a card of the
     // channel's and then one advert's slot, no black between them: the card lasting a whole number
     // of seconds, the gap is a slot and 1 s to CARD_MOST_MS more (on Gulli in December 2026, its PUB
-    // card and an advert made 21.48 or 22.48 s). Of the 1281 breaks of seven channels from 1 to 12
+    // card and an advert made 21.48 or 22.48 s). Adverts lasting multiples of SLOT_MS, that is any
+    // gap of whole seconds and a black from 6.5 to 34.5 s that is no slot: a longer card and a
+    // shorter advert read the same, and so do end credits without the logo that a black cuts, which
+    // only the pictures tell apart (see begins). Of the 1281 breaks of seven channels from 1 to 12
     // December 2026, 171 had no slot between their first two blacks; 47 of them so begin sooner, 17
     // minutes in all, every one on the channel's card or adverts, two as a cartoon's end credits
-    // ended there; never before the first black (see begins).
+    // ended there. Placed by this code over every black of those days, 44 of those and 2 of the 189
+    // breaks placed where the logo is away (see awaySeparated) begin so, all in adverts by the
+    // pictures; none before the first black (see begins).
     internal fun carded(gapMs: Long): Boolean = (1..CARD_MOST_MS / CARD_STEP_MS).any { slots(gapMs - it * CARD_STEP_MS, 1) }
 
     // Whether the run of pictures with the logo from the first to the last of inside, those of a

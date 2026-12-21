@@ -193,9 +193,15 @@ Les coupures sont trouvées de quatre façons :
   noir, la fin d'une émission ou son générique peuvent passer pour le début). Un carton de la chaîne
   durant un nombre entier de secondes, l'écart est alors celui d'une publicité et d'une à quatre
   secondes de plus (sur Gulli en décembre 2026, son carton « pub » et une publicité font 21,48 ou
-  22,48 s) ; du 1er au 12 décembre 2026, 47 des 171 coupures de ces sept chaînes dont les deux
-  premiers noirs n'étaient pas à la durée d'une publicité commencent ainsi plus tôt, 17 minutes en
-  tout, toutes sur le carton de la chaîne ou des publicités. Ni le départ du logo ni les écrans de la
+  22,48 s). Les publicités durant des multiples de 5 s, cela vaut pour tout écart d'un nombre entier
+  de secondes et d'un noir, de 6,5 à 34,5 s, qui n'est pas celui d'une publicité : un carton plus
+  long et une publicité plus courte s'y lisent pareil, de même qu'un générique sans le logo coupé
+  d'un noir, que seules les vignettes distinguent. Du 1er au 12 décembre 2026, 47 des 171 coupures
+  de ces sept chaînes dont les deux premiers noirs n'étaient pas à la durée d'une publicité
+  commencent ainsi plus tôt, 17 minutes en tout, toutes sur le carton de la chaîne ou des
+  publicités ; rejoué avec le code de l'application sur tous les noirs de ces jours, cela donne 44
+  de ces débuts, et 2 parmi les 189 coupures placées là où le logo s'absente, tous dans les
+  publicités. Ni le départ du logo ni les écrans de la
   chaîne ne les font alors commencer avant leur premier noir : ce qui le précède peut être la fin de
   l'émission, le générique sans le logo ; seul ce qui a déjà été diffusé le peut, comme pour toute
   coupure (voir plus bas). Elle commence aussi
