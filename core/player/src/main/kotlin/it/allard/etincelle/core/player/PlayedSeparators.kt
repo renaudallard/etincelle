@@ -116,6 +116,9 @@ class PlayedSeparators : AnalyticsListener {
      */
     internal fun heard(head: ByteArray, height: Int, startMs: Long, lengthMs: Long) {
         val black = Separators.PLAYED[height] ?: return
+        // The header is taken as it is, even where it gives its frames a length no video has (see
+        // Separators.trusted): its blacks only tell where to read, and placed by such a length they
+        // are still within their segment, near the break that the renditions read then find.
         val sizes = Separators.sizes(head)?.takeIf { it.isNotEmpty() } ?: return
         found += Separators.ends(sizes, startMs, lengthMs.toDouble() / sizes.size, black)
         val joined = ArrayList<LongRange>()
