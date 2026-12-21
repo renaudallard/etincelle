@@ -380,12 +380,13 @@ internal object PlacedBreaks {
     // card and an advert made 21.48 or 22.48 s). Adverts lasting multiples of SLOT_MS, that is any
     // gap of whole seconds and a black from 6.5 to 34.5 s that is no slot: a longer card and a
     // shorter advert read the same, and so do end credits without the logo that a black cuts, which
-    // only the pictures tell apart (see begins). Of the 1281 breaks of seven channels from 1 to 12
-    // December 2026, 171 had no slot between their first two blacks; 47 of them so begin sooner, 17
-    // minutes in all, every one on the channel's card or adverts, two as a cartoon's end credits
-    // ended there. Placed by this code over every black of those days, 44 of those and 2 of the 189
-    // breaks placed where the logo is away (see awaySeparated) begin so, all in adverts by the
-    // pictures; none before the first black (see begins).
+    // begins tells apart only where a picture from LATE_MOST_MS before the first black to the
+    // second shows the logo. Of the 1281 breaks of seven channels from 1 to 12 December 2026, 171
+    // had no slot between their first two blacks; 47 of them so begin sooner, 17 minutes in all,
+    // every one on the channel's card or adverts, two as a cartoon's end credits ended there.
+    // Placed by this code over every black of those days, 44 of those and 2 of the 189 breaks
+    // placed where the logo is away (see awaySeparated) begin so, all in adverts by the pictures;
+    // none before the first black (see begins).
     internal fun carded(gapMs: Long): Boolean = (1..CARD_MOST_MS / CARD_STEP_MS).any { slots(gapMs - it * CARD_STEP_MS, 1) }
 
     // Whether the run of pictures with the logo from the first to the last of inside, those of a
@@ -557,10 +558,11 @@ internal object PlacedBreaks {
 
     // Where a live break placed by its pictures begins: at its second black, or at its first where
     // from the one to the other there is an advert's slot (see slot), or a card of the channel's
-    // and one (see carded), which the end of a programme between a fade and the adverts is not, and
-    // every picture that can show what lies between them was read without FAINT of the channel's
-    // logo: those from LATE_MOST_MS before the first black, as a picture shows what is on that long
-    // after its time at the most, to the second, none missing at one each stepMs. Of the 772 breaks
+    // and one (see carded), and every picture that can show what lies between them was read without
+    // FAINT of the channel's logo: those from LATE_MOST_MS before the first black, as a picture
+    // shows what is on that long after its time at the most, to the second, none missing at one
+    // each stepMs. End credits without the logo over all of those pictures, a black cutting them a
+    // card's gap before the next, pass for a card and an advert (see carded). Of the 772 breaks
     // placed on seven channels over five days in December 2026, 340 began so by a slot, before a
     // card was allowed, 20 s sooner by the median; all those looked at were adverts there, and in
     // one with its first two blacks 2 s apart they were those of a programme's end credits. A
