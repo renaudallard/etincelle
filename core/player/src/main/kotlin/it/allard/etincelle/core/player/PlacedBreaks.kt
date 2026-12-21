@@ -474,9 +474,10 @@ internal object PlacedBreaks {
      * and its credits can pass for its start, or at its first where the pictures have the logo
      * away about it and from there on, or have it only as the programme up to it or as the marks of
      * advertisers (see [begins]), which one learnt weaker than [PLACING_LOGO],
-     * away over some of the programme too, does not tell, or sooner by the channel's screens seen
-     * just before it (see screenedStart). Placed surely, it ends no sooner than by those seen after
-     * its last black (see screenedEnd). On a channel whose programme can be back
+     * away over some of the programme too, does not tell, or, its first two blacks an advert's
+     * slot apart, sooner by the channel's screens seen just before it (see screenedStart). Placed
+     * surely, it ends no sooner than by those seen after its last black (see screenedEnd). On a
+     * channel whose programme can be back
      * long before its logo is read ([late], see PlaybackSource.lateLogo), it is placed surely only
      * to the last of its blacks up to there that ends an advert by its length (see [advertEnd]),
      * offered and asked as far as there ([SeparatedBreak.asked]), and placed as by a logo learnt
@@ -555,15 +556,17 @@ internal object PlacedBreaks {
     // every picture that can show what lies between them was read without FAINT of the channel's
     // logo: those from LATE_MOST_MS before the first black, as a picture shows what is on that long
     // after its time at the most, to the second, none missing at one each stepMs. Of the 772 breaks
-    // placed on seven channels over five days in December 2026, 340 began so, 20 s sooner by the
-    // median; all those looked at were adverts there, and in one with its first two blacks 2 s
-    // apart they were those of a programme's end credits. A show's own logo is not looked at: the
+    // placed on seven channels over five days in December 2026, 340 began so by a slot, before a
+    // card was allowed, 20 s sooner by the median; all those looked at were adverts there, and in
+    // one with its first two blacks 2 s apart they were those of a programme's end credits. A
+    // show's own logo is not looked at: the
     // corner of an advert scores like it now and then. Nor where the break begins past its second
     // black, one of those ending at ends lying between: no advert follows its first then (see
-    // Separators.found). Sooner by the channel's screens, which also begin one before its first
-    // black where the pictures between its first two blacks have the logo (see screenedStart). Or
-    // where some of those pictures have the logo, an advertiser's mark in its corner (see
-    // brandedStart).
+    // Separators.found). Where its first two blacks are a slot apart, sooner by the channel's
+    // screens, which also begin one before its first black where the pictures between them have
+    // the logo (see screenedStart), or where the logo left just before it (see departed); past a
+    // card's slot only, at that black at the soonest. Or where some of those pictures have the
+    // logo, an advertiser's mark in its corner (see brandedStart).
     private fun begins(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>): Long {
         val gapMs = s.range.first - s.firstMs
         val slotted = slot(gapMs)
@@ -603,8 +606,9 @@ internal object PlacedBreaks {
         return begins.takeIf { it < s.range.first }
     }
 
-    // Sooner still, a break that begins at its first black or could (see begins), by the first of
-    // the pictures without the logo just before it (see beforeFirst) that is one of the channel's
+    // Sooner still, a break that begins at its first black or could, its first two blacks an
+    // advert's slot apart (see begins), by the first of the pictures without the logo just before
+    // it (see beforeFirst) that is one of the channel's
     // screens (see Picture.screen), its card or jingle, an advert or a trailer seen about two
     // breaks before: whatever the pictures between the first black and the second have, as an
     // advert with a brand in the logo's corner (on Gulli in December 2026, 132 of its 234 breaks of
@@ -699,9 +703,10 @@ internal object PlacedBreaks {
     private fun lastBlack(s: SeparatedBreak, ends: List<Long>): Long =
         once(ends).firstOrNull { it > s.range.last + Separators.SAME_MS } ?: s.range.last
 
-    // Sooner still, a break that begins at its first black, where the channel's logo left at most
-    // DEPARTED_MOST_MS before it: too little for a programme's end credits and the channel's
-    // trailers to come between, only its card or jingle before the adverts and the first of them,
+    // Sooner still, a break that begins at its first black, its first two blacks an advert's slot
+    // apart (see begins), where the channel's logo left at most DEPARTED_MOST_MS before it: too
+    // little for a programme's end credits and the channel's trailers to come between, only its
+    // card or jingle before the adverts and the first of them,
     // as in the middle of a programme. Where it left is the first of the pictures, one each stepMs,
     // read without FAINT of it up to the black (the programme can read under BreakGuess.GONE with
     // the logo on screen, and each such picture taken in would bring the break 4 s sooner), after
