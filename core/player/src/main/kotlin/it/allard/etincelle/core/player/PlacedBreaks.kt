@@ -483,12 +483,11 @@ internal object PlacedBreaks {
      * away over some of the programme too, does not tell, or, its first two blacks an advert's
      * slot apart, sooner by the channel's screens seen just before it (see screenedStart). Placed
      * surely, it ends no sooner than by those seen after its last black (see screenedEnd). On a
-     * channel whose programme can be back
-     * long before its logo is read ([late], see PlaybackSource.lateLogo), it is placed surely only
-     * to the last of its blacks up to there that ends an advert by its length (see [advertEnd]),
-     * offered and asked as far as there ([SeparatedBreak.asked]), and placed as by a logo learnt
-     * faintly where none does; and on, past that advert, over the channel's screens after it and
-     * its own trailers where
+     * channel whose programme can be back long before its logo is read ([late], see
+     * PlaybackSource.lateLogo), it is placed surely only to the last of its blacks up to there that
+     * ends an advert by its length (see [advertEnd]), offered and asked as far as there
+     * ([SeparatedBreak.asked]), and placed as by a logo learnt faintly where none does; and on,
+     * past that advert, over the channel's screens after it and its own trailers where
      * its pictures show its mark on them (see [trailers]), which is then where it ends surely.
      * On one where what lies between two chains is adverts too ([whole],
      * see PlaybackSource.wholeByBlacks), a break not placed surely with a chain told is sure in
@@ -565,14 +564,13 @@ internal object PlacedBreaks {
     // placed on seven channels over five days in December 2026, 340 began so by a slot, before a
     // card was allowed, 20 s sooner by the median; all those looked at were adverts there, and in
     // one with its first two blacks 2 s apart they were those of a programme's end credits. A
-    // show's own logo is not looked at: the
-    // corner of an advert scores like it now and then. Nor where the break begins past its second
-    // black, one of those ending at ends lying between: no advert follows its first then (see
-    // Separators.found). Where its first two blacks are a slot apart, sooner by the channel's
-    // screens, which also begin one before its first black where the pictures between them have
-    // the logo (see screenedStart), or where the logo left just before it (see departed); past a
-    // card's slot only, at that black at the soonest. Or where some of those pictures have the
-    // logo, an advertiser's mark in its corner (see brandedStart).
+    // show's own logo is not looked at: the corner of an advert scores like it now and then. Nor
+    // where the break begins past its second black, one of those ending at ends lying between: no
+    // advert follows its first then (see Separators.found). Where its first two blacks are a slot
+    // apart, sooner by the channel's screens, which also begin one before its first black where the
+    // pictures between them have the logo (see screenedStart), or where the logo left just before
+    // it (see departed); past a card's slot only, at that black at the soonest. Or where some of
+    // those pictures have the logo, an advertiser's mark in its corner (see brandedStart).
     private fun begins(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>): Long {
         val gapMs = s.range.first - s.firstMs
         val slotted = slot(gapMs)
@@ -614,16 +612,15 @@ internal object PlacedBreaks {
 
     // Sooner still, a break that begins at its first black or could, its first two blacks an
     // advert's slot apart (see begins), by the first of the pictures without the logo just before
-    // it (see beforeFirst) that is one of the channel's
-    // screens (see Picture.screen), its card or jingle, an advert or a trailer seen about two
-    // breaks before: whatever the pictures between the first black and the second have, as an
-    // advert with a brand in the logo's corner (on Gulli in December 2026, 132 of its 234 breaks of
-    // a week), the adverts are on from LATE_MOST_MS after the picture after it, as a picture shows
-    // what is on that long after its time at the most. Not the screen's own: one can be the last of
-    // a programme's end credits, the same each day, as on TIJI twice in a week of December 2026,
-    // the channel's trailer in the picture after it. Nor one the next repeats, as the credits' last
-    // card held some seconds can be: the last of them only, which costs 6 of the 316 starts of that
-    // week. Null where none is.
+    // it (see beforeFirst) that is one of the channel's screens (see Picture.screen), its card or
+    // jingle, an advert or a trailer seen about two breaks before: whatever the pictures between
+    // the first black and the second have, as an advert with a brand in the logo's corner (on Gulli
+    // in December 2026, 132 of its 234 breaks of a week), the adverts are on from LATE_MOST_MS
+    // after the picture after it, as a picture shows what is on that long after its time at the
+    // most. Not the screen's own: one can be the last of a programme's end credits, the same each
+    // day, as on TIJI twice in a week of December 2026, the channel's trailer in the picture after
+    // it. Nor one the next repeats, as the credits' last card held some seconds can be: the last of
+    // them only, which costs 6 of the 316 starts of that week. Null where none is.
     private fun screenedStart(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long): Long? {
         val run = beforeFirst(s, pictures, stepMs)
         val first = run.indexOfFirst { it.screen && !it.still && without(it) }
@@ -712,20 +709,19 @@ internal object PlacedBreaks {
     // Sooner still, a break that begins at its first black, its first two blacks an advert's slot
     // apart (see begins), where the channel's logo left at most DEPARTED_MOST_MS before it: too
     // little for a programme's end credits and the channel's trailers to come between, only its
-    // card or jingle before the adverts and the first of them,
-    // as in the middle of a programme. Where it left is the first of the pictures, one each stepMs,
-    // read without FAINT of it up to the black (the programme can read under BreakGuess.GONE with
-    // the logo on screen, and each such picture taken in would bring the break 4 s sooner), after
-    // DEPARTED_BEFORE read without a gap of which DEPARTED_SHOWN at least had it. One with it in
-    // between ends the walk back: passed over, a run of the programme's dark and lit pictures
-    // would be taken in. The logo can be lost in the
-    // programme's last seconds (M6's, drawn see-through, over a bright scene) or taken off for its
-    // credits (Canal J): the break begins DEPARTED_PICTURES pictures after, LATE_MOST_MS more, as a
-    // picture shows what is on that long after its time at the most. Over a week of December 2026
-    // on the seven channels placed so, 311 of 1 280 breaks began sooner so, 6 to 15 s by the median
-    // of each channel; of the 430 looked at by a looser walk, the programme went on two or three
-    // pictures after the logo left in 10 (M6 6, Automoto 3, Canal J's credits once), and in none
-    // past where the break would begin. Null where it does not hold.
+    // card or jingle before the adverts and the first of them, as in the middle of a programme.
+    // Where it left is the first of the pictures, one each stepMs, read without FAINT of it up to
+    // the black (the programme can read under BreakGuess.GONE with the logo on screen, and each
+    // such picture taken in would bring the break 4 s sooner), after DEPARTED_BEFORE read without a
+    // gap of which DEPARTED_SHOWN at least had it. One with it in between ends the walk back:
+    // passed over, a run of the programme's dark and lit pictures would be taken in. The logo can
+    // be lost in the programme's last seconds (M6's, drawn see-through, over a bright scene) or
+    // taken off for its credits (Canal J): the break begins DEPARTED_PICTURES pictures after,
+    // LATE_MOST_MS more, as a picture shows what is on that long after its time at the most. Over a
+    // week of December 2026 on the seven channels placed so, 311 of 1 280 breaks began sooner so, 6
+    // to 15 s by the median of each channel; of the 430 looked at by a looser walk, the programme
+    // went on two or three pictures after the logo left in 10 (M6 6, Automoto 3, Canal J's credits
+    // once), and in none past where the break would begin. Null where it does not hold.
     private fun departed(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long): Long? {
         val before = pictures.filter { it.atMs <= s.firstMs }
         val last = before.lastIndex
