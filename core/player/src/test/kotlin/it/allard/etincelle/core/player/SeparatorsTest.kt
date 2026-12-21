@@ -188,6 +188,8 @@ class SeparatorsTest {
         assertEquals(3840L + 6 * 40, cut(edge(tail = 6, key = 180, head = 5, tiny = 40)))
         assertNull(cut(edge(tail = 6, key = 180, head = 5, tiny = 41)))
         assertNull(cut(edge(tail = 6, key = 180, head = 5, next = 3000)))
+        assertNull(cut(edge(tail = 6, key = 180, head = 5, next = 4000)))
+        assertEquals(3840L + 6 * 40, cut(edge(tail = 6, key = 180, head = 5, next = 4001)))
         // Up to nine frames of black past the key frame; ten are a black the next segment counts
         // itself.
         assertEquals(3840L + 10 * 40, cut(edge(tail = 6, key = 180, head = 9)))
@@ -200,6 +202,16 @@ class SeparatorsTest {
         val (_, opens) = edge(tail = 0, key = 180, head = 9)
         assertTrue(Separators.ends(opens, 3840L, 40.0, low).isEmpty())
         assertNull(cut(edge(tail = 0, key = 180, head = 9)))
+        // A frame of 120 bytes, the tiny limit at 270 lines, is no black's on either side of the edge.
+        val (longer, opens5) = edge(tail = 6, key = 180, head = 5)
+        longer[96 - 7] = 120
+        assertEquals(3840L + 6 * 40, Separators.cut(Separators.edges(longer, 40.0, low), Separators.edges(opens5, 40.0, low), 3840L, low))
+        val (ends6, heavier) = edge(tail = 6, key = 180, head = 5, tiny = 20)
+        heavier[6] = 120
+        heavier[7] = 5600
+        assertNull(Separators.cut(Separators.edges(ends6, 40.0, low), Separators.edges(heavier, 40.0, low), 3840L, low))
+        // Where it ends is counted in the next segment's frames, whatever the length of the first's.
+        assertEquals(3840L + 6 * 20, Separators.cut(Separators.edges(longer, 40.0, low), Separators.edges(opens5, 20.0, low), 3840L, low))
         // Nor a black that ends right at the edge, the next segment opening on the advert's key
         // frame: a dark scene of a programme did that too.
         val (before, _) = edge(tail = 12, key = 180, head = 0)
@@ -234,6 +246,11 @@ class SeparatorsTest {
         // none with another rendition's.
         assertEquals(listOf(4080L), SeparatorBreaks.joined(mapOf(270 to listOf(a, b)), true))
         assertTrue(SeparatorBreaks.joined(mapOf(270 to listOf(a), 540 to listOf(Separators.read(after, 3840L, 3840L, mid))), true).isEmpty())
+        // Each rendition with its own limits: frames of 50 bytes are dark enough for a black at 540
+        // lines, not at 270.
+        val (dim, dimAfter) = edge(tail = 6, key = 180, head = 5, tiny = 50, next = 9000)
+        assertEquals(listOf(4080L), SeparatorBreaks.joined(mapOf(540 to listOf(Separators.read(dim, 0L, 3840L, mid), Separators.read(dimAfter, 3840L, 3840L, mid))), true))
+        assertTrue(SeparatorBreaks.joined(mapOf(270 to listOf(Separators.read(dim, 0L, 3840L, low), Separators.read(dimAfter, 3840L, 3840L, low))), true).isEmpty())
         // On a channel whose blacks so joined were not looked at, only each segment's own.
         val own = mapOf(270 to listOf(Separators.Read(0L, 3840L, longArrayOf(1000L), a.edges), Separators.Read(3840L, 7680L, longArrayOf(7000L), b.edges)))
         assertEquals(listOf(1000L, 4080L, 7000L), SeparatorBreaks.joined(own, true))
