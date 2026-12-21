@@ -18,6 +18,7 @@ import androidx.media3.exoplayer.dash.manifest.DashManifest
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.TreeMap
+import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -90,7 +91,8 @@ data class SeparatedBreak(
  * be counted in it: a break runs from the second to the one before the last, which one stray at
  * either end leaves in the adverts, and it can be skipped from the one to the other; from a later
  * one where no advert follows its first, as a programme's end credits on black read as several
- * (see [found]).
+ * (see [found]). A black that a segment's edge cuts is split by the next segment's first frame, a
+ * key frame, into two parts too short to count: those are joined (see [cut]).
  * All times in ms.
  */
 internal object Separators {
@@ -120,6 +122,14 @@ internal object Separators {
     // made start earlier, end later or appear was in the adverts on the pictures; past 20 frames
     // nothing more was found.
     private val BLACK = 10..20
+
+    // A black's own key frame opening a segment is under the key limit over this (see cut): at 270
+    // lines 163 to 201 bytes of 400, at 540 231 to 434 of 800, at 1080 581 to 683 on M6 and 518 to
+    // 1198 on Gulli of 1200. One over it there is still found at 270 lines, cut the same in each
+    // rendition. Two segments follow each other where one starts within EDGE_JOIN_MS of the other's
+    // end.
+    private const val EDGE_SHARE = 10
+    private const val EDGE_JOIN_MS = 50L
 
     // Two separators this close are the same one, found in two renditions.
     const val SAME_MS = 200L
@@ -155,6 +165,84 @@ internal object Separators {
             if (tiny in BLACK && bytes <= black.mean * tiny && size > black.key) out += startMs + (i * frameMs).roundToLong()
             tiny = 0
             bytes = 0
+        }
+        return out
+    }
+
+    /**
+     * How a segment, its frames [frameMs] long, ends and opens, as far as a black its edge cuts
+     * goes (see [cut]): the tiny frames it ends with, [tail], and their [tailBytes]; and, where it
+     * opens on a frame small enough to be a black's own key frame, under a tenth of the key limit,
+     * then fewer tiny frames than a black and a key frame over the limit, those tiny frames,
+     * [head], and their [headBytes]; [head] is -1 where it does not open so.
+     */
+    class Edges(val tail: Int, val tailBytes: Int, val head: Int, val headBytes: Int, val frameMs: Double)
+
+    /**
+     * The [Edges] of a segment whose frames are [sizes], each [frameMs] long, in a rendition where
+     * a black is [black].
+     */
+    fun edges(sizes: IntArray, frameMs: Double, black: Black): Edges {
+        var tail = 0
+        var tailBytes = 0
+        for (i in sizes.indices.reversed()) {
+            if (sizes[i] !in 0 until black.tiny) break
+            tail++
+            tailBytes += sizes[i]
+        }
+        var head = 0
+        var headBytes = 0
+        for (i in 1 until sizes.size) {
+            if (sizes[i] !in 0 until black.tiny) break
+            head++
+            headBytes += sizes[i]
+        }
+        val opens = sizes.isNotEmpty() && sizes[0] in 0 until black.key / EDGE_SHARE && head < BLACK.first && (sizes.getOrNull(1 + head) ?: 0) > black.key
+        return Edges(tail, tailBytes, if (opens) head else -1, headBytes, frameMs)
+    }
+
+    /**
+     * Where a black that the edge between two segments of a rendition cuts ends: the tiny frames
+     * [before] ends with, the next segment's own key frame, the tiny frames [after] opens with past
+     * it, then the next advert's key frame, as long and as dark on average as a black counted in
+     * one segment (see [ends]), [after] starting at [startMs] where [before] ends; null where they
+     * make none. A segment opens on a key frame, which a black's own is: 163 to 201 bytes at 270
+     * lines on M6 in December 2026, over the tiny limit, so the black was two parts too short to
+     * count, and it is the same in each rendition. Over 20 hours of M6 and Gulli 41 blacks were so
+     * missed, 9.6 %, and of the 55 looked at on the pictures 54 lay in a break, one between a
+     * programme's end credits and the channel's card. At 270 lines alone, placed live by their
+     * pictures over 190 hours of M6, Gulli and Paris Première from 4 to 11 December, one black in
+     * nine more changed what 110 breaks skip unasked: 2.8 hours more over most of them, every new
+     * edge and each run of pictures with the logo in what was added being adverts or the channel's
+     * cards, and 4.3 minutes less over 4. Not where the black ends right at the edge, the next
+     * segment opening on the advert's key frame: a dark scene of a programme did that too.
+     */
+    fun cut(before: Edges, after: Edges, startMs: Long, black: Black): Long? {
+        if (before.tail < 1 || after.head < 0 || before.tail + 1 + after.head !in BLACK) return null
+        if (before.tailBytes + after.headBytes > black.mean * (before.tail + after.head)) return null
+        return startMs + ((1 + after.head) * after.frameMs).roundToLong()
+    }
+
+    /**
+     * What a segment of a rendition, from [startMs] to [endMs], tells: where its separators [ends],
+     * and its [edges], null when it could not be read.
+     */
+    class Read(val startMs: Long, val endMs: Long, val ends: LongArray, val edges: Edges?)
+
+    /**
+     * The separators of the segments [read] of a rendition where a black is [black], in order of
+     * their start, with those cut by the edge between two of them that follow each other, within
+     * [EDGE_JOIN_MS] (see [cut]).
+     */
+    fun joined(read: List<Read>, black: Black): List<Long> {
+        val out = ArrayList<Long>()
+        for ((i, r) in read.withIndex()) {
+            out.addAll(r.ends.asList())
+            val next = read.getOrNull(i + 1) ?: continue
+            if (abs(next.startMs - r.endMs) > EDGE_JOIN_MS) continue
+            val before = r.edges ?: continue
+            val after = next.edges ?: continue
+            cut(before, after, next.startMs, black)?.let { out += it }
         }
         return out
     }
@@ -316,8 +404,8 @@ internal class SeparatorBreaks {
     private var cameMs = 0L
 
     private class Rendition {
-        // The separators of each segment read, by its start (ms since 1970).
-        val read = TreeMap<Long, LongArray>()
+        // What each segment read tells (see Separators.Read), by its start (ms since 1970).
+        val read = TreeMap<Long, Separators.Read>()
 
         // The segments that could not be read, with how many times each was asked for and when last.
         val missed = HashMap<Long, Miss>()
@@ -358,7 +446,7 @@ internal class SeparatorBreaks {
                 }
             wanted.forEach { tried += it.height to it.startMs }
             read(wanted, now)
-            val wider = widened(places, renditions.values.flatMap { of -> of.read.values.flatMap { it.asList() } }, reach)
+            val wider = widened(places, ends(), reach)
             if (wider == places) break
             places = wider
         }
@@ -366,9 +454,12 @@ internal class SeparatorBreaks {
             of.read.headMap(atMs - KEPT_MS).clear()
             of.missed.keys.removeAll { it < atMs - KEPT_MS }
         }
-        val ends = renditions.values.flatMap { of -> of.read.values.flatMap { it.asList() } }
+        val ends = ends()
         Known(Separators.found(ends), ends)
     }
+
+    // The separators of every rendition read, with those a segment's edge cuts.
+    private fun ends(): List<Long> = renditions.flatMap { (height, of) -> Separators.joined(of.read.values.toList(), Separators.BLACKS.getValue(height)) }
 
     // Reads the separators of [wanted] and keeps them. One that cannot be read has none, which ends a
     // break rather than making one, and is asked for again (see [again]).
@@ -376,13 +467,13 @@ internal class SeparatorBreaks {
         if (wanted.isEmpty()) return
         val got = coroutineScope {
             val gate = Semaphore(AT_ONCE)
-            wanted.map { segment -> async { gate.withPermit { ensureActive(); ends(segment) } } }.awaitAll()
+            wanted.map { segment -> async { gate.withPermit { ensureActive(); separators(segment) } } }.awaitAll()
         }
         wanted.forEachIndexed { i, segment ->
             val of = renditions.getValue(segment.height)
-            val ends = got[i]
-            if (ends == null) of.missed[segment.startMs] = Miss((of.missed[segment.startMs]?.times ?: 0) + 1, now) else of.missed.remove(segment.startMs)
-            of.read[segment.startMs] = ends ?: LongArray(0)
+            val read = got[i]
+            if (read == null) of.missed[segment.startMs] = Miss((of.missed[segment.startMs]?.times ?: 0) + 1, now) else of.missed.remove(segment.startMs)
+            of.read[segment.startMs] = read ?: Separators.Read(segment.startMs, segment.startMs + segment.durationMs, LongArray(0), null)
         }
     }
 
@@ -395,8 +486,8 @@ internal class SeparatorBreaks {
         val lengthMs = dash.durationMs
         if (dash.dynamic || lengthMs == C.TIME_UNSET || lengthMs <= 0) return@withLock null
         if (around.isEmpty()) return@withLock emptyList()
-        // What was read of each segment, by its height and start: its blacks, or null.
-        val read = HashMap<Pair<Int, Long>, LongArray?>()
+        // What was read of each segment, by its height and start (see Separators.Read), or null.
+        val read = HashMap<Pair<Int, Long>, Separators.Read?>()
         // As far beyond each place as a run of blacks reaches, so that one across its edge is read
         // whole, then further while one is found near an edge (see [widened]).
         val reach = Separators.WIDE_GAP_MS
@@ -406,31 +497,40 @@ internal class SeparatorBreaks {
             val todo = places.flatMap { place ->
                 (place.first until place.last step SLICE_MS).flatMap { segments(dash, it, minOf(it + SLICE_MS, place.last)) }
             }.distinctBy { it.height to it.startMs }.filter { (it.height to it.startMs) !in read }
-            val got = arrayOfNulls<LongArray>(todo.size)
+            val got = arrayOfNulls<Separators.Read>(todo.size)
             repeat(TRIES) {
                 val missing = todo.indices.filter { got[it] == null }
                 if (missing.isNotEmpty()) {
                     coroutineScope {
                         val gate = Semaphore(AT_ONCE)
-                        missing.map { i -> async { gate.withPermit { ensureActive(); got[i] = ends(todo[i]) } } }.awaitAll()
+                        missing.map { i -> async { gate.withPermit { ensureActive(); got[i] = separators(todo[i]) } } }.awaitAll()
                     }
                 }
             }
             todo.forEachIndexed { i, segment -> read[segment.height to segment.startMs] = got[i] }
-            val wider = widened(places, read.values.filterNotNull().flatMap { it.asList() }, 0L..lengthMs)
+            val wider = widened(places, recorded(read), 0L..lengthMs)
             if (wider == places) break
             places = wider
         }
         if (read.isEmpty()) return@withLock null
         if (read.values.count { it == null } * MISSED_IN > read.size) return@withLock null
-        Separators.found(read.values.filterNotNull().flatMap { it.asList() })
+        Separators.found(recorded(read))
     }
 
-    // Where the separators of [segment] end; null when it cannot be read.
-    private fun ends(segment: Segment): LongArray? {
+    // The separators of a recording's segments [read], by height and start, with those an edge
+    // cuts.
+    private fun recorded(read: Map<Pair<Int, Long>, Separators.Read?>): List<Long> =
+        read.entries.filter { it.value != null }.groupBy({ it.key.first }, { it.value!! }).flatMap { (height, segments) ->
+            Separators.joined(segments.sortedBy { it.startMs }, Separators.BLACKS.getValue(height))
+        }
+
+    // What [segment] tells: where its separators end, and its edges; null when it cannot be read.
+    private fun separators(segment: Segment): Separators.Read? {
         val sizes = http.frames(segment) ?: return null
         val black = Separators.BLACKS.getValue(segment.height)
-        return Separators.ends(sizes, segment.startMs, segment.durationMs.toDouble() / sizes.size, black).toLongArray()
+        val frameMs = segment.durationMs.toDouble() / sizes.size
+        val ends = Separators.ends(sizes, segment.startMs, frameMs, black).toLongArray()
+        return Separators.Read(segment.startMs, segment.startMs + segment.durationMs, ends, Separators.edges(sizes, frameMs, black))
     }
 
     companion object {

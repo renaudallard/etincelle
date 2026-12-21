@@ -127,6 +127,72 @@ class SeparatorsTest {
         assertTrue(Separators.ends(high, 0L, 40.0, Separators.BLACKS.getValue(1080)).isEmpty())
     }
 
+    // Two segments of 96 frames of 40 ms with no black in them, the first from 0 and the second
+    // from 3840: the first to end on [tail] frames of [tiny] bytes, the second to open on a key
+    // frame of [key] bytes, [head] frames of [tiny] bytes and the next advert's key frame of [next]
+    // bytes.
+    private fun edge(tail: Int, key: Int, head: Int, tiny: Int = 34, next: Int = 5600): Pair<IntArray, IntArray> {
+        val before = IntArray(96) { if (it % 4 == 0) 2500 else 300 }
+        for (i in 96 - tail until 96) before[i] = tiny
+        val after = IntArray(96) { if (it % 4 == 0) 2500 else 300 }
+        after[0] = key
+        for (i in 1..head) after[i] = tiny
+        after[1 + head] = next
+        return before to after
+    }
+
+    private fun cut(frames: Pair<IntArray, IntArray>): Long? {
+        val low = Separators.BLACKS.getValue(270)
+        return Separators.cut(Separators.edges(frames.first, 40.0, low), Separators.edges(frames.second, 40.0, low), 3840L, low)
+    }
+
+    @Test
+    fun `a black that a segment's edge cuts is joined across it`() {
+        // A segment ends on six frames of black, the next opens on the black's own key frame, of
+        // 180 bytes as on M6 in December 2026, then five more of black and the next advert's key
+        // frame: neither counts it, as each part is too short, and joined it ends where that advert
+        // begins.
+        val low = Separators.BLACKS.getValue(270)
+        val (before, after) = edge(tail = 6, key = 180, head = 5)
+        assertTrue(Separators.ends(before, 0L, 40.0, low).isEmpty())
+        assertTrue(Separators.ends(after, 3840L, 40.0, low).isEmpty())
+        assertEquals(3840L + 6 * 40, cut(before to after))
+        // So it is among the segments read of a rendition, with their own, in order.
+        val a = Separators.Read(0L, 3840L, longArrayOf(1000L), Separators.edges(before, 40.0, low))
+        val b = Separators.Read(3840L, 7680L, longArrayOf(7000L), Separators.edges(after, 40.0, low))
+        assertEquals(listOf(1000L, 4080L, 7000L), Separators.joined(listOf(a, b), low))
+        // Not where the two do not follow each other, nor where one could not be read.
+        assertEquals(listOf(1000L, 7000L), Separators.joined(listOf(a, Separators.Read(3900L, 7740L, longArrayOf(7000L), b.edges)), low))
+        assertEquals(listOf(1000L, 7000L), Separators.joined(listOf(a, Separators.Read(3840L, 7680L, longArrayOf(7000L), null)), low))
+        // Within 50 ms they follow each other.
+        assertEquals(listOf(1000L, 4130L, 7000L), Separators.joined(listOf(a, Separators.Read(3890L, 7730L, longArrayOf(7000L), b.edges)), low))
+    }
+
+    @Test
+    fun `a black is joined across an edge only as one counted in a segment would be`() {
+        // Its own key frame under a tenth of the key limit, 400 bytes at 270 lines, and no more.
+        assertEquals(3840L + 6 * 40, cut(edge(tail = 6, key = 399, head = 5)))
+        assertNull(cut(edge(tail = 6, key = 400, head = 5)))
+        // From 10 to 20 frames in all, the key frame among them.
+        assertEquals(3840L + 6 * 40, cut(edge(tail = 4, key = 180, head = 5)))
+        assertNull(cut(edge(tail = 3, key = 180, head = 5)))
+        assertEquals(3840L + 6 * 40, cut(edge(tail = 14, key = 180, head = 5)))
+        assertNull(cut(edge(tail = 15, key = 180, head = 5)))
+        // Dark on average as a black is, and ended by an advert's key frame.
+        assertNull(cut(edge(tail = 6, key = 180, head = 5, tiny = 100)))
+        assertNull(cut(edge(tail = 6, key = 180, head = 5, next = 3000)))
+        // Ten frames of black past the key frame are a black the next segment counts itself.
+        val low = Separators.BLACKS.getValue(270)
+        val (_, after) = edge(tail = 6, key = 180, head = 10)
+        assertEquals(listOf(3840L + 11 * 40), Separators.ends(after, 3840L, 40.0, low))
+        assertNull(cut(edge(tail = 6, key = 180, head = 10)))
+        // Nor a black that ends right at the edge, the next segment opening on the advert's key
+        // frame: a dark scene of a programme did that too.
+        val (before, _) = edge(tail = 12, key = 180, head = 0)
+        val opening = IntArray(96) { if (it % 4 == 0) 2500 else 300 }.also { it[0] = 5600 }
+        assertNull(Separators.cut(Separators.edges(before, 40.0, low), Separators.edges(opening, 40.0, low), 3840L, low))
+    }
+
     // Blacks from first on, each as many seconds after the one before as given, and the half second
     // of the black itself: a multiple of 5 s makes an advert's slot.
     private fun seconds(first: Long, vararg gaps: Int): List<Long> = gaps.runningFold(first) { at, gap -> at + gap * 1000L + 500 }
