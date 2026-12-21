@@ -197,7 +197,7 @@ Les coupures sont trouvées de quatre façons :
   de secondes et d'un noir, de 6,5 à 34,5 s, qui n'est pas celui d'une publicité : un carton plus
   long et une publicité plus courte s'y lisent pareil, de même qu'un générique sans le logo coupé
   d'un noir, que les vignettes ne distinguent que si l'une d'elles, de dix secondes avant le premier
-  noir jusqu'au deuxième, montre le logo. Du 1er au 12 décembre 2026, 47 des 171 coupures
+  noir jusqu'au deuxième, montre le logo. Du 1er au 11 décembre 2026, 47 des 171 coupures
   de ces sept chaînes dont les deux premiers noirs n'étaient pas à la durée d'une publicité
   commencent ainsi plus tôt, 17 minutes en tout, toutes sur le carton de la chaîne ou des
   publicités ; rejoué avec le code de l'application sur tous les noirs de ces jours, cela donne 44

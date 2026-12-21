@@ -381,7 +381,7 @@ internal object PlacedBreaks {
     // gap of whole seconds and a black from 6.5 to 34.5 s that is no slot: a longer card and a
     // shorter advert read the same, and so do end credits without the logo that a black cuts, which
     // begins tells apart only where a picture from LATE_MOST_MS before the first black to the
-    // second shows the logo. Of the 1281 breaks of seven channels from 1 to 12 December 2026, 171
+    // second shows the logo. Of the 1 280 breaks of seven channels from 1 to 11 December 2026, 171
     // had no slot between their first two blacks; 47 of them so begin sooner, 17 minutes in all,
     // every one on the channel's card or adverts, two as a cartoon's end credits ended there.
     // Placed by this code over every black of those days, 44 of those and 2 of the 189 breaks
