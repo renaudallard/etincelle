@@ -45,6 +45,9 @@ class PlacedBreaksTest {
 
     private val plain = pictures("P".repeat(50) + "A".repeat(50) + "P".repeat(50))
 
+    // [plain] with the pictures at [at] showing the logo as the programme's do.
+    private fun marks(vararg at: Int) = plain.mapIndexed { i, p -> if (i in at) pictures("P")[0].copy(atMs = p.atMs) else p }
+
     @Test
     fun `a break is placed from where the programme stops to where it comes back`() {
         assertEquals(listOf(200_000L..396_000L), placed(blacks(232, 368, 216), plain))
@@ -390,7 +393,6 @@ class PlacedBreaksTest {
         for (c in "TVW") assertEquals("$c", 216_500L..388_000L, live(found, with(56, c))?.placed)
         // Not where half of the pictures from the programme to the second black have it, or more:
         // the end credits of a cartoon have the channel's logo all through.
-        fun marks(vararg at: Int) = plain.mapIndexed { i, p -> if (i in at) pictures("P")[0].copy(atMs = p.atMs) else p }
         assertEquals(216_500L..388_000L, live(found, marks(55, 56, 57))?.placed)
         assertEquals(232_000L..388_000L, live(found, marks(55, 56, 57, 58))?.placed)
         // A show's own logo there, as the corner of an advert can score, changes nothing.
@@ -482,7 +484,6 @@ class PlacedBreaksTest {
         // with a black between, nor with a gap off a whole second.
         val card = SeparatedBreak(232_000L..368_000L, 210_520L)
         assertEquals(210_520L..388_000L, live(card, plain)?.placed)
-        fun marks(vararg at: Int) = plain.mapIndexed { i, p -> if (i in at) pictures("P")[0].copy(atMs = p.atMs) else p }
         assertEquals(232_000L..388_000L, live(card, marks(52, 53, 54, 55, 56))?.placed)
         assertEquals(232_000L..388_000L, PlacedBreaks.live(card, plain, 4_000L, true, ends = listOf(210_520L, 221_000L, 232_000L, 368_000L))?.placed)
         assertEquals(232_000L..388_000L, live(card.copy(firstMs = 210_800L), plain)?.placed)
