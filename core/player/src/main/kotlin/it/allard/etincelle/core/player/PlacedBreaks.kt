@@ -578,9 +578,9 @@ internal object PlacedBreaks {
         // Past a card's slot only, what lies before the first black is the end of the programme as
         // likely as adverts, without the logo as end credits can be: neither where the logo left
         // nor the channel's screens move the start before that black (see carded).
-        val screened = screenedStart(s, pictures, stepMs).takeIf { slotted }
+        val screened = if (slotted) screenedStart(s, pictures, stepMs) else null
         if (!whole || shown.any { it.logo == null }) return screened ?: s.range.first
-        if (shown.all { it.gone && it.logo!! < FAINT }) return listOfNotNull(departed(s, pictures, stepMs).takeIf { slotted }, screened).filter { it < s.firstMs }.minOrNull() ?: s.firstMs
+        if (shown.all { it.gone && it.logo!! < FAINT }) return listOfNotNull(if (slotted) departed(s, pictures, stepMs) else null, screened).filter { it < s.firstMs }.minOrNull() ?: s.firstMs
         return screened ?: brandedStart(s, shown) ?: s.range.first
     }
 
