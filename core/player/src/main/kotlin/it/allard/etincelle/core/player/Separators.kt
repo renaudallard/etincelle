@@ -126,9 +126,9 @@ internal object Separators {
 
     // A black's own key frame opening a segment is under the key limit over this (see cut): over 20
     // hours of M6 and Gulli in December 2026, at 270 lines 163 to 207 bytes of 400, at 540 220 to 434
-    // of 800, at 1080 581 to 683 on M6 and 518 to 1198 on Gulli of 1200. One over it there is still
-    // found at 270 lines, cut the same in each rendition. Two segments follow each other where one
-    // starts within EDGE_JOIN_MS of the other's end.
+    // of 800, and at 1080 581 to 683 on M6 and 518 to 1198 on Gulli of 1200 but for five of 1222 to
+    // 1334, which 270 and 540 lines found all the same, the black cut the same in each rendition. Two
+    // segments follow each other where one starts within EDGE_JOIN_MS of the other's end.
     private const val EDGE_SHARE = 10
     private const val EDGE_JOIN_MS = 50L
 
@@ -208,7 +208,7 @@ internal object Separators {
      * it, then the next advert's key frame, as long and as dark on average as a black counted in
      * one segment (see [ends]), with the segment's own key frame in its length but not in its
      * average, [after] starting at [startMs] where [before] ends; null where they make none. A
-     * segment opens on a key frame, which a black's own is: 163 to 207 bytes at 270 lines on M6 and
+     * segment opens on a key frame, which a black's own is: 162 to 207 bytes at 270 lines on M6 and
      * Gulli in December 2026, over the tiny limit, so that neither part counted, the first with no
      * key frame after it in its segment and the second too short, and it is the same in each
      * rendition. Over 20 hours of M6 and Gulli 41 blacks were so missed by every rendition, 9.6 %;
