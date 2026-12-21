@@ -124,28 +124,29 @@ Les coupures sont trouvées de quatre façons :
 - **Forme du flux** (groupe RMC, BFMTV, longues coupures de la nuit et coupures d'un seul bloc du
   matin comprises) : exactes.
 - **Noirs entre les publicités** (M6, Gulli, Canal J, TIJI, Paris Première, Automoto, Toute
-  l'Histoire, AB 1) : l'image est chiffrée, mais pas la taille de chaque image, et la demi-seconde de
-  noir entre deux publicités s'y lit, dans trois qualités de la vidéo. Un noir que coupe la limite
-  entre deux segments s'y lit en deux morceaux trop courts, la première image du second segment,
-  l'image clé du noir lui-même, étant trop lourde pour un noir : sur le téléphone et le téléviseur,
-  ils sont réunis quand, avec elle, ils font un noir (du 4 au 11 décembre 2026, sur 190 heures de
-  M6, Gulli et Paris Première à la plus petite qualité seule, un noir sur neuf de plus, qui change
-  ce que 110 coupures passent sans le demander : 2,8 heures de plus pour la plupart, toujours dans
-  les publicités ou les cartons de la chaîne d'après les vignettes, et 4,3 minutes de moins pour 4
-  d'entre elles). Elles sont lues sur huit minutes avant la position au départ, après une coupure
-  passée et après un saut hors de ce que le lecteur a déjà téléchargé, puis seulement là où la vidéo
-  qu'il télécharge montre des noirs, une à deux minutes avant : trois fois moins de données. La
-  coupure va du deuxième noir à l'avant-dernier, ou, sur le téléphone et le téléviseur, quand la
-  durée d'une publicité (un multiple de 5 s, 30 s au plus, plus le noir, ou de deux) ne sépare pas
-  ses deux premiers noirs, du premier noir suivant qu'une telle durée suit, et c'est lui qui est
-  appelé son deuxième noir plus bas : le générique de fin d'une émission sur fond noir se lit comme
-  des noirs (du 1er au 11 décembre 2026, 26 coupures sur 1412 commençaient ainsi dans le générique,
-  de 5 à 42 s avant sa fin, surtout sur Canal J et Automoto ; 45 commencent désormais plus tard, de
-  45 s en général, le carton et les bandes-annonces de la chaîne après le générique restant au
-  bouton, et deux commencent encore dans un générique dont les cartons se suivent à la durée d'une
-  publicité) ; des noirs dont aucun n'est suivi d'une telle durée ne font pas une coupure. Passée
-  avec le bouton, elle va jusqu'où mène celle du logo qui l'entoure, si c'est plus loin (carton de
-  la chaîne, bandes-annonces et parrainage après la dernière publicité). Sur Paris Première, M6,
+  l'Histoire, AB 1) : l'image est chiffrée, mais pas la taille de chaque image, et la demi-seconde
+  de noir entre deux publicités s'y lit, dans trois qualités de la vidéo. Elles sont lues sur huit
+  minutes avant la position au départ, après une coupure passée et après un saut hors de ce que le
+  lecteur a déjà téléchargé, puis seulement là où la vidéo qu'il télécharge montre des noirs, une à
+  deux minutes avant : trois fois moins de données. Un noir que coupe la limite entre deux segments
+  n'est compté dans aucun des deux : le second s'ouvre sur une image clé, celle du noir lui-même,
+  trop lourde pour un noir, et ni le morceau d'avant ni celui d'après ne fait un noir seul. Sur le
+  téléphone et le téléviseur, les deux morceaux sont réunis quand, avec cette image, ils font un
+  noir (du 4 au 11 décembre 2026, sur 190 heures de M6, Gulli et Paris Première à la plus petite
+  qualité seule, un noir sur neuf de plus, qui change ce que 110 coupures passent sans le demander :
+  2,8 heures de plus pour la plupart, toujours dans les publicités ou les cartons de la chaîne
+  d'après les vignettes, et 4,3 minutes de moins pour 4 d'entre elles). La coupure va du deuxième
+  noir à l'avant-dernier, ou, sur le téléphone et le téléviseur, quand la durée d'une publicité (un
+  multiple de 5 s, 30 s au plus, plus le noir, ou de deux) ne sépare pas ses deux premiers noirs, du
+  premier noir suivant qu'une telle durée suit, et c'est lui qui est appelé son deuxième noir plus
+  bas : le générique de fin d'une émission sur fond noir se lit comme des noirs (du 1er au 11
+  décembre 2026, 26 coupures sur 1412 commençaient ainsi dans le générique, de 5 à 42 s avant sa
+  fin, surtout sur Canal J et Automoto ; 45 commencent désormais plus tard, de 45 s en général, le
+  carton et les bandes-annonces de la chaîne après le générique restant au bouton, et deux
+  commencent encore dans un générique dont les cartons se suivent à la durée d'une publicité) ; des
+  noirs dont aucun n'est suivi d'une telle durée ne font pas une coupure. Passée avec le bouton,
+  elle va jusqu'où mène celle du logo qui l'entoure, si c'est plus loin (carton de la chaîne,
+  bandes-annonces et parrainage après la dernière publicité). Sur Paris Première, M6,
   Gulli, Canal J, TIJI, AB 1 et Automoto, elle s'arrête deux vignettes (8 s) avant le retour de
   l'émission d'après les vignettes, une émission pouvant commencer avant que son logo se montre, et
   seulement d'après le logo de la chaîne, celui d'une émission pouvant revenir bien après elle ;
@@ -421,7 +422,7 @@ reprend : le bouton apparaît sur le carton
 mal, comme souvent sur M6, le bouton n'apparaît qu'au deuxième noir et le saut s'arrête deux vignettes
 plus tôt. Toutes les vignettes sont alors lues, et les noirs aussi là où le logo disparaît, et une
 coupure trouvée dans les noirs ne compte pas, même dans une coupure des vignettes ou des sous-titres,
-quand les vignettes montrent l'émission revenue dès son début. Sur un **Chromecast**, c'est le récepteur qui les cherche, de la même façon, et affiche
+quand les vignettes montrent l'émission revenue dès son début. Sur un **Chromecast**, c'est le récepteur qui les cherche, de la même façon, sans réunir toutefois les noirs que coupe la limite entre deux segments, et affiche
 **Passer la pub : OK**.
 
 ### Fiches, séries et épisodes
