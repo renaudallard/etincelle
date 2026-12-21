@@ -228,16 +228,16 @@ internal object Separators {
 
     /**
      * What a segment of a rendition, from [startMs] to [endMs], tells: where its separators [ends],
-     * and its [edges], null when it could not be read or gave no frames.
+     * and its [edges], null when it could not be read or gave no frames; nothing by default.
      */
-    class Read(val startMs: Long, val endMs: Long, val ends: LongArray, val edges: Edges?)
+    class Read(val startMs: Long, val endMs: Long, val ends: LongArray = LongArray(0), val edges: Edges? = null)
 
     /**
      * What a segment of a rendition where a black is [black] tells, from [startMs] for
      * [durationMs], by the sizes of its frames, [sizes]: nothing where there are none.
      */
     fun read(sizes: IntArray, startMs: Long, durationMs: Long, black: Black): Read {
-        if (sizes.isEmpty()) return Read(startMs, startMs + durationMs, LongArray(0), null)
+        if (sizes.isEmpty()) return Read(startMs, startMs + durationMs)
         val frameMs = durationMs.toDouble() / sizes.size
         return Read(startMs, startMs + durationMs, ends(sizes, startMs, frameMs, black).toLongArray(), edges(sizes, frameMs, black))
     }
@@ -498,7 +498,7 @@ internal class SeparatorBreaks {
             val of = renditions.getValue(segment.height)
             val read = got[i]
             if (read == null) of.missed[segment.startMs] = Miss((of.missed[segment.startMs]?.times ?: 0) + 1, now) else of.missed.remove(segment.startMs)
-            of.read[segment.startMs] = read ?: Separators.Read(segment.startMs, segment.startMs + segment.durationMs, LongArray(0), null)
+            of.read[segment.startMs] = read ?: Separators.Read(segment.startMs, segment.startMs + segment.durationMs)
         }
     }
 
