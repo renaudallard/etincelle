@@ -188,14 +188,17 @@ Les coupures sont trouvées de quatre façons :
   avant le premier noir (une vignette montre ce qui passe jusqu'à dix secondes après son heure)
   jusqu'au deuxième, sans qu'il en manque une, sont sans le logo de la chaîne : ce qui passe entre
   deux noirs sans logo, après autant sans lui, est une publicité, comme plus loin dans la coupure
-  (340 des 772 coupures de cinq jours, vingt secondes plus tôt en général ; sinon, avant le deuxième
+  (340 des 772 coupures de cinq jours par la durée d'une publicité, avant que le carton ne compte,
+  vingt secondes plus tôt en général ; sinon, avant le deuxième
   noir, la fin d'une émission ou son générique peuvent passer pour le début). Un carton de la chaîne
   durant un nombre entier de secondes, l'écart est alors celui d'une publicité et d'une à quatre
   secondes de plus (sur Gulli en décembre 2026, son carton « pub » et une publicité font 21,48 ou
   22,48 s) ; du 1er au 12 décembre 2026, 47 des 171 coupures de ces sept chaînes dont les deux
   premiers noirs n'étaient pas à la durée d'une publicité commencent ainsi plus tôt, 17 minutes en
-  tout, toutes sur le carton de la chaîne ou des publicités, jamais avant leur premier noir : ce qui
-  le précède peut alors être la fin de l'émission, le générique sans le logo. Elle commence aussi
+  tout, toutes sur le carton de la chaîne ou des publicités. Ni le départ du logo ni les écrans de la
+  chaîne ne les font alors commencer avant leur premier noir : ce qui le précède peut être la fin de
+  l'émission, le générique sans le logo ; seul ce qui a déjà été diffusé le peut, comme pour toute
+  coupure (voir plus bas). Elle commence aussi
   entre ses deux premiers noirs quand certaines de ces vignettes ont le logo : les premières, à la
   suite, sont l'émission, et la coupure commence dix secondes après la dernière d'entre elles,
   au premier noir au plus tôt ; après elles, moins de la moitié des vignettes jusqu'au deuxième noir
