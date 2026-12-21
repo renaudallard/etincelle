@@ -228,6 +228,10 @@ class SeparatorsTest {
             (270 to 15_360L) to Separators.read(after, 15_360L, 3840L, low),
         )
         assertEquals(listOf(4080L, 4080L), SeparatorBreaks.recorded(read).sorted())
+        // Live, those of each rendition are joined as they are kept, in the order they play, and
+        // none with another rendition's.
+        assertEquals(listOf(4080L), SeparatorBreaks.joined(mapOf(270 to listOf(a, b))))
+        assertTrue(SeparatorBreaks.joined(mapOf(270 to listOf(a), 540 to listOf(Separators.read(after, 3840L, 3840L, mid)))).isEmpty())
     }
 
     @Test
@@ -239,6 +243,12 @@ class SeparatorsTest {
         assertEquals(0, Separators.trusted(frames, 9601L).size)
         assertEquals(384, Separators.trusted(IntArray(384) { 300 }, 3840L).size)
         assertEquals(0, Separators.trusted(IntArray(385) { 300 }, 3840L).size)
+        // So from a segment's header; and none from one cut short or that lists no frame.
+        val header = segment(frames)
+        assertArrayEquals(frames, Separators.frames(header, 3840L))
+        assertEquals(0, Separators.frames(header, 9601L)?.size)
+        assertNull(Separators.frames(header.copyOf(header.size - 30), 3840L))
+        assertNull(Separators.frames(segment(IntArray(0)), 3840L))
         // A segment with none tells nothing, and joins nothing across its edges.
         val low = Separators.BLACKS.getValue(270)
         val (before, _) = edge(tail = 6, key = 180, head = 5)

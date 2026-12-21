@@ -381,6 +381,13 @@ internal object Separators {
     fun trusted(sizes: IntArray, durationMs: Long): IntArray =
         if (sizes.isNotEmpty() && durationMs.toDouble() / sizes.size in FRAME_MS) sizes else IntArray(0)
 
+    /**
+     * The sizes of the frames of a segment [durationMs] long whose first bytes are [d] (see [sizes]),
+     * none where they are not to be trusted (see [trusted]); null when [d] does not hold all of its
+     * first moof, it cannot be read or it lists no frame.
+     */
+    fun frames(d: ByteArray, durationMs: Long): IntArray? = sizes(d)?.takeIf { it.isNotEmpty() }?.let { trusted(it, durationMs) }
+
     // How long a frame of video lasts, in ms: from 100 a second to 10.
     private val FRAME_MS = 10.0..100.0
 
@@ -484,7 +491,7 @@ internal class SeparatorBreaks {
     }
 
     // The separators of every rendition read, with those a segment's edge cuts.
-    private fun ends(): List<Long> = renditions.flatMap { (height, of) -> Separators.joined(of.read.values.toList(), Separators.BLACKS.getValue(height)) }
+    private fun ends(): List<Long> = joined(renditions.mapValues { (_, of) -> of.read.values.toList() })
 
     // Reads the separators of [wanted] and keeps them. One that cannot be read has none, which ends a
     // break rather than making one, and is asked for again (see [again]).
@@ -554,9 +561,14 @@ internal class SeparatorBreaks {
          * could not be read, with those an edge cuts.
          */
         internal fun recorded(read: Map<Pair<Int, Long>, Separators.Read?>): List<Long> =
-            read.entries.filter { it.value != null }.groupBy({ it.key.first }, { it.value!! }).flatMap { (height, segments) ->
-                Separators.joined(segments.sortedBy { it.startMs }, Separators.BLACKS.getValue(height))
-            }
+            joined(read.entries.filter { it.value != null }.groupBy({ it.key.first }, { it.value!! }).mapValues { (_, segments) -> segments.sortedBy { it.startMs } })
+
+        /**
+         * The separators of the segments [read] of each rendition, by its height, in the order they
+         * play, with those an edge cuts (see Separators.joined).
+         */
+        internal fun joined(read: Map<Int, List<Separators.Read>>): List<Long> =
+            read.flatMap { (height, segments) -> Separators.joined(segments, Separators.BLACKS.getValue(height)) }
 
         // A segment that cannot be read is asked for again at the next looks, TRIES times in all,
         // then AGAIN_MS later, and twice as long after each of the LATER tries that fail: the service
@@ -729,7 +741,7 @@ internal fun DataSource.Factory.frames(segment: Segment): IntArray? {
     var bytes = fetch(HEAD_BYTES) ?: return null
     val end = Separators.moofEnd(bytes) ?: return null
     if (end > bytes.size) bytes = fetch(end) ?: return null
-    return Separators.sizes(bytes)?.takeIf { it.isNotEmpty() }?.let { Separators.trusted(it, segment.durationMs) }
+    return Separators.frames(bytes, segment.durationMs)
 }
 
 // Nothing is looked for this close to the live point: a break goes on for minutes, and there would
