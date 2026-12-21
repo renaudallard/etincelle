@@ -598,10 +598,10 @@ internal object PlacedBreaks {
     // Of those after them, fewer than half may have it, the marks of advertisers in its corner,
     // and the others must be without it.
     // Null where it does not, or would not before its second black. Over a week of December 2026
-    // on the seven channels placed so, the 442 breaks that began at their second black for a
-    // picture with the logo were all adverts, trailers and idents between their first two blacks
-    // but one, a cartoon's end credits with the channel's logo on every picture; so 342 of them
-    // begin sooner, 117 minutes in all.
+    // on the seven channels placed so, before a card's gap counted (see carded), the 442 breaks
+    // that began at their second black for a picture with the logo were all adverts, trailers and
+    // idents between their first two blacks but one, a cartoon's end credits with the channel's
+    // logo on every picture; so 342 of them begin sooner, 117 minutes in all.
     private fun brandedStart(s: SeparatedBreak, shown: List<Picture>): Long? {
         fun logo(p: Picture) = !p.gone || p.logo!! >= FAINT
         val leading = shown.takeWhile { logo(it) }

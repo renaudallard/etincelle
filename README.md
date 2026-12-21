@@ -208,15 +208,15 @@ Les coupures sont trouvées de quatre façons :
   entre ses deux premiers noirs quand certaines de ces vignettes ont le logo : les premières, à la
   suite, sont l'émission, et la coupure commence dix secondes après la dernière d'entre elles,
   au premier noir au plus tôt ; après elles, moins de la moitié des vignettes jusqu'au deuxième noir
-  peuvent l'avoir, la marque d'un annonceur dans son coin, les autres étant sans lui. Des 442
-  coupures d'une semaine de décembre 2026 qui commençaient au deuxième noir pour une vignette avec le
-  logo, toutes avaient entre leurs deux premiers noirs des publicités, des bandes-annonces ou un
-  habillage de la chaîne, sauf une, le générique de fin d'un dessin animé avec le logo de la chaîne
-  sur chaque vignette ; 342 commencent ainsi plus tôt, près de deux heures par semaine. Quand toutes
-  ces vignettes sont sans le logo, elle commence plus tôt encore si le logo de la chaîne, vu sur
-  quatre au moins des six vignettes d'avant, est parti 45 s au
-  plus avant ce premier noir, le temps du carton de la chaîne et d'une publicité seulement, comme au
-  milieu d'une émission : trois vignettes après son départ, plus dix secondes, car les dernières
+  peuvent l'avoir, la marque d'un annonceur dans son coin, les autres étant sans lui. Avant que le
+  carton ne compte, des 442 coupures d'une semaine de décembre 2026 qui commençaient au deuxième
+  noir pour une vignette avec le logo, toutes avaient entre leurs deux premiers noirs des
+  publicités, des bandes-annonces ou un habillage de la chaîne, sauf une, le générique de fin d'un
+  dessin animé avec le logo de la chaîne sur chaque vignette ; 342 commencent ainsi plus tôt, près
+  de deux heures par semaine. Quand toutes ces vignettes sont sans le logo, elle commence plus tôt
+  encore si le logo de la chaîne, vu sur quatre au moins des six vignettes d'avant, est parti 45 s
+  au plus avant ce premier noir, le temps du carton de la chaîne et d'une publicité seulement, comme
+  au milieu d'une émission : trois vignettes après son départ, plus dix secondes, car les dernières
   secondes d'une émission ou son générique peuvent passer sans le logo (311 des 1 280 coupures d'une
   semaine de décembre 2026 sur ces sept chaînes, de 6 à 15 s plus tôt selon la chaîne). Elle apprend
   aussi ce que la chaîne montre autour de ses coupures : la loi impose de séparer la publicité de
@@ -328,32 +328,34 @@ Les coupures sont trouvées de quatre façons :
   **Signalées et presque sûres** : quatre secondes à l'intérieur de chaque bord que rien de sûr ne
   touche, deux passages séparés de trois secondes au plus n'en faisant qu'un (rejoué sur huit
   séances de M6 et de Gulli en décembre 2026, 110 coupures, trois secondes au lieu de deux passent
-  55 s de publicité de plus, et rien des émissions), ou de 30 s au plus entre
-  le deuxième noir de la coupure et son avant-dernier, sans dépasser la fin que ses vignettes placent (sur M6, une après-midi et une soirée de
-  coupures non placées passent ainsi en 40 fois au lieu de 60), de dix secondes au moins, et tant
-  qu'il en reste cinq à passer. Devant une coupure placée sans doute possible, ce
-  qui précède son début, d'une minute avant son premier noir jusqu'à lui ou jusqu'au deuxième quand
-  elle ne commence pas au premier, est lu de même (70 à 100 ko de plus) : ce qui y a déjà été diffusé, à un autre moment que cette coupure,
-  et touche la coupure, à trois secondes près, en fait partie, qui commence alors là, quatre secondes
-  à l'intérieur du passage et jamais plus de 45 s avant le premier noir (sur M6, 21 coupures sur 41
-  commencent ainsi 25 s plus tôt en général, jusqu'à 41 s) ; ce qui y est reconnu sans la toucher
-  est passé comme ailleurs (publicités, carton « publicité », bandes-annonces de la chaîne). Les
-  trois minutes qui suivent sa fin placée sont lues de même (190 ko de plus environ) : ce qui y a déjà été diffusé et la
-  touche, à trois secondes près, la prolonge, quand le logo a semblé revenir trop tôt (sur M6, 6
-  coupures sur 48 continuaient ainsi de 29 à 114 s, toujours des publicités ou des bandes-annonces de
-  la chaîne). Ce qui est retenu l'est par chaîne, sur l'appareil, mais comparé pour toutes ces
-  chaînes, 250 000 valeurs au plus en tout, celles de la chaîne regardée d'abord puis les plus récentes
-  des autres, et ne sert que trois jours (le fichier
-  d'une chaîne qui n'a rien appris depuis trois jours est supprimé à la lecture suivante, en différé,
-  d'une de ces chaînes, ou de W9, 6ter, CSTAR, L'Équipe et T18 avec **Signalées et presque sûres** ou **Toutes**), jamais comparé à la diffusion même de la coupure : cela sert dès les
-  premières coupures regardées sur l'une de ces chaînes, et de plus en plus ensuite. Sur W9, 6ter,
-  CSTAR, L'Équipe et T18, qui n'ont pas de noirs entre leurs publicités en direct mais diffusent beaucoup des mêmes,
-  ce que l'appareil a retenu de celles-ci est cherché de même autour des coupures devinées par le logo,
-  d'une minute
-  avant son départ à une minute après son retour (seulement avant son départ et autour de son retour
-  avec **Toutes**, qui les passe en entier) : ce qui y a déjà été diffusé est passé sans le demander
-  avec **Signalées et presque sûres**, morceau par morceau, ou, dans une coupure que le logo désigne
-  sans doute possible, jusqu'à sa fin à partir de sa première publicité déjà vue, et avec **Toutes**
+  55 s de publicité de plus et 8 s de bandes-annonces de la chaîne, sur 7 coupures, et rien des
+  émissions), ou de 30 s au plus entre le deuxième noir de la coupure et son avant-dernier, sans
+  dépasser la fin que ses vignettes placent (sur M6, une après-midi et une soirée de coupures non
+  placées passent ainsi en 40 fois au lieu de 60), de dix secondes au moins, et tant qu'il en reste
+  cinq à passer. Devant une coupure placée sans doute possible, ce qui précède son début, d'une
+  minute avant son premier noir jusqu'à lui ou jusqu'au deuxième quand elle ne commence pas au
+  premier, est lu de même (70 à 100 ko de plus) : ce qui y a déjà été diffusé, à un autre moment que
+  cette coupure, et touche la coupure, à trois secondes près, en fait partie, qui commence alors là,
+  quatre secondes à l'intérieur du passage et jamais plus de 45 s avant le premier noir (sur M6, à
+  deux secondes près, 21 coupures sur 41 commençaient ainsi 25 s plus tôt en général, jusqu'à 41 s)
+  ; ce qui y est reconnu sans la toucher est passé comme ailleurs (publicités, carton « publicité »,
+  bandes-annonces de la chaîne). Les trois minutes qui suivent sa fin placée sont lues de même (190
+  ko de plus environ) : ce qui y a déjà été diffusé et la touche, à trois secondes près, la
+  prolonge, quand le logo a semblé revenir trop tôt (sur M6, à deux secondes près, 6 coupures sur 48
+  continuaient ainsi de 29 à 114 s, toujours des publicités ou des bandes-annonces de la chaîne). Ce
+  qui est retenu l'est par chaîne, sur l'appareil, mais comparé pour toutes ces chaînes, 250 000
+  valeurs au plus en tout, celles de la chaîne regardée d'abord puis les plus récentes des autres,
+  et ne sert que trois jours (le fichier d'une chaîne qui n'a rien appris depuis trois jours est
+  supprimé à la lecture suivante, en différé, d'une de ces chaînes, ou de W9, 6ter, CSTAR, L'Équipe
+  et T18 avec **Signalées et presque sûres** ou **Toutes**), jamais comparé à la diffusion même de
+  la coupure : cela sert dès les premières coupures regardées sur l'une de ces chaînes, et de plus
+  en plus ensuite. Sur W9, 6ter, CSTAR, L'Équipe et T18, qui n'ont pas de noirs entre leurs
+  publicités en direct mais diffusent beaucoup des mêmes, ce que l'appareil a retenu de celles-ci
+  est cherché de même autour des coupures devinées par le logo, d'une minute avant son départ à une
+  minute après son retour (seulement avant son départ et autour de son retour avec **Toutes**, qui
+  les passe en entier) : ce qui y a déjà été diffusé est passé sans le demander avec **Signalées et
+  presque sûres**, morceau par morceau, ou, dans une coupure que le logo désigne sans doute
+  possible, jusqu'à sa fin à partir de sa première publicité déjà vue, et avec **Toutes**
   autour des coupures que ce réglage passe déjà en entier ; rien n'en est lu avec les autres réglages,
   ni sur un Chromecast. La comparaison se poursuit presque sans pause tant qu'il en reste devant la
   lecture, pour finir avant qu'elle y arrive, et sur ces cinq chaînes, comme sur les trois ci-dessous, la coupure est alors cherchée
