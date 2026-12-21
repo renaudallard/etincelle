@@ -466,11 +466,12 @@ class AdBreaks {
         // The break [s], [placed] surely, with what [aired] before, the channel's own [trailers]
         // after that, and AiredBefore.sure joins to it:
         // from its first moment sure, an advert or a card of the channel aired again before its
-        // first blacks (on M6 in December 2026, in 21 breaks of 41, 25 s sooner by the median and
-        // up to 41 s; all of them adverts there), no sooner than SEPARATED_LEAD_MS before its first
-        // black, where it began at the earliest (one gone back into after that is left to the
-        // button), to its last, adverts and trailers its logo was seen back before (on M6, 6 breaks
-        // of 48 went on 29 to 114 s past it, all of it adverts or the channel's trailers and cards).
+        // first blacks (on M6 in December 2026, joined at 2 s, in 21 breaks of 41, 25 s sooner by
+        // the median and up to 41 s; all of them adverts there), no sooner than SEPARATED_LEAD_MS
+        // before its first black, where it began at the earliest (one gone back into after that is
+        // left to the button), to its last, adverts and trailers its logo was seen back before (on
+        // M6, joined at 2 s, 6 breaks of 48 went on 29 to 114 s past it, all of it adverts or the
+        // channel's trailers and cards).
         private fun ledInto(s: SeparatedBreak, placed: LongRange, aired: List<LongRange>, trailers: List<LongRange>): LongRange {
             val joined = AiredBefore.sure(listOf(placed) + trailers, aired).firstOrNull { placed.first in it } ?: placed
             return maxOf(joined.first, s.firstMs - SEPARATED_LEAD_MS)..maxOf(joined.last, placed.last)
