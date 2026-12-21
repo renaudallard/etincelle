@@ -92,7 +92,8 @@ data class SeparatedBreak(
  * either end leaves in the adverts, and it can be skipped from the one to the other; from a later
  * one where no advert follows its first, as a programme's end credits on black read as several
  * (see [found]). A black that a segment's edge cuts is counted in neither segment, the next one
- * opening on a key frame, the black's own: the two parts are joined (see [cut]).
+ * opening on a key frame, the black's own: the two parts are joined (see [cut]) on the channels
+ * where those so joined were looked at (see PlaybackSource.edgeJoined).
  * All times in ms.
  */
 internal object Separators {
@@ -419,9 +420,10 @@ internal class Segment(val startMs: Long, val durationMs: Long, val uri: Uri, va
  * Reads the separators of the live stream around the playhead (see [Separators]), from the first
  * bytes of each segment of the video renditions [Separators.BLACKS] lists, and gives the breaks they
  * make: behind the playhead where it comes, then about those the player finds in what it downloads
- * itself (see [planned]). One instance per stream watched; calls to [around] are taken one at a time.
+ * itself (see [planned]), with the blacks a segment's edge cuts where [edgeJoined] (see
+ * Separators.cut). One instance per stream watched; calls to [around] are taken one at a time.
  */
-internal class SeparatorBreaks {
+internal class SeparatorBreaks(private val edgeJoined: Boolean) {
     private val http = DefaultHttpDataSource.Factory()
     private val lock = Mutex()
 
@@ -491,7 +493,7 @@ internal class SeparatorBreaks {
     }
 
     // The separators of every rendition read, with those a segment's edge cuts.
-    private fun ends(): List<Long> = joined(renditions.mapValues { (_, of) -> of.read.values.toList() })
+    private fun ends(): List<Long> = joined(renditions.mapValues { (_, of) -> of.read.values.toList() }, edgeJoined)
 
     // Reads the separators of [wanted] and keeps them. One that cannot be read has none, which ends a
     // break rather than making one, and is asked for again (see [again]).
@@ -540,13 +542,13 @@ internal class SeparatorBreaks {
                 }
             }
             todo.forEachIndexed { i, segment -> read[segment.height to segment.startMs] = got[i] }
-            val wider = widened(places, recorded(read), 0L..lengthMs)
+            val wider = widened(places, recorded(read, edgeJoined), 0L..lengthMs)
             if (wider == places) break
             places = wider
         }
         if (read.isEmpty()) return@withLock null
         if (read.values.count { it == null } * MISSED_IN > read.size) return@withLock null
-        Separators.found(recorded(read))
+        Separators.found(recorded(read, edgeJoined))
     }
 
     // What [segment] tells (see Separators.read); null when it cannot be read.
@@ -558,17 +560,17 @@ internal class SeparatorBreaks {
 
         /**
          * The separators of a recording's segments [read], by height and start, null where one
-         * could not be read, with those an edge cuts.
+         * could not be read, with those an edge cuts where [edges].
          */
-        internal fun recorded(read: Map<Pair<Int, Long>, Separators.Read?>): List<Long> =
-            joined(read.entries.filter { it.value != null }.groupBy({ it.key.first }, { it.value!! }).mapValues { (_, segments) -> segments.sortedBy { it.startMs } })
+        internal fun recorded(read: Map<Pair<Int, Long>, Separators.Read?>, edges: Boolean): List<Long> =
+            joined(read.entries.filter { it.value != null }.groupBy({ it.key.first }, { it.value!! }).mapValues { (_, segments) -> segments.sortedBy { it.startMs } }, edges)
 
         /**
          * The separators of the segments [read] of each rendition, by its height, in the order they
-         * play, with those an edge cuts (see Separators.joined).
+         * play, with those an edge cuts where [edges] (see Separators.joined).
          */
-        internal fun joined(read: Map<Int, List<Separators.Read>>): List<Long> =
-            read.flatMap { (height, segments) -> Separators.joined(segments, Separators.BLACKS.getValue(height)) }
+        internal fun joined(read: Map<Int, List<Separators.Read>>, edges: Boolean): List<Long> =
+            read.flatMap { (height, segments) -> if (edges) Separators.joined(segments, Separators.BLACKS.getValue(height)) else segments.flatMap { it.ends.asList() } }
 
         // A segment that cannot be read is asked for again at the next looks, TRIES times in all,
         // then AGAIN_MS later, and twice as long after each of the LATER tries that fail: the service
@@ -753,11 +755,12 @@ private const val LOOK_EVERY_MS = 4_000L
  * Has this skipper follow the separators of the live stream [player] plays (see [SeparatorBreaks]):
  * while it is watched behind the live point, the breaks around the playhead are kept up to date, for
  * [AdSkipper.tick] to skip or offer, read about those [played] finds in what the player downloads
- * itself when given. Only for a channel that has them: see PlaybackSource.separatedBreaks. Never
- * returns; to be cancelled with the screen.
+ * itself when given, with the blacks a segment's edge cuts where [edgeJoined] (see
+ * PlaybackSource.edgeJoined). Only for a channel that has them: see PlaybackSource.separatedBreaks.
+ * Never returns; to be cancelled with the screen.
  */
-suspend fun AdSkipper.followSeparators(player: Player, window: Timeline.Window, played: PlayedSeparators? = null) {
-    val breaks = SeparatorBreaks()
+suspend fun AdSkipper.followSeparators(player: Player, window: Timeline.Window, played: PlayedSeparators?, edgeJoined: Boolean) {
+    val breaks = SeparatorBreaks(edgeJoined)
     // The manifest last seen and when it came: its newest segment ends that much further on by now.
     var seen: DashManifest? = null
     var cameMs = 0L

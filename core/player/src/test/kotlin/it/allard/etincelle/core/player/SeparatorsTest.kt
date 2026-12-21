@@ -5,6 +5,8 @@ package it.allard.etincelle.core.player
 
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import it.allard.etincelle.core.model.DrmSpec
+import it.allard.etincelle.core.model.PlaybackSource
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import org.junit.Assert.assertArrayEquals
@@ -227,11 +229,33 @@ class SeparatorsTest {
             (270 to 11_520L) to null,
             (270 to 15_360L) to Separators.read(after, 15_360L, 3840L, low),
         )
-        assertEquals(listOf(4080L, 4080L), SeparatorBreaks.recorded(read).sorted())
+        assertEquals(listOf(4080L, 4080L), SeparatorBreaks.recorded(read, true).sorted())
         // Live, those of each rendition are joined as they are kept, in the order they play, and
         // none with another rendition's.
-        assertEquals(listOf(4080L), SeparatorBreaks.joined(mapOf(270 to listOf(a, b))))
-        assertTrue(SeparatorBreaks.joined(mapOf(270 to listOf(a), 540 to listOf(Separators.read(after, 3840L, 3840L, mid)))).isEmpty())
+        assertEquals(listOf(4080L), SeparatorBreaks.joined(mapOf(270 to listOf(a, b)), true))
+        assertTrue(SeparatorBreaks.joined(mapOf(270 to listOf(a), 540 to listOf(Separators.read(after, 3840L, 3840L, mid))), true).isEmpty())
+        // On a channel whose blacks so joined were not looked at, only each segment's own.
+        val own = mapOf(270 to listOf(Separators.Read(0L, 3840L, longArrayOf(1000L), a.edges), Separators.Read(3840L, 7680L, longArrayOf(7000L), b.edges)))
+        assertEquals(listOf(1000L, 4080L, 7000L), SeparatorBreaks.joined(own, true))
+        assertEquals(listOf(1000L, 7000L), SeparatorBreaks.joined(own, false))
+        assertTrue(SeparatorBreaks.recorded(read, false).isEmpty())
+    }
+
+    @Test
+    fun `a black an edge cuts is joined on M6, Gulli and Paris Premiere only, live and in recordings`() {
+        fun live(channel: String) = PlaybackSource("https://x/m.mpd", DrmSpec.None, isLive = true, originChannelId = channel)
+        fun recording(channel: String) = PlaybackSource("https://x/m.mpd", DrmSpec.None, isLive = false, originRecordingAssetId = "REC_1", recordingChannelId = channel)
+        for (channel in listOf("600045", "600058", "600021")) {
+            assertTrue(live(channel).edgeJoined)
+            assertTrue(recording(channel).edgeJoined)
+        }
+        // Not yet on the other channels with blacks.
+        for (channel in listOf("600137", "600138", "600027", "600052", "600006")) {
+            assertTrue(live(channel).separatedBreaks)
+            assertFalse(live(channel).edgeJoined)
+            assertFalse(recording(channel).edgeJoined)
+        }
+        assertFalse(PlaybackSource("https://x/m.mpd", DrmSpec.None, isLive = false, resumeKey = "VOD_1").edgeJoined)
     }
 
     @Test

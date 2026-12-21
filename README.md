@@ -131,7 +131,8 @@ Les coupures sont trouvées de quatre façons :
   deux minutes avant : trois fois moins de données. Un noir que coupe la limite entre deux segments
   n'est compté dans aucun des deux : le second s'ouvre sur une image clé, celle du noir lui-même,
   trop lourde pour un noir, et ni le morceau d'avant ni celui d'après ne fait un noir seul. Sur le
-  téléphone et le téléviseur, les deux morceaux sont réunis quand, avec cette image, ils font un
+  téléphone et le téléviseur, sur M6, Gulli et Paris Première, les seules chaînes où ces noirs ont
+  été regardés sur les vignettes, les deux morceaux sont réunis quand, avec cette image, ils font un
   noir (du 4 au 11 décembre 2026, sur 190 heures de M6, Gulli et Paris Première à la plus petite
   qualité seule, un noir sur neuf de plus, qui change ce que 110 coupures passent sans le demander :
   2,8 heures de plus pour la plupart, toujours dans les publicités ou les cartons de la chaîne

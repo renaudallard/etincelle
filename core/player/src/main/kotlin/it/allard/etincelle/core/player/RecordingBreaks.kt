@@ -83,10 +83,11 @@ object RecordingBreaks {
 
     /**
      * What a recording's playback answer says of it that its search needs: its [sheets] of pictures
-     * when its stream has none, and whether its pictures [place] its breaks (see
-     * PlaybackSource.placedBreaks).
+     * when its stream has none, whether its pictures [place] its breaks (see
+     * PlaybackSource.placedBreaks), and whether a black its segments' edges cut is joined across them,
+     * [edges] (see PlaybackSource.edgeJoined).
      */
-    class Asked(val sheets: PictureSheets?, val place: Boolean)
+    class Asked(val sheets: PictureSheets?, val place: Boolean, val edges: Boolean)
 
     // What its pictures and captions give: its guessed breaks, its pictures within it (see
     // [PlacedBreaks]), stepMs apart, and whether its logo is strong.
@@ -102,7 +103,7 @@ object RecordingBreaks {
         if (places.isEmpty()) {
             emptyList()
         } else {
-            SeparatorBreaks().recording(manifest, places)?.let { PlacedBreaks.counted(it, found.guesses, pictures, found.stepMs, found.strong, asked.place) }
+            SeparatorBreaks(asked.edges).recording(manifest, places)?.let { PlacedBreaks.counted(it, found.guesses, pictures, found.stepMs, found.strong, asked.place) }
         }
     }
 
@@ -395,7 +396,7 @@ private fun recordingOf(player: Player): String? =
 // What the source of the recording [player] plays asks of its search.
 private fun askedOf(player: Player): RecordingBreaks.Asked {
     val source = player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource
-    return RecordingBreaks.Asked(source?.recordingSheets, source?.placedBreaks == true)
+    return RecordingBreaks.Asked(source?.recordingSheets, source?.placedBreaks == true, source?.edgeJoined == true)
 }
 
 // The manifest of the recording [key], once [player] has it. A cast player has none, and never will:

@@ -1246,7 +1246,7 @@ private fun TvPlayerSurface(
     // And on the channels that have them, in the blacks between their adverts.
     LaunchedEffect(source, lifecycle) {
         if (!source.separatedBreaks) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followSeparators(player, Timeline.Window(), played) }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { adSkipper.followSeparators(player, Timeline.Window(), played, source.edgeJoined) }
     }
     // And, where the pictures place those, what the channel airs again: learnt from the breaks they
     // place, kept from one viewing to the next; on a channel whose breaks by the logo are read

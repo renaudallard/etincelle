@@ -92,6 +92,14 @@ data class PlaybackSource(
         get() = isLive && originChannelId in SEPARATED_CHANNELS
 
     /**
+     * Whether a black between two adverts that the edge between two segments cuts in two is joined
+     * across it, live or in a recording, only on the channels where the blacks so joined were looked
+     * at on the pictures.
+     */
+    val edgeJoined: Boolean
+        get() = (if (isLive) originChannelId else recordingChannelId) in EDGE_JOINED_CHANNELS
+
+    /**
      * Whether the breaks by the blacks between the adverts are placed by the pictures, only on the
      * channels where every edge so placed was checked: a recording's from where the programme stops
      * to where it comes back, a live channel's to two pictures before it comes back, by the channel's
@@ -157,6 +165,13 @@ private val TAIL_CHANNELS = setOf("600046", "600036", "600040", "600067", "60000
 // between two adverts, every break of two samples of each found by them and skipped within the
 // adverts in November 2026. Not W9 or 6ter, whose breaks have none.
 private val SEPARATED_CHANNELS = setOf("600045", "600058", "600137", "600138", "600021", "600027", "600052", "600006")
+
+// M6, Gulli and Paris Première: a black that a segment's edge cuts is joined across it, as every
+// break edge it moved on their pictures in December 2026, 138 of them, was in the adverts or the
+// channel's cards. Not yet the other channels with blacks, whose blacks so joined were not looked at:
+// on three of them such a black's own key frame reached 368 to 390 bytes at 270 lines in November,
+// near the limit of 400, against at most 207 here.
+private val EDGE_JOINED_CHANNELS = setOf("600045", "600058", "600021")
 
 // Paris Première, M6 and T18: every break of their recordings in November 2026 placed by the pictures
 // was right, by eye, on the cards before and after the adverts. Not TFX, whose programme comes back
