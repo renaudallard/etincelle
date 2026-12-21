@@ -230,6 +230,25 @@ class SeparatorsTest {
         assertEquals(listOf(4080L, 4080L), SeparatorBreaks.recorded(read).sorted())
     }
 
+    @Test
+    fun `a header that gives its frames a length no video has gives none`() {
+        // From 100 frames a second to 10: a segment of 3.84 s holds 39 to 384 of them.
+        val frames = IntArray(96) { 300 }
+        assertArrayEquals(frames, Separators.trusted(frames, 3840L))
+        assertArrayEquals(frames, Separators.trusted(frames, 9600L))
+        assertEquals(0, Separators.trusted(frames, 9601L).size)
+        assertEquals(384, Separators.trusted(IntArray(384) { 300 }, 3840L).size)
+        assertEquals(0, Separators.trusted(IntArray(385) { 300 }, 3840L).size)
+        // A segment with none tells nothing, and joins nothing across its edges.
+        val low = Separators.BLACKS.getValue(270)
+        val (before, _) = edge(tail = 6, key = 180, head = 5)
+        val none = Separators.read(IntArray(0), 3840L, 3840L, low)
+        assertEquals(7680L, none.endMs)
+        assertTrue(none.ends.isEmpty())
+        assertNull(none.edges)
+        assertTrue(Separators.joined(listOf(Separators.read(before, 0L, 3840L, low), none), low).isEmpty())
+    }
+
     // Blacks from first on, each as many seconds after the one before as given, and the half second
     // of the black itself: a multiple of 5 s makes an advert's slot.
     private fun seconds(first: Long, vararg gaps: Int): List<Long> = gaps.runningFold(first) { at, gap -> at + gap * 1000L + 500 }

@@ -228,15 +228,16 @@ internal object Separators {
 
     /**
      * What a segment of a rendition, from [startMs] to [endMs], tells: where its separators [ends],
-     * and its [edges], null when it could not be read.
+     * and its [edges], null when it could not be read or gave no frames.
      */
     class Read(val startMs: Long, val endMs: Long, val ends: LongArray, val edges: Edges?)
 
     /**
      * What a segment of a rendition where a black is [black] tells, from [startMs] for
-     * [durationMs], by the sizes of its frames, [sizes].
+     * [durationMs], by the sizes of its frames, [sizes]: nothing where there are none.
      */
     fun read(sizes: IntArray, startMs: Long, durationMs: Long, black: Black): Read {
+        if (sizes.isEmpty()) return Read(startMs, startMs + durationMs, LongArray(0), null)
         val frameMs = durationMs.toDouble() / sizes.size
         return Read(startMs, startMs + durationMs, ends(sizes, startMs, frameMs, black).toLongArray(), edges(sizes, frameMs, black))
     }
@@ -370,6 +371,18 @@ internal object Separators {
         }
         return out.toIntArray()
     }
+
+    /**
+     * The sizes of a segment's frames, [sizes], as its header gives them, over [durationMs]: none
+     * where that gives them a length no video has, as a stream is not trusted to say how many there
+     * are. A segment in two fragments would pass, its frames taken for 80 ms at 25 a second: on M6
+     * and Gulli in December 2026 each header gave all of them, 40 ms each in every rendition.
+     */
+    fun trusted(sizes: IntArray, durationMs: Long): IntArray =
+        if (sizes.isNotEmpty() && durationMs.toDouble() / sizes.size in FRAME_MS) sizes else IntArray(0)
+
+    // How long a frame of video lasts, in ms: from 100 a second to 10.
+    private val FRAME_MS = 10.0..100.0
 
     private class Box(val type: String, val from: Int, val to: Int)
 
@@ -699,7 +712,10 @@ internal class SeparatorBreaks {
 // channels in November 2026; more is read when it is longer.
 private const val HEAD_BYTES = 4096
 
-/** The sizes of the frames of [segment], from its header alone; null when it cannot be read. */
+/**
+ * The sizes of the frames of [segment], from its header alone, none where it gives them a length no
+ * video has (see Separators.trusted); null when it cannot be read.
+ */
 internal fun DataSource.Factory.frames(segment: Segment): IntArray? {
     fun fetch(length: Int): ByteArray? = try {
         val spec = DataSpec.Builder().setUri(segment.uri).setPosition(segment.offset).setLength(length.toLong()).build()
@@ -713,7 +729,7 @@ internal fun DataSource.Factory.frames(segment: Segment): IntArray? {
     var bytes = fetch(HEAD_BYTES) ?: return null
     val end = Separators.moofEnd(bytes) ?: return null
     if (end > bytes.size) bytes = fetch(end) ?: return null
-    return Separators.sizes(bytes)?.takeIf { it.isNotEmpty() }
+    return Separators.sizes(bytes)?.takeIf { it.isNotEmpty() }?.let { Separators.trusted(it, segment.durationMs) }
 }
 
 // Nothing is looked for this close to the live point: a break goes on for minutes, and there would
