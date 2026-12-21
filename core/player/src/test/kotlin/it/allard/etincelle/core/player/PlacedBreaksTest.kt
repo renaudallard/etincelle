@@ -483,8 +483,9 @@ class PlacedBreaksTest {
         // Not a gap off a whole second, nor a card alone, nor more than a card and an advert, nor
         // the end credits of a programme between two blacks 2 s apart.
         for (gap in listOf(21_200L, 4_480L, 35_480L, 2_000L)) assertFalse("$gap", PlacedBreaks.carded(gap))
-        // Nor a slot and half a second: a card lasts whole seconds.
-        assertFalse(PlacedBreaks.carded(20_980L))
+        // Nor a slot and a second and a half, no slot either: a card lasts whole seconds.
+        assertFalse(PlacedBreaks.slot(21_980L))
+        assertFalse(PlacedBreaks.carded(21_980L))
         // A live break so begins at its first black, the pictures from 10 s before it to its second
         // without the logo; not where half of them have it, as the end credits of a cartoon do, nor
         // with a black between, nor with a gap off a whole second.
