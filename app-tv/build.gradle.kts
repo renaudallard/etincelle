@@ -24,8 +24,8 @@ android {
         applicationId = "it.allard.etincelle.tv"
         minSdk = 24
         targetSdk = 36
-        versionCode = 141
-        versionName = "2026.12.27"
+        versionCode = 142
+        versionName = "2026.12.28"
     }
 
     signingConfigs {
