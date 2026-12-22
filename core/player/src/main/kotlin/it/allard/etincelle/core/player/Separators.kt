@@ -208,7 +208,7 @@ internal object Separators {
      * it, then the next advert's key frame, as long and as dark on average as a black counted in
      * one segment (see [ends]), with the segment's own key frame in its length but not in its
      * average, [after] starting at [startMs] where [before] ends; null where they make none. A
-     * segment opens on a key frame, which a black's own is: 162 to 207 bytes at 270 lines on M6 and
+     * segment opens on a key frame, which a black's own is: 162 to 213 bytes at 270 lines on M6 and
      * Gulli in December 2026, over the tiny limit, so that neither part counted, the first with no
      * key frame after it in its segment and the second too short, and it is the same in each
      * rendition. Over 20 hours of M6 and Gulli 41 blacks were so missed by every rendition, 9.6 %;

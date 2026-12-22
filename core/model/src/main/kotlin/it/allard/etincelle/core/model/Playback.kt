@@ -170,7 +170,7 @@ private val SEPARATED_CHANNELS = setOf("600045", "600058", "600137", "600138", "
 // break edge it moved on their pictures in December 2026, 138 of them, was in the adverts or the
 // channel's cards. Not yet the other channels with blacks, whose blacks so joined were not looked at:
 // on three of them such a black's own key frame reached 368 to 390 bytes at 270 lines in November,
-// near the limit of 400, against at most 207 here.
+// near the limit of 400, against at most 205 on M6, Gulli and Paris Première then.
 private val EDGE_JOINED_CHANNELS = setOf("600045", "600058", "600021")
 
 // Paris Première, M6 and T18: every break of their recordings in November 2026 placed by the pictures
