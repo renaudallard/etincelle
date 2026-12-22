@@ -152,8 +152,8 @@ class SeparatorsTest {
     fun `a black that a segment's edge cuts is joined across it`() {
         // A segment ends on six frames of black, the next opens on the black's own key frame, of
         // 180 bytes as on M6 in December 2026, then five more of black and the next advert's key
-        // frame: neither counts it, as each part is too short, and joined it ends where that advert
-        // begins.
+        // frame: neither counts it, the first part with no key frame after it in its segment and the
+        // second too short, and joined it ends where that advert begins.
         val low = Separators.BLACKS.getValue(270)
         val (before, after) = edge(tail = 6, key = 180, head = 5)
         assertTrue(Separators.ends(before, 0L, 40.0, low).isEmpty())
