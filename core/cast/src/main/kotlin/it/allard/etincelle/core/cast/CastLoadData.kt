@@ -101,6 +101,9 @@ internal object CastLoadData {
             // Whether the breaks by those blacks are placed by the pictures, live or recorded, as this
             // app does (PlacedBreaks).
             if (source?.placedBreaks == true) put("placed_breaks", true)
+            // Whether a black that the edge between two segments cuts is joined across it there, live
+            // or recorded, as this app does (Separators.cut).
+            if (source?.edgeJoined == true) put("edge_joined", true)
             // A recording, which has ad breaks to look for, as a replay does not; and the service's
             // sheets of its pictures where its stream has none, as this app does (RecordingBreaks).
             if (source?.originRecordingAssetId != null) {
