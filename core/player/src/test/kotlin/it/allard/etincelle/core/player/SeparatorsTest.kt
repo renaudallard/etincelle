@@ -259,7 +259,7 @@ class SeparatorsTest {
     }
 
     @Test
-    fun `a black an edge cuts is joined on M6, Gulli and Paris Premiere only, live and in recordings`() {
+    fun `only the playback sources of M6, Gulli and Paris Premiere ask for a black an edge cuts to be joined, live or recorded`() {
         fun live(channel: String) = PlaybackSource("https://x/m.mpd", DrmSpec.None, isLive = true, originChannelId = channel)
         fun recording(channel: String) = PlaybackSource("https://x/m.mpd", DrmSpec.None, isLive = false, originRecordingAssetId = "REC_1", recordingChannelId = channel)
         for (channel in listOf("600045", "600058", "600021")) {
