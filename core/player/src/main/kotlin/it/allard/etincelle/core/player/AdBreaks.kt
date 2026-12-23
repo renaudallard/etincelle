@@ -360,9 +360,9 @@ class AdBreaks {
             // Placed, a break runs from its second black as far as a break by the logo is concerned,
             // even when it begins at its first (see from, below).
             val spans = separated.map { it.copy(range = it.adverts) }
-            // A break by the logo runs into one by the blacks only once placed: the blacks' own end
-            // may lie in the programme.
-            val placed = spans.filter { it.placed != null }.map { it.range }
+            // A break by the logo is skipped unasked on into one by the blacks only once placed
+            // surely: the blacks' own end may lie in the programme, and so may one not so placed.
+            val placed = spans.filter { it.placed != null && !it.weak }.map { it.range }
             // One placed begins and ends where its pictures say, and placed surely with what aired
             // before and leads into it or follows on from it.
             fun from(s: SeparatedBreak) = s.placed?.let { if (s.weak) it.first else ledInto(s, it, aired, trailers).first } ?: s.range.first

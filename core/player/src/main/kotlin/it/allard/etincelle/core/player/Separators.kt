@@ -40,8 +40,9 @@ import kotlinx.coroutines.withContext
  * [PlacedBreaks]): in a recording from where the programme stops, live from its second separator,
  * its first where the pictures have the logo away between the two, or a later one after another
  * break (see PlacedBreaks.parted), to where the programme comes back, two pictures sooner live or
- * with a faint logo. [weak] where they place it by a logo learnt too faintly to skip it unasked as
- * a sure one (see PlacedBreaks.live), or where its blacks do not tell where it begins after another.
+ * with a faint logo. [weak] where they place it but not surely enough to be skipped unasked: by a
+ * logo learnt too faintly, where a show's logo stays on over it (see PlacedBreaks.live), or where
+ * its blacks do not tell where it begins after another.
  * [sure], of one not placed surely, live (not placed yet, read by a show's own logo or by the
  * channel's where it is seen long only past its blacks, or by a logo learnt faintly): the
  * stretches of it that its blacks alone tell are adverts (see PlacedBreaks.live), skipped unasked

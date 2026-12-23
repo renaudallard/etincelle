@@ -310,7 +310,14 @@ Les coupures sont trouvées de quatre façons :
   que le retour y soit trouvé, comme une météo sur M6, ce retour n'étant vu que huit minutes après
   la dernière publicité), la coupure est gardée sans être placée : le bouton la propose, et seules
   ses suites de publicités, vérifiées comme sous le logo d'une émission, sont passées sans le
-  demander. En direct, une coupure dont les
+  demander. Le logo de la chaîne peut aussi se perdre sur des images claires alors que celui de
+  l'émission y reste (sur M6, dont le logo est translucide, environ 200 fois en 178 heures de
+  décembre 2026, de 36 s à plus de trois minutes ; les 14 regardées étaient toutes dans une
+  émission) : en direct, sur le téléphone et le téléviseur, ce que ce dernier couvre plus de 32 s
+  d'affilée n'est donc pas passé sans le demander d'après les vignettes et les noirs, et la coupure
+  ne commence pas avant son premier noir tant qu'il est là, même perdu sur une ou deux vignettes de
+  suite, ni avant le deuxième s'il y est encore après ; le bouton, lui, la passe en entier.
+  En direct, une coupure dont les
   vignettes gardent le logo plus de 24 s après son deuxième noir n'est tenue pour presque sûre que si
   ses noirs, du premier à celui qui suit ces vignettes, trois au moins, sont chacun à la durée d'une
   publicité du précédent : des publicités qui ouvrent la coupure avec une marque au coin du logo, et

@@ -354,6 +354,30 @@ internal object PlacedBreaks {
         return most
     }
 
+    // Whether a show's logo read beside the channel's is on in range that is on longer than INNER_MS
+    // in all, before range and after it too, no more than dark pictures in a row lacking it: the
+    // programme's, where the channel's can be lost (M6's, drawn see-through, over light scenes some
+    // 200 times in 178 hours of December 2026, for 36 to 204 s; the 14 looked at were all programme).
+    // Over what would be skipped each picture must have it (dark 0): the legal notices of food adverts
+    // lie where M6's shows draw theirs, and with one allowed without it in between, up to 3 % of what
+    // is skipped would not be any more, all of it adverts. Where that would begin only, a few may
+    // not, which costs nothing on M6 and Gulli: of 49 programmes of M6 that had their logo on up to
+    // the adverts, 26 had pictures without it in their last 36 s.
+    private fun showing(pictures: List<Picture>, range: LongRange, dark: Int = 0): Boolean {
+        var from = -1L
+        var dim = 0
+        return pictures.any { p ->
+            if (p.show == null) return@any false
+            if (p.show < BreakGuess.GONE) {
+                if (++dim > dark) from = -1L
+                return@any false
+            }
+            if (from < 0) from = p.atMs
+            dim = 0
+            p.atMs >= range.first && from <= range.last && p.atMs - from > INNER_MS
+        }
+    }
+
     // The blacks ending at ends, in order, one that several renditions found counted once (see
     // Separators.SAME_MS).
     private fun once(ends: List<Long>): List<Long> {
@@ -494,16 +518,21 @@ internal object PlacedBreaks {
      * see PlaybackSource.wholeByBlacks), a break not placed surely with a chain told is sure in
      * one stretch, from where it begins to that last advert's end, or its trailers' after it,
      * where its pictures read as over a chain; before the programme is back in the pictures
-     * read, nothing but the run of marked pictures itself bounds those.
+     * read, nothing but the run of marked pictures itself bounds those. Nothing is sure either way
+     * that holds some of what a show's logo read beside the channel's stays on over for longer than
+     * [INNER_MS] (see [showing]): the break then begins at its second black, and where that logo is on
+     * there or further on, is placed as by a logo learnt faintly.
      */
     fun live(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, channel: Boolean, placing: Boolean = channel, ends: List<Long> = emptyList(), late: Boolean = false, whole: Boolean = false): SeparatedBreak? {
         val p = placed(s, pictures)
         // The logo's landing may lie past another programme, whose own pictures say nothing of the
         // adverts before it: each chain answers for itself, where every picture in it, one each
-        // stepMs, was read.
-        fun told(to: Long): List<LongRange> = chains(s, to, ends).filter { chain ->
-            readOver(pictures, chain, stepMs) && shownMs(pictures, chain.first - INNER_MS..chain.last + INNER_MS, ends) <= INNER_MS
-        }
+        // stepMs, was read, and no show's logo stays on over it, which can come on up to LATE_MOST_MS
+        // before its end (see showing).
+        fun shown(range: LongRange) = showing(pictures, range.first..range.last - LATE_MOST_MS)
+        fun adverts(range: LongRange) = readOver(pictures, range, stepMs) && !shown(range) &&
+            shownMs(pictures, range.first - INNER_MS..range.last + INNER_MS, ends) <= INNER_MS
+        fun told(to: Long): List<LongRange> = chains(s, to, ends).filter(::adverts)
         // With a chain told, on a channel where what lies between two is adverts too (whole): one
         // stretch, from where the break begins to the last advert's end its blacks tell, as one
         // placed ends where the logo is read back late, under the same reading of its pictures.
@@ -517,9 +546,7 @@ internal object PlacedBreaks {
             val end = advertEnd(s, s.range.first, to, ends) ?: return chains
             // On over the channel's own trailers (see trailers) where the pictures read so that
             // far too, else to the advert's end.
-            return listOf(trailers(pictures, end, to), end).map { s.range.first..it }.firstOrNull { all ->
-                readOver(pictures, all, stepMs) && shownMs(pictures, all.first - INNER_MS..all.last + INNER_MS, ends) <= INNER_MS
-            }?.let { listOf(it) } ?: chains
+            return listOf(trailers(pictures, end, to), end).map { s.range.first..it }.firstOrNull(::adverts)?.let { listOf(it) } ?: chains
         }
         fun unplaced(to: Long): SeparatedBreak {
             val sure = sure(to)
@@ -531,14 +558,15 @@ internal object PlacedBreaks {
         if (!channel) return if (to <= s.range.first || !(agree(p) || led(s, p, pictures, to, ends))) s else unplaced(to)
         val kept = to > s.range.first && shownMs(pictures, s.range.first..to, ends) <= INNER_MS
         // By a logo learnt faintly, placed but not surely: its chains too. So is one whose logo is
-        // read back late and that no black ends surely.
+        // read back late and that no black ends surely, and one a show's logo stays on over.
         val surely = if (placing) {
-            val from = begins(s, pictures, stepMs, ends)
+            // From its second black where a show's logo is still on where it would begin (see showing).
+            val from = begins(s, pictures, stepMs, ends).takeUnless { showing(pictures, it..s.range.first, DARK) } ?: s.range.first
             // Past the screens after its last black, and on a channel whose logo is back late, past
             // those after the last advert its blacks end, their end its own (see screenedEnd).
             val screened = screenedEnd(s, pictures, stepMs, ends, p.toMs)
             val ended = if (late) advertEnd(s, from, to, ends)?.let { trailers(pictures, maxOf(it, screened ?: it), to) } else maxOf(to, screened ?: to)
-            ended?.let { end -> s.copy(placed = from..end, asked = to.takeIf { it > end }) }
+            ended?.let { from..it }?.takeUnless(::shown)?.let { range -> s.copy(placed = range, asked = to.takeIf { it > range.last }) }
         } else {
             null
         }
@@ -566,9 +594,10 @@ internal object PlacedBreaks {
     // placed on seven channels over five days in December 2026, 340 began so by a slot, before a
     // card was allowed, 20 s sooner by the median; all those looked at were adverts there, and in
     // one with its first two blacks 2 s apart they were those of a programme's end credits. A
-    // show's own logo is not looked at: the corner of an advert scores like it now and then. Nor
-    // where the break begins past its second black, one of those ending at ends lying between: no
-    // advert follows its first then (see Separators.found). Where its first two blacks are a slot
+    // show's own logo is not looked at there, but for one still on (see live): the corner of an
+    // advert scores like it now and then.
+    // Nor where the break begins past its second black, one of those ending at ends lying between:
+    // no advert follows its first then (see Separators.found). Where its first two blacks are a slot
     // apart, sooner by the channel's screens, which also begin one before its first black where the
     // pictures between them have the logo (see screenedStart), or where the logo left just before
     // it (see departed); past a card's slot only, at that black at the soonest. Or where some of
@@ -648,14 +677,15 @@ internal object PlacedBreaks {
      * The times of the pictures the live break [s] is learnt by (see ScreenBank), by [pictures]
      * [stepMs] apart and the blacks ending at [ends]: those without the logo just before its first
      * black and from just before its last on, up to where they have the programme back (see placed),
-     * once that run is over; null before. None before the first black of one that begins past its
-     * second (see [parted]): that first can be a programme's.
+     * once that run is over; null before. None that has a show's own logo, which is that show's, nor
+     * any before the first black of one that begins past its second (see [parted]): that first can be
+     * a programme's.
      */
     internal fun screens(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>): List<Long>? {
         val (after, over) = afterLast(s, pictures, stepMs, ends, placed(s, pictures).toMs ?: return null)
         if (!over) return null
-        val before = if (s.placed != null && s.placed.first > s.range.first) emptyList() else beforeFirst(s, pictures, stepMs).filter { without(it) }
-        return (before + after).map { it.atMs }.distinct()
+        val before = if (s.placed != null && s.placed.first > s.range.first) emptyList() else beforeFirst(s, pictures, stepMs)
+        return (before + after).filter { either(it) < FAINT }.map { it.atMs }.distinct()
     }
 
     // The pictures read without FAINT of the logo, one each stepMs, up to the last at or before the
@@ -714,22 +744,23 @@ internal object PlacedBreaks {
     // apart (see begins), where the channel's logo left at most DEPARTED_MOST_MS before it: too
     // little for a programme's end credits and the channel's trailers to come between, only its
     // card or jingle before the adverts and the first of them, as in the middle of a programme.
-    // Where it left is the first of the pictures, one each stepMs, read without FAINT of it up to
-    // the black (the programme can read under BreakGuess.GONE with the logo on screen, and each
-    // such picture taken in would bring the break 4 s sooner), after DEPARTED_BEFORE read without a
-    // gap of which DEPARTED_SHOWN at least had it. One with it in between ends the walk back:
-    // passed over, a run of the programme's dark and lit pictures would be taken in. The logo can
-    // be lost in the programme's last seconds (M6's, drawn see-through, over a bright scene) or
-    // taken off for its credits (Canal J): the break begins DEPARTED_PICTURES pictures after,
-    // LATE_MOST_MS more, as a picture shows what is on that long after its time at the most. Over a
-    // week of December 2026 on the seven channels placed so, 311 of 1 280 breaks began sooner so, 6
-    // to 15 s by the median of each channel; of the 430 looked at by a looser walk, the programme
-    // went on two or three pictures after the logo left in 10 (M6 6, Automoto 3, Canal J's credits
-    // once), and in none past where the break would begin. Null where it does not hold.
+    // Where it left is the first of the pictures, one each stepMs, read without FAINT of it nor of a
+    // show's beside it, up to the black (the programme can read under BreakGuess.GONE with the logo
+    // on screen, and each such picture taken in would bring the break 4 s sooner), after
+    // DEPARTED_BEFORE read without a gap of which DEPARTED_SHOWN at least had the channel's.
+    // One with it in between ends the walk back: passed over, a run of the programme's dark and lit
+    // pictures would be taken in. The logo can be lost in the programme's last seconds (M6's, drawn
+    // see-through, over a bright scene) or taken off for its credits (Canal J): the break begins
+    // DEPARTED_PICTURES pictures after, LATE_MOST_MS more, as a picture shows what is on that long
+    // after its time at the most. Over a week of December 2026 on the seven channels placed so, 311
+    // of 1 280 breaks began sooner so, 6 to 15 s by the median of each channel; of the 430 looked at
+    // by a looser walk, the programme went on two or three pictures after the logo left in 10 (M6 6,
+    // Automoto 3, Canal J's credits once), and in none past where the break would begin. Null where
+    // it does not hold.
     private fun departed(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long): Long? {
         val before = pictures.filter { it.atMs <= s.firstMs }
         val last = before.lastIndex
-        fun away(i: Int) = without(before[i])
+        fun away(i: Int) = before[i].logo != null && either(before[i]) < FAINT
         fun near(a: Int, b: Int) = before[b].atMs - before[a].atMs <= stepMs
         if (last < 0 || !away(last) || s.firstMs - before[last].atMs > stepMs) return null
         var i = last

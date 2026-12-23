@@ -468,6 +468,29 @@ class PlacedBreaksTest {
         assertEquals(252_000L..388_000L, PlacedBreaks.live(found, plain, 4_000L, channel = true, placing = false)?.placed)
         // Never later than its first black: the logo left 16.5 s before it.
         assertEquals(216_500L..388_000L, live(SeparatedBreak(232_000L..368_000L, 216_500L), plain)?.placed)
+        // Read with a show's logo beside it, as over a bright last scene that hides the channel's: at
+        // its first black where the show's is still on just before it, or after that one left. A corner
+        // that has too little of the show's changes nothing.
+        fun show(on: IntRange, much: Double = 0.9) = plain.mapIndexed { i, p -> p.copy(show = if (i < 50 || i in on) much else 0.05) }
+        assertEquals(236_500L..388_000L, live(found, show(50..58))?.placed)
+        assertEquals(230_000L..388_000L, live(found, show(50..51))?.placed)
+        assertEquals(236_500L..388_000L, live(found, show(50..58, 0.4))?.placed)
+        assertEquals(222_000L..388_000L, live(found, show(50..58, 0.39))?.placed)
+        // Still on after it, that black is the programme's: at its second, and nothing of the break
+        // is sure where it is on past that one too.
+        assertEquals(252_000L..388_000L, live(found, show(50..60))?.placed)
+        assertEquals(found.copy(placed = 252_000L..388_000L, weak = true), live(found, show(50..63)))
+        // Dim on one or two pictures in a row, as on some of a programme's, it is still on where the
+        // break would begin, but not after three; past the second black, only where none is.
+        fun dim(on: IntRange, vararg at: Int) = show(on).mapIndexed { i, p -> if (i in at) p.copy(show = 0.3) else p }
+        assertEquals(252_000L..388_000L, live(found, dim(50..60, 52, 53, 57))?.placed)
+        assertEquals(236_500L..388_000L, live(found, dim(50..60, 52, 53, 54))?.placed)
+        assertEquals(found.copy(placed = 252_000L..388_000L), live(found, dim(50..63, 56)))
+        // Nor from its first where the show's logo only comes on after that one, for 36 s: a piece of
+        // the programme lies between the two.
+        val late = SeparatedBreak(252_000L..368_000L, 211_000L)
+        assertEquals(211_000L..388_000L, live(late, dim(53..61, 57))?.placed)
+        assertEquals(252_000L..388_000L, live(late, dim(53..62, 57))?.placed)
     }
 
     @Test
@@ -540,6 +563,10 @@ class PlacedBreaksTest {
         val branded = put('L', 56, base = screens(50))
         assertEquals(shown.copy(placed = 214_000L..380_000L, asked = 388_000L), late(branded))
         assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(branded.map { it.copy(screen = false) }))
+        // Nor one a show's logo is still on after.
+        fun shows(on: IntRange) = screens(50).mapIndexed { i, p -> p.copy(show = if (i < 50 || i in on) 1.0 else 0.05) }
+        assertEquals(shown.copy(placed = 214_000L..380_000L, asked = 388_000L), late(shows(50..53)))
+        assertEquals(shown.copy(placed = 231_500L..380_000L, asked = 388_000L), late(shows(50..54)))
         // A screen in the programme before, the logo on, tells nothing.
         assertEquals(shown.copy(placed = 216_000L..380_000L, asked = 388_000L), late(screens(45)))
         // Ended 1 s after the picture before the last screen after its last black, as that one can
@@ -581,6 +608,11 @@ class PlacedBreaksTest {
         // Past one picture with the logo before its first black, that one not learnt.
         val stray = put('H', 49, base = early)
         assertEquals((180_000L..216_000L step 4_000L).filter { it != 196_000L } + (372_000L..396_000L step 4_000L), PlacedBreaks.screens(shown, stray, 4_000L, cut))
+        // None with a show's logo on them, the channel's lost: those are that show's.
+        fun show(on: IntRange) = plain.mapIndexed { i, p -> p.copy(show = if (i !in 50 until 100 || i in on) 1.0 else 0.05) }
+        assertEquals((372_000L..396_000L step 4_000L).toList(), PlacedBreaks.screens(shown, show(50..54), 4_000L, cut))
+        assertEquals(listOf(212_000L, 216_000L) + (372_000L..396_000L step 4_000L), PlacedBreaks.screens(shown, show(50..52), 4_000L, cut))
+        assertEquals((200_000L..216_000L step 4_000L) + (372_000L..396_000L step 4_000L).filter { it != 376_000L }, PlacedBreaks.screens(shown, show(94..94), 4_000L, cut))
         // The programme not back yet in the pictures read: not yet.
         assertNull(PlacedBreaks.screens(shown, pictures("P".repeat(50) + "A".repeat(50)), 4_000L, cut))
         // Two minutes after its last black at the most, once the programme is back.
