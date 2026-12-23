@@ -22,7 +22,8 @@ class AiredLibraryTest {
     }
 
     private val hour = 3_600_000L
-    private val now = System.currentTimeMillis()
+    // On a frame, as what is learnt begins on one.
+    private val now = System.currentTimeMillis() / 40 * 40
 
     private fun stretch(startMs: Long, count: Int, fill: Int = 100) = AiredBefore.Stretch(startMs, 40.0, ByteArray(count) { (fill + it % 50).toByte() })
 
@@ -61,7 +62,7 @@ class AiredLibraryTest {
     }
 
     @Test
-    fun `the same time learnt again takes the place of what was kept of it`() {
+    fun `the same time learnt again takes the place of what was kept of it, unless from sooner`() {
         val library = AiredLibrary(directory, "600045")
         library.learn(stretch(now - 2 * hour, 5_000))
         val version = library.version
@@ -69,12 +70,33 @@ class AiredLibraryTest {
         library.learn(stretch(now - 2 * hour, 5_000))
         assertEquals(version, library.version)
         // Longer, from a little later: it alone is kept of that time.
-        library.learn(stretch(now - 2 * hour + 8_000, 6_000, fill = 150))
+        val later = now - 2 * hour + 8_000
+        library.learn(stretch(later, 5_800, fill = 150))
         assertEquals(version + 1, library.version)
-        assertEquals(listOf(now - 2 * hour + 8_000), kept().map { it.startMs })
+        assertEquals(listOf(later), kept().map { it.startMs })
+        // From there, once more or less of its end is known: the same.
+        library.learn(stretch(later, 5_700, fill = 150))
+        library.learn(stretch(later, 6_000, fill = 150))
+        assertEquals(version + 3, library.version)
+        // From sooner, to its end or into it, as from within the programme before it: it stays.
+        library.learn(stretch(later - 8_000, 6_200))
+        library.learn(stretch(later - 39_960, 1_000))
+        assertEquals(version + 3, library.version)
+        assertEquals(listOf(later to 6_000), kept().map { it.startMs to it.values.size })
+        // From sooner and on past its end: from there to that one.
+        library.learn(stretch(later - 8_000, 6_300))
+        assertEquals(version + 4, library.version)
+        assertEquals(listOf(later), kept().map { it.startMs })
+        assertArrayEquals(stretch(later - 8_000, 6_300).values.copyOfRange(200, 6_300), kept().single().values)
+        // Up to where it begins, 25 frames a second, is another time.
+        library.learn(stretch(later - 40_000, 1_000))
+        assertEquals(listOf(later - 40_000, later), kept().map { it.startMs })
+        // Over both, and on: from the later of the two.
+        library.learn(stretch(later - 44_000, 7_500))
+        assertEquals(listOf(later - 40_000 to 1_000, later to 6_400), kept().map { it.startMs to it.values.size })
         // Nothing is kept of nothing.
         library.learn(stretch(now - hour, 0))
-        assertEquals(1, kept().size)
+        assertEquals(2, kept().size)
     }
 
     @Test

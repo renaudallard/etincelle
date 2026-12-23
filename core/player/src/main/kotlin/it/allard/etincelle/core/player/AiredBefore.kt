@@ -217,6 +217,13 @@ internal object AiredBefore {
     /** The time the value [at] of [stretch] is at. */
     fun timeOf(stretch: Stretch, at: Int): Long = (((stretch.startMs / stretch.frameMs).roundToLong() + at) * stretch.frameMs).roundToLong()
 
+    /** The part of [stretch] within [range]. */
+    fun cut(stretch: Stretch, range: LongRange): Stretch {
+        val from = ((range.first - stretch.startMs) / stretch.frameMs).toInt().coerceIn(0, stretch.values.size)
+        val to = ((range.last - stretch.startMs) / stretch.frameMs).toInt().coerceIn(from, stretch.values.size)
+        return Stretch(timeOf(stretch, from), stretch.frameMs, stretch.values.copyOfRange(from, to))
+    }
+
     /**
      * The stretches of [library], each once, that hold a window [ALIKE] alike to that of [stretch]
      * from [at]: those with a frame as long as its own, as a window is counted in frames, and of

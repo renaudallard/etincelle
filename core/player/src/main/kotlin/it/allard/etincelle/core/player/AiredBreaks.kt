@@ -73,18 +73,24 @@ class AiredLibrary(directory: File, channel: String) {
     }
 
     /**
-     * Keeps [stretch], in place of what was kept of the same time; false when it could not be
-     * written, and is then kept until the app stops only, or when the file could not be read, and
-     * is then not kept at all.
+     * Keeps [stretch], in place of what was kept of the same time. Where some of that begins later,
+     * it keeps that beginning, and goes on to the end of [stretch] when that is further: watched on
+     * or again, a break can be placed from sooner, from within the programme, once the one before
+     * it is not known any more (see [PlacedBreaks.parted]). False when it could not be written, and
+     * is then kept until the app stops only, or when the file could not be read, and is then not
+     * kept at all.
      */
     internal fun learn(stretch: AiredBefore.Stretch): Boolean {
         if (stretch.values.isEmpty()) return true
         // Not over a file that could not be read for now: what it holds would be lost.
         val all = own() ?: return false
+        val later = all.filter { it.startMs > stretch.startMs && it.startMs < stretch.endMs }.maxByOrNull { it.startMs }
+        if (later != null && later.endMs >= stretch.endMs) return true
+        val new = if (later != null) AiredBefore.cut(stretch, later.startMs..stretch.endMs) else stretch
         // Learnt again as it was, as when the screen comes back: nothing changes.
-        if (all.any { it.startMs == stretch.startMs && it.values.size == stretch.values.size }) return true
-        all.removeAll { it.startMs < stretch.endMs && it.endMs > stretch.startMs }
-        all += stretch
+        if (all.any { it.startMs == new.startMs && it.values.size == new.values.size }) return true
+        all.removeAll { it.startMs < new.endMs && it.endMs > new.startMs }
+        all += new
         all.sortBy { it.startMs }
         val newest = all.last().startMs
         all.removeAll { it.startMs < newest - KEPT_MS }
@@ -169,7 +175,7 @@ internal class AiredReader(private val library: AiredLibrary) {
     private val apart = HashMap<Long, List<Long>>()
     private var hitsOf = -1
 
-    // The breaks learnt, by their second black.
+    // The breaks learnt, by where what is learnt of each begins.
     private val learnt = HashSet<Long>()
 
     /**
@@ -232,7 +238,7 @@ internal class AiredReader(private val library: AiredLibrary) {
             // Only once read whole: a piece that holds it all, to the last frames of its last
             // segment, which have no value of their own.
             val piece = pieces.firstOrNull { it.startMs <= range.first && it.endMs + (AiredBefore.FRAMES - 1) * it.frameMs >= range.last } ?: continue
-            library.learn(cut(piece, range))
+            library.learn(AiredBefore.cut(piece, range))
             learnt += range.first
         }
         if (library.version != hitsOf) {
@@ -306,13 +312,6 @@ internal class AiredReader(private val library: AiredLibrary) {
         }
         close()
         return out
-    }
-
-    // The part of [piece] within [range].
-    private fun cut(piece: AiredBefore.Stretch, range: LongRange): AiredBefore.Stretch {
-        val from = ((range.first - piece.startMs) / piece.frameMs).toInt().coerceIn(0, piece.values.size)
-        val to = ((range.last - piece.startMs) / piece.frameMs).toInt().coerceIn(from, piece.values.size)
-        return AiredBefore.Stretch(AiredBefore.timeOf(piece, from), piece.frameMs, piece.values.copyOfRange(from, to))
     }
 
     companion object {

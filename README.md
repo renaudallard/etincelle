@@ -337,7 +337,10 @@ Les coupures sont trouvées de quatre façons :
   Sur ces chaînes, l'application retient aussi ce que la chaîne diffuse dans ses coupures : pour chaque
   coupure que le logo de la chaîne a placée sans doute possible, la taille de ses images, lue dans
   l'en-tête des segments de la plus petite qualité (4 ko par segment, environ 400 ko par coupure, un
-  peu plus autour de celles qui ne sont pas placées, une fois quelque chose retenu), du deuxième noir à la fin placée. Une publicité, une bande-annonce ou un carton de la chaîne rediffusés
+  peu plus autour de celles qui ne sont pas placées, une fois quelque chose retenu), du deuxième noir,
+  ou de là où elle commence si c'est plus loin, à la fin placée ; revue et placée de plus tôt, dans
+  l'émission, comme cela arrive une fois la coupure d'avant oubliée, elle garde le début déjà retenu,
+  et seule sa fin peut être repoussée. Une publicité, une bande-annonce ou un carton de la chaîne rediffusés
   donnent des images dont la taille monte et descend de la même façon, ce qu'une émission ne fait
   jamais deux fois : neuf secondes de suite semblables à un passage retenu, au même décalage, et
   d'images de tailles proches en moyenne (à 5/16 de logarithme près, environ 37 % : une scène
