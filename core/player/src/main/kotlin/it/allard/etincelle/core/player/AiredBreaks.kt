@@ -175,8 +175,8 @@ internal class AiredReader(private val library: AiredLibrary) {
     private val apart = HashMap<Long, List<Long>>()
     private var hitsOf = -1
 
-    // The breaks learnt, by where what is learnt of each begins.
-    private val learnt = HashSet<Long>()
+    // Where what was learnt of each break ends, by where it begins.
+    private val learnt = HashMap<Long, Long>()
 
     /**
      * Whether the last call to [around] left windows from the playhead on not asked about: what a
@@ -203,7 +203,7 @@ internal class AiredReader(private val library: AiredLibrary) {
         val now = SystemClock.elapsedRealtime()
         val near = breaks.filter { maxOf(it.range.last, it.placed?.last ?: 0L) > atMs - FAR_MS && it.firstMs < atMs + FAR_MS }
         val sure = near.filter { it.placed != null && !it.weak }
-        val toLearn = sure.map { it.adverts }.filter { it.first !in learnt && it.last <= untilMs }
+        val toLearn = unlearnt(sure, learnt, atMs, untilMs)
         // Nothing is asked about while nothing is kept to set it against: only what is to be learnt is read.
         val asked = if (library.all().isEmpty()) {
             emptyList()
@@ -239,7 +239,7 @@ internal class AiredReader(private val library: AiredLibrary) {
             // segment, which have no value of their own.
             val piece = pieces.firstOrNull { it.startMs <= range.first && it.endMs + (AiredBefore.FRAMES - 1) * it.frameMs >= range.last } ?: continue
             library.learn(AiredBefore.cut(piece, range))
-            learnt += range.first
+            learnt[range.first] = range.last
         }
         if (library.version != hitsOf) {
             hits.clear()
@@ -315,6 +315,24 @@ internal class AiredReader(private val library: AiredLibrary) {
     }
 
     companion object {
+        /**
+         * What is to be learnt of the breaks placed surely, [sure], with the playhead at [atMs]: the
+         * adverts of each, none past [untilMs], as soon as it is placed, as the break before it, which
+         * tells where it begins (see [PlacedBreaks.parted]), may not be known later. [learnt] is what
+         * was, where each stretch of it ends by where it begins. A break is learnt again where it
+         * begins later than that, or goes on past it, once no more of its blacks can follow: they are
+         * read FAR_MS ahead of the playhead, and are WIDE_GAP_MS apart at the most, those of one found
+         * where the logo is away aside. Nearer the live point than that, more of them can still air: it
+         * is learnt again each time it goes on. Not once its first black can be let go (see KEPT_MS):
+         * it would be learnt from further in each time one more is.
+         */
+        fun unlearnt(sure: List<SeparatedBreak>, learnt: Map<Long, Long>, atMs: Long, untilMs: Long): List<LongRange> = sure.filter { s ->
+            val a = s.adverts
+            a.first < a.last && a.last <= untilMs && learnt.filter { (from, to) -> from < a.last && to > a.first }.all { (from, to) ->
+                s.firstMs > atMs - KEPT_MS + Separators.WIDE_GAP_MS && (a.first > from || a.last > to && a.last <= atMs + FAR_MS - Separators.WIDE_GAP_MS)
+            }
+        }.map { it.adverts }
+
         /**
          * What is asked about of the break [s], none of it past [untilMs]: from [BEFORE_MS] before
          * its first black to [AFTER_MS] past where its blacks end it, or where a logo learnt

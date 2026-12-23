@@ -141,6 +141,44 @@ class AiredLibraryTest {
     }
 
     @Test
+    fun `a break is learnt from its second black once placed, and again where it begins later or goes on`() {
+        val found = SeparatedBreak(232_000L..368_000L, 216_000L, placed = 216_000L..388_000L)
+        fun unlearnt(s: SeparatedBreak, atMs: Long, vararg learnt: Pair<Long, Long>, untilMs: Long = 2_000_000L) = AiredReader.unlearnt(listOf(s), mapOf(*learnt), atMs, untilMs)
+        val adverts = listOf(232_000L..388_000L)
+        val none = emptyList<LongRange>()
+        assertEquals(adverts, unlearnt(found, 100_000L))
+        assertEquals(listOf(248_000L..388_000L), unlearnt(found.copy(placed = 248_000L..388_000L), 100_000L))
+        assertEquals(adverts, unlearnt(found, 100_000L, untilMs = 388_000L))
+        assertEquals(none, unlearnt(found, 100_000L, untilMs = 387_999L))
+        // Placed surely over none of them yet.
+        assertEquals(none, unlearnt(found.copy(placed = 216_000L..232_000L), 100_000L))
+        // Its blacks are read 8 minutes ahead of the playhead, away from the live point: placed closer
+        // to that than they can be apart, it may go on, and is then learnt again only once it no longer can.
+        assertEquals(adverts, unlearnt(found, 7_999L))
+        assertEquals(none, unlearnt(found, 100_000L, 232_000L to 388_000L))
+        assertEquals(adverts, unlearnt(found, 8_000L, 232_000L to 387_999L))
+        assertEquals(none, unlearnt(found, 7_999L, 232_000L to 387_999L))
+        // From sooner, once the break before it is not known any more: only where it goes on.
+        assertEquals(none, unlearnt(found, 100_000L, 232_001L to 388_000L))
+        assertEquals(adverts, unlearnt(found, 100_000L, 232_001L to 387_999L))
+        // From later, once the break before it is known: again, less what is learnt from there.
+        assertEquals(adverts, unlearnt(found, 100_000L, 231_999L to 400_000L))
+        assertEquals(none, unlearnt(found, 100_000L, 231_999L to 400_000L, 232_000L to 388_000L))
+        // Another break's, however old.
+        assertEquals(adverts, unlearnt(found, 100_000L, 100_000L to 232_000L, 388_000L to 500_000L))
+        assertEquals(adverts, unlearnt(found, 1_076_000L, 100_000L to 232_000L))
+        // Its blacks are let go 16 minutes behind the playhead, up to 100 s apart: from then on it may
+        // begin later for want of them.
+        assertEquals(adverts, unlearnt(found, 1_075_999L, 231_999L to 400_000L))
+        assertEquals(none, unlearnt(found, 1_076_000L, 231_999L to 400_000L))
+        assertEquals(adverts, unlearnt(found, 1_075_999L, 232_000L to 387_999L))
+        assertEquals(none, unlearnt(found, 1_076_000L, 232_000L to 387_999L))
+        assertEquals(adverts, unlearnt(found, 1_076_000L))
+        // Not so for want of those of another before it, taken for one with it at first.
+        assertEquals(adverts, unlearnt(found, 1_075_999L, 1_000L to 400_000L))
+    }
+
+    @Test
     fun `a break is asked about from a minute before it, one placed surely only on either side of it`() {
         val found = SeparatedBreak(232_000L..368_000L, 216_000L)
         // Not placed: to three minutes past its blacks, or past where a faint logo placed it, and
