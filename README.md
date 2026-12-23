@@ -131,12 +131,14 @@ Les coupures sont trouvées de quatre façons :
   deux minutes avant : trois fois moins de données. Un noir que coupe la limite entre deux segments
   n'est compté dans aucun des deux : le second s'ouvre sur une image clé, celle du noir lui-même,
   trop lourde pour un noir, et ni le morceau d'avant ni celui d'après ne fait un noir seul. Sur M6,
-  Gulli et Paris Première, les seules chaînes où ces noirs ont été regardés sur les vignettes, les
-  deux morceaux sont réunis, sur un Chromecast aussi, quand, avec cette image, ils font un noir (du
-  4 au 11 décembre 2026, sur 190 heures de M6, Gulli et Paris Première à la plus petite qualité
-  seule, un noir sur neuf de plus, qui change ce que 110 coupures passent sans le demander : 2,8
-  heures de plus pour la plupart, toujours dans les publicités ou les cartons de la chaîne d'après
-  les vignettes, et 4,3 minutes de moins pour 4 d'entre elles). La coupure va du deuxième noir à
+  Gulli, Paris Première, AB 1, Automoto et Toute l'Histoire, où ces noirs ont été regardés sur les
+  vignettes, les deux morceaux sont réunis, sur un Chromecast aussi, quand, avec cette image, ils
+  font un noir (du 4 au 11 décembre 2026, sur 190 heures de M6, Gulli et Paris Première à la plus
+  petite qualité seule, un noir sur neuf de plus, qui change ce que 110 coupures passent sans le
+  demander : 2,8 heures de plus pour la plupart, toujours dans les publicités ou les cartons de la
+  chaîne d'après les vignettes, et 4,3 minutes de moins pour 4 d'entre elles ; les 22 et 23 décembre,
+  sur 26 heures de chacune des trois autres, un noir sur dix de plus et neuf coupures de plus, sept
+  sur AB 1). Canal J et TIJI n'en ont presque pas. La coupure va du deuxième noir à
   l'avant-dernier, ou, sur le téléphone et le téléviseur, quand la durée d'une publicité (un
   multiple de 5 s, 30 s au plus, plus le noir, ou de deux) ne sépare pas ses deux premiers noirs, du
   premier noir suivant qu'une telle durée suit, et c'est lui qui est appelé son deuxième noir plus

@@ -259,15 +259,15 @@ class SeparatorsTest {
     }
 
     @Test
-    fun `only the playback sources of M6, Gulli and Paris Premiere ask for a black an edge cuts to be joined, live or recorded`() {
+    fun `the playback sources of the channels with blacks but Canal J and TIJI ask for one an edge cuts to be joined, live or recorded`() {
         fun live(channel: String) = PlaybackSource("https://x/m.mpd", DrmSpec.None, isLive = true, originChannelId = channel)
         fun recording(channel: String) = PlaybackSource("https://x/m.mpd", DrmSpec.None, isLive = false, originRecordingAssetId = "REC_1", recordingChannelId = channel)
-        for (channel in listOf("600045", "600058", "600021")) {
+        for (channel in listOf("600045", "600058", "600021", "600006", "600027", "600052")) {
             assertTrue(live(channel).edgeJoined)
             assertTrue(recording(channel).edgeJoined)
         }
-        // Not yet on the other channels with blacks.
-        for (channel in listOf("600137", "600138", "600027", "600052", "600006")) {
+        // Hardly any is cut on these two.
+        for (channel in listOf("600137", "600138")) {
             assertTrue(live(channel).separatedBreaks)
             assertFalse(live(channel).edgeJoined)
             assertFalse(recording(channel).edgeJoined)
