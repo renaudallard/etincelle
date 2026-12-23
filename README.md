@@ -242,8 +242,9 @@ Les coupures sont trouvées de quatre façons :
   l'émission, avant comme après, par des écrans reconnaissables (décret n° 92-280, article 14), un
   carton ou un jingle que la chaîne change avec la saison, entourés de publicités et de bandes-annonces
   qui reviennent d'une coupure à l'autre. Pour chaque coupure placée, l'appareil garde une mosaïque
-  grise de 30 sur 15 des vignettes sans logo juste avant son premier noir et juste après son dernier
-  (les cent dernières coupures, un mois au plus). Une vignette pareille à celles de deux autres
+  grise de 30 sur 15 des vignettes sans logo juste avant son premier noir, sauf si elle ne commence
+  qu'après le deuxième, et juste après son dernier (les cent dernières coupures, un mois au plus). Une
+  vignette pareille à celles de deux autres
   coupures est l'un de ces écrans : la coupure commence dix secondes après la vignette qui suit le
   premier de ces écrans avant son premier noir, même quand une publicité entre ses deux premiers noirs
   porte une marque dans le coin du logo, et, placée sûrement, elle finit une seconde après la vignette
