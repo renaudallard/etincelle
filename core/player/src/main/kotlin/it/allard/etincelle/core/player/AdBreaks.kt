@@ -26,9 +26,9 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * skip asked for goes to [askedEndMs], which is [endMs] but where such a break lies in one by the
  * logo that is taken to end later (see [AdBreaks.askedEnd]), where it is such adverts of a break
  * that goes on, or where it is a sure break by the logo with playback in blacks not placed that end
- * later (see [AdBreaks.guessedBreak]), or where it is placed surely only to an advert's end and
- * offered further (see [SeparatedBreak.asked]). [markedEndMs] is where the stream's mark
- * ends: a marked break's [endMs] lies further on where its pictures show its tail does (see
+ * later (see [AdBreaks.guessedBreak]), or where it is placed surely only that far and offered
+ * further (see [SeparatedBreak.asked]). [markedEndMs] is where the stream's mark ends: a marked
+ * break's [endMs] lies further on where its pictures show its tail does (see
  * [PlacedBreaks.tail]), which is skipped unasked only where the sure ones, or all, are.
  */
 data class AdBreak(
@@ -267,32 +267,42 @@ class AdBreaks {
          * [PlacedBreaks.counted]), first: both ends are in the adverts, and as on a live stream the
          * break may have begun up to SEPARATED_LEAD_MS before its first black; or, placed by its
          * pictures, from where the programme stops to where it comes back, and sure only so: its blacks
-         * can run on into the programme. Then by [guesses], to some seconds before where they end, or
-         * to the end of such a break so placed they run into (see [reach]), but not past it; one sure
-         * only from the second black of blacks in it, and from there over blacks in it not placed too.
+         * can run on into the programme. One placed short of that is offered on from there, as far as
+         * a skip asked for in it goes (see [SeparatedBreak.asked]). Then by [guesses], to some seconds
+         * before where they end, or to the end of such a break so placed they run into (see [reach]),
+         * but not past it; one sure only from the second black of blacks in it, and from there over
+         * blacks in it not placed too.
          */
         fun recordingBreak(at: Long, guesses: List<Guess>, separated: List<SeparatedBreak>): AdBreak? {
             val spans = separated.map { s -> s.placed?.let { s.copy(range = it) } ?: s }
+            // As far as one is offered, one placed past where it is sure too.
+            fun until(s: SeparatedBreak) = s.asked ?: s.range.last
             val placed = spans.filter { it.placed != null }.map { it.range }
-            fun capped(guess: Guess, end: Long) = spans.filter { it.placed != null && it.range.first < end && it.range.last > guess.range.first }.fold(end) { to, s -> minOf(to, s.range.last) }
-            fun endOf(guess: Guess) = capped(guess, reach(guess.range.last - GUESS_EARLY_MS, placed))
+            val offered = spans.filter { it.placed != null }.map { it.range.first..until(it) }
+            fun capped(guess: Guess, end: Long, by: List<LongRange>) = by.filter { it.first < end && it.last > guess.range.first }.fold(end) { to, s -> minOf(to, s.last) }
+            fun endOf(guess: Guess, by: List<LongRange>) = capped(guess, reach(guess.range.last - GUESS_EARLY_MS, by), by)
             // Where a skip asked for in the break by the blacks [s] goes.
-            fun asked(s: SeparatedBreak) = if (s.placed != null) s.range.last else askedEnd(s, guesses) { endOf(it) } ?: s.range.last
-            val guess = guesses.firstOrNull { at >= offeredFrom(it, spans) && at < capped(it, it.range.last - GUESS_EARLY_MS) }
+            fun asked(s: SeparatedBreak) = if (s.placed != null) until(s) else askedEnd(s, guesses) { endOf(it, offered) } ?: s.range.last
+            val guess = guesses.firstOrNull { at >= offeredFrom(it, spans) && at < capped(it, it.range.last - GUESS_EARLY_MS, offered) }
             // Sure by the logo, it is so only from the first advert known in it, as live (see
             // guessedBreak): here the second black of blacks in it, a recording having nothing aired
             // before set against it; from there, skipped to its end, over blacks in it not placed too,
             // a skip asked for in them going as far as in their own.
             val known = guess?.takeIf { it.sure }?.let { g -> spans.map { it.range.first }.filter { it >= offeredFrom(g, spans) }.minOrNull() }
             val sure = known != null && at >= known
-            val span = spans.firstOrNull { at >= it.range.first && at < it.range.last }
+            // One placed before one offered on over it.
+            val span = spans.firstOrNull { it.placed != null && at in it.range.first until it.range.last } ?: spans.firstOrNull { at in it.range.first until until(it) }
             span?.takeIf { it.placed != null || !sure }?.let { s ->
                 val id = if (s.placed != null) s.range.first else s.firstMs - SEPARATED_LEAD_MS
-                return AdBreak(s.range.first, s.range.last, id, skippable = at < s.range.last - LAST_MOMENT_MS, guessed = true, sure = s.placed != null, separated = true, askedEndMs = asked(s))
+                // From the last moment of where it is sure on, as live, the same break, offered.
+                val past = until(s) > s.range.last && at >= s.range.last - LAST_MOMENT_MS
+                val to = if (past) until(s) else s.range.last
+                return AdBreak(s.range.first, to, id, skippable = at < to - LAST_MOMENT_MS, guessed = true, sure = s.placed != null && !past, separated = true, askedEndMs = asked(s))
             }
             return guess?.let {
-                val end = endOf(it)
-                AdBreak(offeredFrom(it, spans), end, it.range.first, skippable = at < end - LAST_MOMENT_MS, guessed = true, sure = sure, askedEndMs = span?.let { s -> maxOf(end, asked(s)) } ?: end)
+                val to = endOf(it, offered)
+                val end = if (sure) endOf(it, placed) else to
+                AdBreak(offeredFrom(it, spans), end, it.range.first, skippable = at < end - LAST_MOMENT_MS, guessed = true, sure = sure, askedEndMs = span?.let { s -> maxOf(to, asked(s)) } ?: to)
             }
         }
 

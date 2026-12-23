@@ -17,11 +17,12 @@ class PlacedBreaksTest {
     // more than half of it but less than the programme's, U a picture not read; with a show's own
     // logo learnt beside the channel's, S its programme, B its programme without the banner the
     // channel's was learnt with, N another programme without it, Q one whose corner scores half of
-    // it, E one of B's where it scores less. As the cast receiver's own tests have them.
+    // it, E one of B's where it scores less, and A without it. As the cast receiver's own tests have
+    // them.
     private fun pictures(text: String) = text.mapIndexed { i, c ->
         when (c) {
             'P' -> Picture(i * 4_000L, 1.0, null, false)
-            'A' -> Picture(i * 4_000L, 0.05, null, true)
+            'A' -> Picture(i * 4_000L, 0.05, if (text.any { it in "SBNQE" }) 0.05 else null, true)
             'L' -> Picture(i * 4_000L, 0.9, null, false)
             'D' -> Picture(i * 4_000L, 0.3, null, false)
             'F' -> Picture(i * 4_000L, 0.45, null, true)
@@ -42,7 +43,7 @@ class PlacedBreaksTest {
     private fun blacks(second: Long, last: Long, first: Long) = SeparatedBreak(second * 1000..last * 1000, first * 1000)
 
     private fun placed(s: SeparatedBreak, pictures: List<Picture>, strong: Boolean = true, guesses: List<Guess> = emptyList(), place: Boolean = true) =
-        PlacedBreaks.counted(listOf(s), guesses, pictures, 4_000L, strong, place).map { it.placed ?: it.range }
+        PlacedBreaks.counted(listOf(s), guesses, pictures, 4_000L, channel = true, strong, place).map { it.placed ?: it.range }
 
     private fun live(s: SeparatedBreak, pictures: List<Picture>, channel: Boolean = true) = PlacedBreaks.live(s, pictures, 4_000L, channel)
 
@@ -122,7 +123,7 @@ class PlacedBreaksTest {
         // Nor where the slot from it to where the adverts begin has another black in it, by chance.
         val ends = listOf(295_000L, 308_000L, 325_500L, 341_000L, 361_500L, 377_000L, 392_500L, 413_000L)
         val long = pictures("P".repeat(50) + "A".repeat(70) + "P".repeat(50))
-        assertEquals(listOf(325_500L..476_000L), PlacedBreaks.counted(Separators.found(ends), emptyList(), long, 4_000L, strong = true, place = true).map { it.placed })
+        assertEquals(listOf(325_500L..476_000L), PlacedBreaks.counted(Separators.found(ends), emptyList(), long, 4_000L, channel = true, strong = true, place = true).map { it.placed })
         // On for four pictures nearer to it, but not for three, as in an advert's corner.
         fun corner(n: Int) = pictures("P".repeat(50) + "A".repeat(25) + "L".repeat(n) + "A".repeat(25 - n) + "P".repeat(50))
         assertEquals(316_000L, from(330, corner(4)))
@@ -132,10 +133,11 @@ class PlacedBreaksTest {
         // The show's logo counts alone, the channel's gone with its banner two minutes before.
         assertEquals(200_000L, from(216, pictures("S".repeat(20) + "B".repeat(30) + "A".repeat(50) + "S".repeat(50))))
         // Two breaks in one stretch without it, a short programme between them: the second begins at
-        // its own first black.
+        // its own first black, and the first, whose logo is back long after it, ends with its own.
         val stretch = pictures("P".repeat(250) + "A".repeat(175) + "P".repeat(100))
-        val two = PlacedBreaks.counted(listOf(blacks(1041, 1180, 1020), blacks(1461, 1620, 1440)), emptyList(), stretch, 4_000L, strong = true, place = true)
-        assertEquals(listOf(1_000_000L, 1_440_000L), two.map { it.placed!!.first })
+        val two = PlacedBreaks.counted(listOf(blacks(1041, 1180, 1020), blacks(1461, 1620, 1440)), emptyList(), stretch, 4_000L, channel = true, strong = true, place = true)
+        assertEquals(listOf(1_000_000L..1_180_000L, 1_440_000L..1_696_000L), two.map { it.placed })
+        assertEquals(listOf(1_696_000L, null), two.map { it.asked })
     }
 
     @Test
@@ -166,6 +168,102 @@ class PlacedBreaksTest {
         fun counted(n: Int) = placed(blacks(277, 372, 216), pictures("P".repeat(50) + "A".repeat(7) + "H".repeat(n) + "A".repeat(43 - n) + "P".repeat(50)))
         assertEquals(listOf(200_000L..396_000L), counted(9))
         assertEquals(emptyList<LongRange>(), counted(10))
+    }
+
+    @Test
+    fun `nothing of a recording's break that a show's logo stays on over is sure`() {
+        // Neither logo in [adverts] pictures from 200 s, but the show's in [piece], [before] pictures
+        // into them.
+        fun counted(before: Int, piece: String, adverts: Int = 50): Pair<LongRange?, Long?> {
+            val read = pictures("S".repeat(50) + "A".repeat(before) + piece + "A".repeat(adverts - before - piece.length) + "S".repeat(50))
+            return PlacedBreaks.counted(listOf(blacks(232, 340, 216)), emptyList(), read, 4_000L, channel = true, strong = true, place = true).single().let { it.placed to it.asked }
+        }
+        // After its blacks: for 32 s, as over an advert's legal notice, it is sure all the same, for
+        // longer to its blacks' end only.
+        assertEquals((200_000L..396_000L) to null, counted(36, "B".repeat(9)))
+        assertEquals((200_000L..340_000L) to 396_000L, counted(36, "B".repeat(10)))
+        // Between two of them, a picture not read there or not: none of it, offered only.
+        assertEquals((200_000L..396_000L) to null, counted(15, "B".repeat(9)))
+        assertEquals((200_000L..200_000L) to 396_000L, counted(15, "B".repeat(10)))
+        assertEquals((200_000L..200_000L) to 396_000L, counted(15, "BBBBBUBBBB"))
+        // On with half of it, but not with less, nor over a picture without it.
+        assertEquals((200_000L..200_000L) to 396_000L, counted(15, "BBBBBQBBBB"))
+        assertEquals((200_000L..396_000L) to null, counted(15, "BBBBBEBBBB"))
+        assertEquals((200_000L..396_000L) to null, counted(15, "BBBBBABBBB"))
+        // So too over the last of them, however short before it.
+        for (before in listOf(28, 35)) assertEquals((200_000L..200_000L) to 396_000L, counted(before, "B".repeat(10)))
+        // To its blacks' end where the whole would be longer than twenty minutes.
+        assertEquals((200_000L..200_000L) to 1_400_000L, counted(15, "B".repeat(10), adverts = 301))
+        assertEquals((200_000L..200_000L) to 340_000L, counted(15, "B".repeat(10), adverts = 302))
+    }
+
+    @Test
+    fun `a recording's break is sure past its blacks by the channel's logo and not for long`() {
+        fun counted(s: SeparatedBreak, pictures: List<Picture>, channel: Boolean = true, strong: Boolean = channel) =
+            PlacedBreaks.counted(listOf(s), emptyList(), pictures, 4_000L, channel, strong, place = true).single().let { it.placed to it.asked }
+        // Adverts from 200 s to the picture before the one at [until], the last of the blacks at 368 s.
+        fun adverts(until: Int) = pictures("P".repeat(50) + "A".repeat(until - 50) + "P".repeat(50))
+        val s = blacks(232, 368, 216)
+        assertEquals((200_000L..396_000L) to null, counted(s, plain))
+        // The programme back before the last of the blacks: no further by any logo.
+        val early = pictures("P".repeat(50) + "A".repeat(39) + "P".repeat(61))
+        assertEquals((200_000L..352_000L) to null, counted(s, early))
+        assertEquals((232_000L..344_000L) to null, counted(s, early, channel = false))
+        // By the channel's, for five minutes after its blacks, and offered past them for longer.
+        assertEquals((200_000L..668_000L) to null, counted(s, adverts(168)))
+        assertEquals((200_000L..368_000L) to 672_000L, counted(s, adverts(169)))
+        assertEquals((232_000L..368_000L) to 672_000L, counted(s, adverts(171), strong = false))
+        // Not once it would be longer than twenty minutes.
+        assertEquals((200_000L..368_000L) to 1_400_000L, counted(s, adverts(351)))
+        assertEquals((200_000L..368_000L) to null, counted(s, adverts(352)))
+        // Nor where the logo is back within five minutes of them.
+        assertEquals((200_000L..1_112_000L) to null, counted(blacks(232, 1_112, 216), adverts(352)))
+        // Nor past the programme's return, its blacks running on into it.
+        assertEquals((200_000L..1_404_000L) to null, counted(blacks(232, 1_420, 216), adverts(352)))
+        // None where a show's logo stays on past its blacks, and the rest is longer than that.
+        assertEquals(emptyList<LongRange>(), placed(s, pictures("S".repeat(50) + "E".repeat(45) + "A".repeat(305) + "S".repeat(50))))
+    }
+
+    @Test
+    fun `a show's own logo tells a recording's break past its blacks where that show was on before it`() {
+        // [before], then 50 adverts unless said, the first black 16 s into them and the last but one
+        // 168 s unless said, the pictures 4 s apart unless said: what is sure of the break and as far
+        // as it is offered, from the adverts.
+        fun counted(before: String, adverts: Int = 50, first: Long = 16, step: Long = 4): Pair<LongRange?, Long?> {
+            val at = before.length * step
+            val s = blacks(at + first + 16, at + first + 152, at + first)
+            val read = pictures(before + "A".repeat(adverts) + "P".repeat(50)).map { it.copy(atMs = it.atMs / 4 * step) }
+            val b = PlacedBreaks.counted(listOf(s), emptyList(), read, step * 1000, channel = false, strong = false, place = true).single()
+            return b.placed?.let { it.first - at * 1000..it.last - at * 1000 } to b.asked?.let { it - at * 1000 }
+        }
+        // To 24 s before the last picture without it, 196 s, offered on to two pictures before that.
+        assertEquals((32_000L..172_000L) to 188_000L, counted("P".repeat(100)))
+        // On in 57 of the 75 pictures of the five minutes before it left, but not in one less, as
+        // where another show was on: past its blacks, offered only.
+        assertEquals((32_000L..172_000L) to 188_000L, counted("P".repeat(25) + "A".repeat(18) + "P".repeat(57)))
+        assertEquals((32_000L..168_000L) to 188_000L, counted("P".repeat(25) + "A".repeat(19) + "P".repeat(56)))
+        // With half of it, but not with less.
+        assertEquals((32_000L..172_000L) to 188_000L, counted("P".repeat(25) + "A".repeat(18) + "H" + "P".repeat(56)))
+        assertEquals((32_000L..168_000L) to 188_000L, counted("P".repeat(25) + "A".repeat(18) + "F" + "P".repeat(56)))
+        // In 23 of the 30 where they are 10 s apart.
+        assertEquals((32_000L..266_000L) to 270_000L, counted("P".repeat(10) + "A".repeat(7) + "P".repeat(23), adverts = 30, step = 10))
+        assertEquals((32_000L..168_000L) to 270_000L, counted("P".repeat(10) + "A".repeat(8) + "P".repeat(22), adverts = 30, step = 10))
+        // Nor where the recording began less than that before the break, or it was not read.
+        assertEquals((32_000L..172_000L) to 188_000L, counted("P".repeat(57)))
+        assertEquals((32_000L..168_000L) to 188_000L, counted("P".repeat(56)))
+        assertEquals((32_000L..168_000L) to 188_000L, counted("P".repeat(25) + "U".repeat(19) + "P".repeat(56)))
+        // No sooner than its blacks, nor past where it is offered.
+        assertEquals((32_000L..168_000L) to 172_000L, counted("P".repeat(100), adverts = 46))
+        assertEquals((32_000L..164_000L) to null, counted("P".repeat(100), adverts = 44))
+        // Its first black five minutes after the logo left at the most.
+        assertEquals((316_000L..472_000L) to 488_000L, counted("P".repeat(100), adverts = 125, first = 300))
+        assertEquals((317_000L..453_000L) to 488_000L, counted("P".repeat(100), adverts = 125, first = 301))
+        // The logo back five minutes after its blacks at the most.
+        assertEquals((32_000L..452_000L) to 468_000L, counted("P".repeat(100), adverts = 120))
+        assertEquals((32_000L..168_000L) to 472_000L, counted("P".repeat(100), adverts = 121))
+        // Longer than twenty minutes to there: to the end of its blacks, sure or offered.
+        assertEquals((32_000L..168_000L) to 1_232_000L, counted("P".repeat(100), adverts = 311))
+        assertEquals((32_000L..168_000L) to null, counted("P".repeat(100), adverts = 312))
     }
 
     @Test
@@ -233,7 +331,7 @@ class PlacedBreaksTest {
         fun ends(dark: String, step: Long = 4): List<LongRange> {
             val spaced = bright(dark).map { Picture(it.atMs / 4 * step, it.logo, it.show, it.gone) }
             val s = blacks(58 * step, 85 * step, 54 * step)
-            return PlacedBreaks.counted(listOf(s), emptyList(), spaced, step * 1000, true, true).map { it.placed ?: it.range }
+            return PlacedBreaks.counted(listOf(s), emptyList(), spaced, step * 1000, channel = true, strong = true, place = true).map { it.placed ?: it.range }
         }
         assertEquals(listOf(200_000L..356_000L), ends("FFD"))
         assertEquals(216_000L..348_000L, live(blacks(232, 340, 216), bright("FFD"))?.placed)
@@ -321,7 +419,7 @@ class PlacedBreaksTest {
     fun `placed only where asked, and without pictures within a guess`() {
         val guess = listOf(Guess(190_000L..410_000L))
         assertEquals(listOf(232_000L..368_000L), placed(blacks(232, 368, 216), plain, guesses = guess, place = false))
-        assertEquals(listOf(blacks(232, 368, 216)), PlacedBreaks.counted(listOf(blacks(232, 368, 216)), guess, null, 4_000L, true, true))
+        assertEquals(listOf(blacks(232, 368, 216)), PlacedBreaks.counted(listOf(blacks(232, 368, 216)), guess, null, 4_000L, channel = true, strong = true, place = true))
     }
 
     @Test
@@ -759,12 +857,12 @@ class PlacedBreaksTest {
         val first = SeparatedBreak(1_443_000L..1_698_000L, 1_420_000L)
         val second = SeparatedBreak(3_252_000L..3_464_000L, 3_230_000L)
         val guesses = listOf(Guess(1_388_000L..1_736_000L), Guess(3_152_000L..3_716_000L))
-        assertEquals(listOf(first, second), PlacedBreaks.counted(listOf(first, second), guesses, null, 4_000L, true, false))
+        assertEquals(listOf(first, second), PlacedBreaks.counted(listOf(first, second), guesses, null, 4_000L, channel = true, strong = true, place = false))
         // Blacks in a programme, where the logo is on, make no break; nor do they across its return.
         val programme = SeparatedBreak(2_000_000L..2_200_000L, 1_980_000L)
         val across = SeparatedBreak(3_600_000L..3_800_000L, 3_580_000L)
-        assertEquals(listOf(first), PlacedBreaks.counted(listOf(first, programme, across), guesses, null, 4_000L, true, false))
-        assertEquals(emptyList<SeparatedBreak>(), PlacedBreaks.counted(listOf(first), emptyList(), null, 4_000L, true, false))
+        assertEquals(listOf(first), PlacedBreaks.counted(listOf(first, programme, across), guesses, null, 4_000L, channel = true, strong = true, place = false))
+        assertEquals(emptyList<SeparatedBreak>(), PlacedBreaks.counted(listOf(first), emptyList(), null, 4_000L, channel = true, strong = true, place = false))
     }
 
     @Test
@@ -794,7 +892,7 @@ class PlacedBreaksTest {
         fun live(pictures: List<Picture>, ends: List<Long>, s: SeparatedBreak = branded) = PlacedBreaks.live(s, pictures, 4_000L, channel = true, ends = ends)
         // No break without its blacks told, nor in a recording, where none was checked.
         assertNull(PlacedBreaks.live(branded, marked, 4_000L, channel = true))
-        assertEquals(emptyList<SeparatedBreak>(), PlacedBreaks.counted(listOf(branded), emptyList(), marked, 4_000L, strong = true, place = true))
+        assertEquals(emptyList<SeparatedBreak>(), PlacedBreaks.counted(listOf(branded), emptyList(), marked, 4_000L, channel = true, strong = true, place = true))
         // Advertisers' marks by them: placed, from 10 s after the last picture of the programme.
         assertEquals(206_000L..360_000L, live(marked, cut)?.placed)
         // A black not found between two adverts leaves their two slots in one, 41 s here before the
@@ -1116,7 +1214,7 @@ class PlacedBreaksTest {
         assertEquals(206_000L..388_000L, live(lead, thrice)?.placed)
         assertEquals(206_000L..388_000L, live(lead, thrice, SeparatedBreak(215_500L..364_000L, 200_080L))?.placed)
         // Not in a recording.
-        assertEquals(emptyList<SeparatedBreak>(), PlacedBreaks.counted(listOf(led), emptyList(), lead, 4_000L, strong = true, place = true))
+        assertEquals(emptyList<SeparatedBreak>(), PlacedBreaks.counted(listOf(led), emptyList(), lead, 4_000L, channel = true, strong = true, place = true))
         // Not where the logo is away from none of its own pictures, to its last black.
         val short = SeparatedBreak(215_500L..246_000L, 200_000L)
         assertEquals(short, live(lead, cut, short))

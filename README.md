@@ -446,10 +446,21 @@ parti. Cela laisse les publicités d'avant qui portent une marque dans un de ces
 11 décembre 2026, 40 s au plus dans la moitié des coupures de M6, 18 s sur Paris Première ; 64
 coupures de M6 sur 125 commençaient sinon dans l'émission). Quand
 le logo se voit mal, comme souvent sur M6, le bouton n'apparaît qu'au deuxième noir et le saut
-s'arrête deux vignettes plus tôt. Toutes les vignettes sont alors lues, et les noirs aussi là où le logo
-disparaît, et une coupure trouvée dans les noirs ne compte pas, même dans une coupure des vignettes ou des sous-titres,
-quand les vignettes montrent l'émission revenue dès son début. Sur un **Chromecast**, c'est le récepteur qui les cherche, de la même façon, et affiche
-**Passer la pub : OK**.
+s'arrête deux vignettes plus tôt. Passé ses noirs, la coupure n'est sûre que si le logo dit où
+l'émission reprend, et dans les cinq minutes ; sinon le saut fait sans le demander s'arrête à ses
+noirs et le bouton reste jusqu'au retour du logo. Quand elle durerait ainsi plus de vingt minutes,
+l'un et l'autre s'arrêtent à ses noirs. Quand seul le logo de l'émission ressort, il ne le dit que
+s'il se voyait au moins les trois quarts des cinq minutes d'avant la coupure, et le saut s'arrête
+alors 24 s avant son retour : autrement la météo d'avant le journal ou un générique passaient avec les
+publicités (16 coupures de M6 sur 127 du 1er au 11 décembre 2026). Rien n'est passé sans le demander
+non plus par-dessus ce que le logo d'une émission couvre plus de 32 s d'affilée, comme un court
+programme entre deux publicités.
+Toutes les vignettes sont alors lues, et les noirs aussi là où le logo disparaît, et une
+coupure trouvée dans les noirs ne compte pas, même dans une coupure des vignettes ou des sous-titres,
+quand les vignettes montrent l'émission revenue dès son début. Sur un **Chromecast**, c'est le
+récepteur qui les cherche, de la même façon, mais il ne passe rien sans qu'on le demande : il affiche
+**Passer la pub : OK** jusque là où l'émission reprend, ou jusqu'à la fin des noirs quand la coupure
+durerait plus de vingt minutes.
 
 ### Fiches, séries et épisodes
 

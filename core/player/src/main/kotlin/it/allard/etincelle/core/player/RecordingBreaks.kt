@@ -90,8 +90,8 @@ object RecordingBreaks {
     class Asked(val sheets: PictureSheets?, val place: Boolean, val edges: Boolean)
 
     // What its pictures and captions give: its guessed breaks, its pictures within it (see
-    // [PlacedBreaks]), stepMs apart, and whether its logo is strong.
-    private data class Found(val guesses: List<Guess>, val pictures: List<Picture>?, val stepMs: Long, val strong: Boolean)
+    // [PlacedBreaks]), stepMs apart, and whether its logo is the channel's, and strong.
+    private data class Found(val guesses: List<Guess>, val pictures: List<Picture>?, val stepMs: Long, val channel: Boolean = false, val strong: Boolean = false)
 
     // By the captions and pictures, and by the blacks between the adverts about what those give, and
     // where its pictures place its breaks, where they have the logo away.
@@ -103,7 +103,7 @@ object RecordingBreaks {
         if (places.isEmpty()) {
             emptyList()
         } else {
-            SeparatorBreaks(asked.edges).recording(manifest, places)?.let { PlacedBreaks.counted(it, found.guesses, pictures, found.stepMs, found.strong, asked.place) }
+            SeparatorBreaks(asked.edges).recording(manifest, places)?.let { PlacedBreaks.counted(it, found.guesses, pictures, found.stepMs, found.channel, found.strong, asked.place) }
         }
     }
 
@@ -172,7 +172,7 @@ object RecordingBreaks {
     private suspend fun read(manifest: DashManifest, asked: Asked): Found = coroutineScope {
         // One still being made, of no length yet, is read once it is whole: what is found is kept.
         if (manifest.dynamic) throw IOException("not whole yet")
-        if (manifest.periodCount != 1) return@coroutineScope Found(emptyList(), null, 0L, false)
+        if (manifest.periodCount != 1) return@coroutineScope Found(emptyList(), null, 0L)
         val lengthMs = manifest.getPeriodDurationMs(0)
         if (lengthMs == C.TIME_UNSET) throw IOException("of no length yet")
         val sets = manifest.getPeriod(0).adaptationSets
@@ -192,7 +192,7 @@ object RecordingBreaks {
         val found = seen.await()
         val said = captions.await()
         val guesses = BreakGuess.combine(said?.breaks, found?.guesses, said?.untilMs ?: Long.MAX_VALUE).filter { it.range.first > 0 && it.range.last < lengthMs }
-        found?.copy(guesses = guesses) ?: Found(guesses, null, 0L, false)
+        found?.copy(guesses = guesses) ?: Found(guesses, null, 0L)
     }
 
     // Counted: within what the player library counts, which reads no endNumber. Read: its bytes, when
@@ -271,11 +271,11 @@ object RecordingBreaks {
 
     // What the pictures of a recording lengthMs long give, from its strips of across by down
     // thumbnails, of which only those listed are its own: the breaks its logo gives away, and each
-    // picture within it, with how far apart they are and whether the logo is strong. Null when it has
-    // none, no logo stands out, or a device short of memory does without. Throws when a strip wanted
-    // could not be read. Every other strip is read first, a break being longer than the one between
-    // two of them, so that it shows in at least one, then those next to one with the logo gone, for
-    // the break's edges; all of them where whole.
+    // picture within it, with how far apart they are and whether the logo is the channel's, and
+    // strong. Null when it has none, no logo stands out, or a device short of memory does without.
+    // Throws when a strip wanted could not be read. Every other strip is read first, a break being
+    // longer than the one between two of them, so that it shows in at least one, then those next to
+    // one with the logo gone, for the break's edges; all of them where whole.
     private suspend fun picturesOf(strips: List<Segment>, across: Int, down: Int, lengthMs: Long, listed: (Int) -> Boolean, whole: Boolean): Found? {
         if (strips.isEmpty() || strips.size > MAX_STRIPS) return null
         val perStrip = across * down
@@ -329,7 +329,7 @@ object RecordingBreaks {
         val guesses = logo.breaks(strips[0].timeMs, stepMs).orEmpty().mapNotNull { g ->
             (g.range.first..g.range.last - lateMs).takeIf { it.last > it.first }?.let { Guess(it, g.sure && lateMs == 0L) }
         }
-        return Found(guesses, seen.pictures.filter { it.atMs in 0..lengthMs }, stepMs, seen.logo.strong)
+        return Found(guesses, seen.pictures.filter { it.atMs in 0..lengthMs }, stepMs, seen.logo.channel, seen.logo.strong)
     }
 
     // A strip of [across] by [down] pictures, each PICTURE_WIDTH by PICTURE_HEIGHT.

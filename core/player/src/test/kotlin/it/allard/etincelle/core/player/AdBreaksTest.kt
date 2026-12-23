@@ -1108,6 +1108,53 @@ class AdBreaksTest {
     }
 
     @Test
+    fun `in a recording, a break sure only to its blacks' end is offered on to where the programme comes back`() {
+        val first = SeparatedBreak(1_200_000L..1_400_000L, 1_180_000L, placed = 1_190_000L..1_400_000L, asked = 1_900_000L)
+        val guesses = listOf(Guess(1_190_000L..2_000_000L, sure = true))
+        fun at(ms: Long, separated: List<SeparatedBreak> = listOf(first)) = AdBreaks.recordingBreak(ms, guesses, separated)
+        val sure = at(1_300_000L)!!
+        assertTrue(sure.sure && sure.skippable)
+        assertEquals(1_400_000L to 1_900_000L, sure.endMs to sure.askedEndMs)
+        // From its last moment on, the same break offered, though the logo guesses one there surely.
+        for (ms in listOf(1_399_000L, 1_400_000L, 1_800_000L)) {
+            val past = at(ms)!!
+            assertTrue(past.skippable)
+            assertFalse(past.sure)
+            assertEquals(sure.id, past.id)
+            assertEquals(1_900_000L to 1_900_000L, past.endMs to past.askedEndMs)
+        }
+        assertNull(at(1_900_000L))
+        // Nothing of it sure, as where a show's logo stays on over some of it: offered all the same,
+        // whole, what the logo guesses surely about it going no further than its start.
+        val none = first.copy(placed = 1_190_000L..1_190_000L)
+        for (ms in listOf(1_190_000L, 1_300_000L, 1_800_000L)) {
+            val offered = at(ms, listOf(none))!!
+            assertTrue(offered.skippable && offered.separated)
+            assertFalse(offered.sure)
+            assertEquals(1_190_000L to 1_900_000L, offered.startMs to offered.endMs)
+        }
+        assertNull(at(1_900_000L, listOf(none)))
+        val lead = AdBreaks.recordingBreak(1_100_000L, listOf(Guess(1_000_000L..2_000_000L, sure = true)), listOf(SeparatedBreak(1_050_000L..1_110_000L, 1_030_000L), none))!!
+        assertTrue(lead.sure)
+        assertEquals(1_190_000L to 1_900_000L, lead.endMs to lead.askedEndMs)
+        // Another placed in what is offered so is sure in its turn.
+        val second = SeparatedBreak(1_620_000L..1_850_000L, 1_600_000L, placed = 1_610_000L..1_900_000L)
+        assertEquals(sure.id, at(1_500_000L, listOf(first, second))!!.id)
+        val next = at(1_700_000L, listOf(first, second))!!
+        assertTrue(next.sure)
+        assertEquals(1_610_000L to 1_900_000L, next.id to next.endMs)
+        // Run into by what the logo guesses surely, it is sure no further.
+        val unplaced = SeparatedBreak(1_050_000L..1_100_000L, 1_030_000L)
+        val before = AdBreaks.recordingBreak(1_150_000L, listOf(Guess(1_000_000L..1_800_000L, sure = true)), listOf(unplaced, first))!!
+        assertTrue(before.sure)
+        assertEquals(1_400_000L to 1_900_000L, before.endMs to before.askedEndMs)
+        // By what it guesses, not surely, offered as far as it is.
+        assertEquals(1_900_000L, AdBreaks.recordingBreak(1_150_000L, listOf(Guess(1_000_000L..1_800_000L)), listOf(unplaced, first))!!.endMs)
+        // A skip asked for in blacks not placed before it goes as far as one asked for in it.
+        assertEquals(1_900_000L, AdBreaks.recordingBreak(1_070_000L, listOf(Guess(1_000_000L..1_800_000L)), listOf(unplaced, first))!!.askedEndMs)
+    }
+
+    @Test
     fun `in a recording, a skip asked in a break its pictures could not place stops where one they placed ends`() {
         // A guess across two breaks by the blacks, the pictures placing only the second: asked in the
         // first, the skip goes as far as where the programme comes back after the second, not to some

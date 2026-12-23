@@ -115,6 +115,26 @@ internal object PlacedBreaks {
     // apart.
     private const val INNER_MS = 32_000L
 
+    // What follows the blacks of a recording's break, its last adverts and the channel's cards and
+    // trailers, is skipped unasked only where the logo tells where the programme comes back, this
+    // long after them at the most (see sureTo). Over the hours of 1 to 11 December 2026 cut in
+    // recordings, the channel's came back within that at 358 of 370 breaks of M6 and Paris Première,
+    // and skips landed 24 s into the programme at the most. At 4 of the 12 others, what lay before was
+    // a weather forecast, an opening, an episode and ten minutes of a programme, shown without the
+    // logo learnt.
+    private const val AFTER_MOST_MS = 300_000L
+
+    // A show's own logo tells it where that show was on before the break too, its logo on for
+    // SHOW_ON_MS or more of the five minutes before it left, and then SHOW_EARLY_MS before it is
+    // back, as a show can open again without it. Elsewhere it is away over what follows the adverts
+    // too, the weather before the news or an opening: a skip to it ran over some of these at 16 of
+    // the 127 breaks told by one on M6 over those hours, 14 of them with it on for 188 s of those
+    // minutes at the most, the two others openings of the same show, some 28 s without it. The 101
+    // ends told so are in adverts, trailers or cards, and it was on for 244 s or more before each of
+    // the 19 breaks it told in M6's recordings of November.
+    private const val SHOW_ON_MS = 225_000L
+    private const val SHOW_EARLY_MS = 24_000L
+
     // A run of pictures with the logo inside a break by the blacks is advertisers' marks in the logo's
     // corner, not a piece of the programme, where the blacks about it are those of adverts, and after
     // it the pictures have the logo away in a row up to MARKS_AFTER_MS or more past its last, with
@@ -446,26 +466,33 @@ internal object PlacedBreaks {
 
     /**
      * The breaks of [separated] in a recording that count. Where [place], by its [pictures],
-     * [stepMs] apart, the logo learnt [strong] or not: where they have it away from [BREAK_GONE] of
-     * those in it, within [AWAY_WITHIN_MS] of its second black, and the programme comes back after
-     * it, placed by them (see [SeparatedBreak.placed]), as long as they show the logo no longer than
-     * [INNER_MS] in a row where it is placed (no run is taken for advertisers' marks in a recording:
-     * none was checked there, and what is placed begins where the programme stops, whose own end
-     * before its adverts could pass for them): from where the programme stops when the logo is
-     * strong (see stops), else from its second black, to where it comes back, [WEAK_EARLY] pictures
-     * sooner when the logo is not strong. Otherwise where it lies within one of [guesses] by the
-     * captions and pictures: its blacks may run on into those of the programme, and only its
-     * pictures can tell where it ends. Not where they have the programme back by its start.
+     * [stepMs] apart, the logo learnt the [channel]'s or a show's, and [strong] or not: where they
+     * have it away from [BREAK_GONE] of those in it, within [AWAY_WITHIN_MS] of its second black, and
+     * the programme comes back after it, placed by them (see [SeparatedBreak.placed]), as long as
+     * they show the logo no longer than [INNER_MS] in a row before it does (no run is taken for
+     * advertisers' marks in a recording: none was checked there, and what is placed begins where the
+     * programme stops, whose own end before its adverts could pass for them): from where the
+     * programme stops when the logo is strong (see stops), else from its second black, to where it
+     * comes back, [WEAK_EARLY] pictures sooner when the logo is not strong. Where that is not sure
+     * (see sureTo), it is placed only as far as it is, and offered on to there, or no further than its
+     * blacks where that is longer than a break can be (see [SeparatedBreak.asked]). Otherwise where
+     * it lies within one of [guesses] by the captions and pictures: its blacks may run on into those
+     * of the programme, and only its pictures can tell where it ends. Not where they have the
+     * programme back by its start.
      */
-    fun counted(separated: List<SeparatedBreak>, guesses: List<Guess>, pictures: List<Picture>?, stepMs: Long, strong: Boolean, place: Boolean): List<SeparatedBreak> =
+    fun counted(separated: List<SeparatedBreak>, guesses: List<Guess>, pictures: List<Picture>?, stepMs: Long, channel: Boolean, strong: Boolean, place: Boolean): List<SeparatedBreak> =
         separated.mapNotNull { s ->
             val p = if (place && pictures != null) placed(s, pictures) else null
             val fromMs = p?.let { if (strong && pictures != null) stops(s, it, pictures, stepMs) else s.range.first }
             val toMs = p?.let { back(it, stepMs, strong) }
             if (pictures != null && p != null && agree(p) && fromMs != null && toMs != null && toMs > fromMs) {
+                val askedMs = if (toMs - fromMs <= BreakGuess.LOGO_MAX_MS) toMs else minOf(toMs, s.range.last)
+                val sureMs = sureTo(s, p, fromMs, askedMs, pictures, stepMs, channel)
                 // Showing the logo too long: a piece of the programme the blacks joined to the adverts on
-                // both sides, which no guess around it makes a break.
-                if (shownMs(pictures, fromMs..toMs, emptyList()) <= INNER_MS) s.copy(placed = fromMs..toMs) else null
+                // both sides, which no guess around it makes a break. Nor does one that begins past its
+                // blacks and is too long to go on after them.
+                s.copy(placed = fromMs..sureMs, asked = askedMs.takeIf { it > sureMs })
+                    .takeIf { askedMs > fromMs && shownMs(pictures, fromMs..toMs, emptyList()) <= INNER_MS }
             } else if (p != null && agree(p) && toMs != null) {
                 // The programme back by its start: a skip by its blacks would only go over some of it.
                 null
@@ -475,6 +502,26 @@ internal object PlacedBreaks {
                 null
             }
         }
+
+    // As far as a recording's break s, placed so from fromMs and offered to toMs, is sure: to there
+    // by the channel's logo, and SHOW_EARLY_MS before the programme is back by a show's own where that
+    // show was on before it (see SHOW_ON_MS); only to the end of its blacks where neither tells, where
+    // toMs is more than AFTER_MOST_MS after them, or where a show's logo stays on over what follows
+    // them (see showing): on M6 on 5 December 2026 a short programme of 48 s with its own. None of it
+    // where one does before their end.
+    private fun sureTo(s: SeparatedBreak, p: Place, fromMs: Long, toMs: Long, pictures: List<Picture>, stepMs: Long, channel: Boolean): Long {
+        val blacksMs = minOf(toMs, s.range.last)
+        val from = p.fromMs
+        val back = p.toMs
+        val told = when {
+            toMs - s.range.last > AFTER_MOST_MS -> blacksMs
+            channel -> toMs
+            from == null || back == null || s.firstMs - from > AFTER_MOST_MS -> blacksMs
+            pictures.count { it.atMs in from - AFTER_MOST_MS until from && (it.logo ?: 0.0) >= BreakGuess.GONE } * stepMs < SHOW_ON_MS -> blacksMs
+            else -> (back - SHOW_EARLY_MS).coerceIn(blacksMs, toMs)
+        }
+        return listOf(told, blacksMs).firstOrNull { !showing(pictures, fromMs..it) } ?: fromMs
+    }
 
     // Where a recording's break s begins by its pictures, the logo strong: where the programme stops
     // (see placed), but no sooner than the first of those without either logo, one after the other,

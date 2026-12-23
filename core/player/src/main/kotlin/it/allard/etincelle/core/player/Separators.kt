@@ -51,8 +51,10 @@ import kotlinx.coroutines.withContext
  * advert's end its blacks tell, or past it at the last picture of the channel's own trailers
  * that shows its mark (see PlaybackSource.trailerMark), and [asked] is where its pictures have the programme back, two
  * pictures sooner, as far as it is offered and a skip asked for in it goes; where no black tells
- * such an end, it is [weak] as by a logo learnt faintly. [slotted] when its next separator comes
- * an advert's slot after its first (see [PlacedBreaks.slot]).
+ * such an end, it is [weak] as by a logo learnt faintly. In a recording too, where [placed] goes on
+ * as far as is sure (see PlacedBreaks.counted), [asked] is where its pictures have the programme
+ * back, or the end of its blacks where that is too long after, when past it. [slotted] when
+ * its next separator comes an advert's slot after its first (see [PlacedBreaks.slot]).
  */
 data class SeparatedBreak(
     val range: LongRange,
