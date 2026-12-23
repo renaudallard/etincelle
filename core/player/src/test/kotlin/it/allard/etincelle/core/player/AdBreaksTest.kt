@@ -734,6 +734,13 @@ class AdBreaksTest {
         val apart = live(away(IntRange.EMPTY), 560.0, 572.0, 590.0, 605.5, 630.0, 651.0, 668.0)[1]
         assertTrue(apart.weak)
         assertEquals(590_000L..651_000L to 744_000L, apart.placed to apart.asked)
+        // To there past its blacks too, its button not gone before.
+        for (at in listOf(590_000L, 649_000L, 650_500L, 700_000L, 742_000L)) {
+            val button = AdBreaks.guessedBreak(at, 0L, 900_000L, emptyList(), listOf(apart))!!
+            assertTrue(button.skippable)
+            assertFalse(button.sure)
+            assertEquals(744_000L, button.askedEndMs)
+        }
         // Nor by the last of its blacks, which can be the programme's, nor by those past where the logo
         // is back.
         val last = live(away(IntRange.EMPTY), 591.0, 625.5, 651.0, 681.0, 701.5, 722.0)[1]

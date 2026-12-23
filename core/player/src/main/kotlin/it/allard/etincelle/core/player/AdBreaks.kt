@@ -461,11 +461,10 @@ class AdBreaks {
                 }
             }
             if (span != null) {
-                // Past where it is placed surely, the same break, offered; from the last moment of
-                // that already, where one that ends there is left to end by itself, for its button
-                // to stay.
+                // Past where it is placed, the same break, offered; from the last moment of that
+                // already, where one that ends there is left to end by itself, for its button to stay.
                 val surely = span.placed != null && !span.weak
-                val past = surely && offeredTo(span) > until(span) && at >= until(span) - start - LAST_MOMENT_MS
+                val past = offeredTo(span) > until(span) && at >= until(span) - start - LAST_MOMENT_MS
                 val to = if (past) offeredTo(span) else until(span)
                 return liveBreak(at, live, from(span) - start, to - start, span.firstMs - SEPARATED_LEAD_MS, guessed = true, sure = surely && !past, separated = true, askedTo = asked)
             }
