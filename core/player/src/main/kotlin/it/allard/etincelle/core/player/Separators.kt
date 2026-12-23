@@ -38,8 +38,10 @@ import kotlinx.coroutines.withContext
  * is spoken of, to the one before its last, and [firstMs] where its first one ends (ms since 1970,
  * or the position in a recording), for where the break began. [placed] where its pictures place it (see
  * [PlacedBreaks]): in a recording from where the programme stops, live from its second separator,
- * or its first where the pictures have the logo away between the two, to where the programme comes back, two pictures sooner live or with a faint logo. [weak] where they
- * place it by a logo learnt too faintly to skip it unasked as a sure one (see PlacedBreaks.live).
+ * its first where the pictures have the logo away between the two, or a later one after another
+ * break (see PlacedBreaks.parted), to where the programme comes back, two pictures sooner live or
+ * with a faint logo. [weak] where they place it by a logo learnt too faintly to skip it unasked as
+ * a sure one (see PlacedBreaks.live), or where its blacks do not tell where it begins after another.
  * [sure], of one not placed surely, live (not placed yet, read by a show's own logo or by the
  * channel's where it is seen long only past its blacks, or by a logo learnt faintly): the
  * stretches of it that its blacks alone tell are adverts (see PlacedBreaks.live), skipped unasked
@@ -57,7 +59,10 @@ data class SeparatedBreak(
     val weak: Boolean = false,
     val sure: List<LongRange> = emptyList(),
     val asked: Long? = null,
-)
+) {
+    /** Of one placed, from its second separator, or from where it begins when that is later, to its end; else [range]. */
+    val adverts: LongRange get() = placed?.let { maxOf(it.first, range.first)..it.last } ?: range
+}
 
 /**
  * The ad breaks of M6, Gulli and a few others (see PlaybackSource.separatedBreaks) as their streams

@@ -298,12 +298,12 @@ internal object AiredBefore {
      * [runs], what aired before (see [runs]): those that touch, or lie no further than [JOIN_MS]
      * apart, as two adverts aired before do about the black between them, or than [BLACKS_JOIN_MS]
      * with nothing between them but what lies within one of [blacks], a break from its second black
-     * to the one before its last (see [SeparatedBreak.range]), or to where its pictures place its end
-     * when sooner, where its blacks tell adverts (on M6, joined at 2 s, from the afternoon of 6
-     * December 2026 into the night, the 22 breaks not placed went from 60 skips to 40 so, the 25
-     * gaps joined all adverts or the channel's cards), joined as one, in order, each from its first
-     * moment sure to its last, a run's own being [TRIM_MS] in from each of its ends, and none
-     * shorter than [LEAST_MS], not worth a seek.
+     * to the one before its last (see [SeparatedBreak.range]), or from where its pictures place it
+     * when later and to where they do when sooner, where its blacks tell adverts (on M6, joined at
+     * 2 s, from the afternoon of 6 December 2026 into the night, the 22 breaks not placed went from
+     * 60 skips to 40 so, the 25 gaps joined all adverts or the channel's cards), joined as one, in
+     * order, each from its first moment sure to its last, a run's own being [TRIM_MS] in from each
+     * of its ends, and none shorter than [LEAST_MS], not worth a seek.
      */
     fun sure(chains: List<LongRange>, runs: List<LongRange>, blacks: List<LongRange> = emptyList()): List<LongRange> {
         // Each as what it spans, and what of it is sure.

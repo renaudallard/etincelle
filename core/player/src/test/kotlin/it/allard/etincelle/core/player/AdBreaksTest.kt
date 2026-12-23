@@ -215,6 +215,22 @@ class AdBreaksTest {
         val joined = AdBreaks.guessedBreak(at(19, 5, 20), start, live, listOf(logo), listOf(blacks), runs)!!
         assertTrue(joined.sure)
         assertEquals(at(19, 5, 14) to at(19, 6, 6), joined.startMs to joined.endMs)
+        // Placed from a later black after another break (see PlacedBreaks.parted), two before that
+        // black are each their own too: what lies between them can be the programme's.
+        val parted = blacks.copy(placed = t(19, 4, 40)..t(19, 6, 40))
+        val before = listOf(t(19, 3, 20)..t(19, 3, 40), t(19, 4, 0)..t(19, 4, 20))
+        val alone = AdBreaks.guessedBreak(at(19, 3, 30), start, live, listOf(logo), listOf(parted), before)!!
+        assertTrue(alone.sure)
+        assertEquals(at(19, 3, 24) to at(19, 3, 36), alone.startMs to alone.endMs)
+        // Placed, not surely, from its first black to past its last ones: joined neither before its
+        // second nor past the one before its last.
+        val weakly = blacks.copy(placed = t(19, 2, 58)..t(19, 7, 30), weak = true)
+        val sides = listOf(t(19, 2, 36)..t(19, 3, 0), t(19, 3, 20)..t(19, 3, 44), t(19, 6, 16)..t(19, 6, 40), t(19, 7, 0)..t(19, 7, 24))
+        for (side in sides) {
+            val own = AdBreaks.guessedBreak(side.first - start + 6_000, start, live, listOf(logo), listOf(weakly), sides)!!
+            assertTrue(own.sure)
+            assertEquals(side.first + 4_000 - start to side.last - 4_000 - start, own.startMs to own.endMs)
+        }
     }
 
     @Test
@@ -598,6 +614,125 @@ class AdBreaksTest {
     }
 
     @Test
+    fun `live, a break placed surely is skipped though the one before it is offered on over it`() {
+        // M6 before the evening's programme: two blocks of adverts with trailers and shorts between
+        // them, the logo away from the first to the end of the second's trailers.
+        val start = t(20, 0, 0)
+        fun at(h: Int, m: Int, s: Int) = t(h, m, s) - start
+        val live = at(21, 30, 0)
+        val end = t(20, 38, 52)
+        val first = SeparatedBreak(t(20, 22, 31)..t(20, 24, 21), t(20, 22, 0), placed = t(20, 22, 0)..t(20, 24, 41), asked = end)
+        val second = SeparatedBreak(t(20, 33, 58)..t(20, 36, 30), t(20, 33, 37), placed = t(20, 33, 58)..t(20, 36, 51), asked = end)
+        fun seen(ms: Long) = AdBreaks.guessedBreak(ms, start, live, listOf(Guess(t(20, 22, 20)..t(20, 39, 24))), listOf(first, second))!!
+        // Between the two, the first offered on, to the end.
+        val between = seen(at(20, 30, 0))
+        assertFalse(between.sure)
+        assertEquals(first.firstMs - 45_000, between.id)
+        assertEquals(end - start, between.askedEndMs)
+        // In the second: its own, sure to its end, a skip asked for going as far as before.
+        val inIt = seen(at(20, 33, 58))
+        assertTrue(inIt.sure && inIt.separated)
+        assertEquals(second.firstMs - 45_000, inIt.id)
+        assertEquals(listOf(at(20, 33, 58), at(20, 36, 51), end - start), listOf(inIt.startMs, inIt.endMs, inIt.askedEndMs))
+        // Past it, offered on as before.
+        val after = seen(at(20, 37, 0))
+        assertFalse(after.sure)
+        assertEquals(end - start, after.askedEndMs)
+        // Placed by a logo learnt faintly, it is offered as the first is: with that one, further.
+        val faint = second.copy(weak = true, asked = null)
+        val offered = AdBreaks.guessedBreak(at(20, 34, 30), start, live, emptyList(), listOf(first, faint))!!
+        assertFalse(offered.sure)
+        assertEquals(first.firstMs - 45_000 to end - start, offered.id to offered.askedEndMs)
+    }
+
+    @Test
+    fun `live, a break that another one is offered on over begins where two adverts in a row tell it`() {
+        // The logo away from 200 to 756 s over two blocks of adverts and a short programme between
+        // them without it.
+        fun live(pictures: List<Picture>, vararg second: Double): List<SeparatedBreak> {
+            val ends = (listOf(216.5, 232.0, 252.5, 273.0, 293.5, 314.0) + second.toList()).map { (it * 1000).toLong() }
+            return AdBreaks.liveSeparated(Separators.found(ends), ends, pictures, channel = true, place = true, placing = true, late = true)
+        }
+        fun away(on: IntRange) = List(250) { i ->
+            val away = i in 50 until 189 && i !in on
+            Picture(i * 4_000L, if (away) 0.05 else 1.0, null, away)
+        }
+        // The short programme's fade at 591 s, a card's gap before the block's first black.
+        val card = doubleArrayOf(591.0, 625.5, 646.0, 666.5, 687.0, 707.5, 728.0)
+        val both = live(away(IntRange.EMPTY), *card)
+        assertEquals(listOf(216_500L..314_000L to 744_000L, 646_000L..728_000L to 744_000L), both.map { it.placed to it.asked })
+        // At that black where the logo is seen between the two, for longer than 32 s.
+        assertEquals(listOf(216_500L..314_000L, 591_000L..728_000L), live(away(100..109), *card).map { it.placed })
+        assertEquals(646_000L..728_000L, live(away(100..108), *card)[1].placed)
+        // Nor where that is a brand in the logo's corner of adverts, by the blacks about it.
+        assertEquals(646_000L..728_000L, live(away(104..113), 415.0, 435.5, 456.0, 466.5, 477.0, *card)[1].placed)
+        // So too where the pictures read begin after the first one.
+        assertEquals(591_000L..728_000L, live(away(IntRange.EMPTY).drop(75), *card)[1].placed)
+        assertEquals(646_000L..728_000L, live(away(IntRange.EMPTY).drop(73), *card)[1].placed)
+        // Two fades of its, an advert's slot apart by chance, and one a slot before the block.
+        assertEquals(655_500L..728_000L, live(away(IntRange.EMPTY), 560.0, 590.5, 640.0, 655.5, 676.0, 691.5, 712.0, 728.0, 748.5)[1].placed)
+        assertEquals(640_000L..728_000L, live(away(IntRange.EMPTY), 609.5, 640.0, 655.5, 676.0, 691.5, 712.0, 728.0)[1].placed)
+        // None in a row: offered only, as over what lies between the two.
+        val apart = live(away(IntRange.EMPTY), 560.0, 572.0, 590.0, 605.5, 630.0, 651.0, 668.0)[1]
+        assertTrue(apart.weak)
+        assertEquals(590_000L..651_000L to 744_000L, apart.placed to apart.asked)
+        // Nor by the last of its blacks, which can be the programme's, nor by those past where the logo
+        // is back.
+        val last = live(away(IntRange.EMPTY), 591.0, 625.5, 651.0, 681.0, 701.5, 722.0)[1]
+        assertTrue(last.weak)
+        assertEquals(591_000L..722_000L, last.placed)
+        val back = live(away(167..188), 591.0, 625.5, 646.0, 676.0, 696.5, 717.0, 737.5)[1]
+        assertTrue(back.weak)
+        assertEquals(591_000L..646_000L, back.placed)
+        // One that two renditions found counts once.
+        assertEquals(646_000L..728_000L, live(away(IntRange.EMPTY), 591.0, 625.5, 646.0, 646.2, 666.5, 687.0, 707.5, 728.0)[1].placed)
+        // One of too few blacks but for the logo away about them, seen for 16 s before that.
+        assertEquals(646_000L, live(away(135..139), 591.0, 625.5, 646.0, 666.5, 687.0)[1].placed?.first)
+    }
+
+    @Test
+    fun `live, a break begins where two adverts in a row tell it after one the pictures drop or of few blacks too`() {
+        // The logo away from 200 to 756 s, but on the pictures of [on], over two blocks of adverts and a
+        // short programme between them without it, a fade of its at 591 s before the second.
+        fun live(on: IntRange, vararg first: Double): List<Long?> {
+            val ends = (first.toList() + listOf(591.0, 625.5, 646.0, 666.5, 687.0, 707.5, 728.0)).map { (it * 1000).toLong() }
+            val pictures = List(250) { i ->
+                val away = i in 50 until 189 && i !in on
+                Picture(i * 4_000L, if (away) 0.05 else 1.0, null, away)
+            }
+            return AdBreaks.liveSeparated(Separators.found(ends), ends, pictures, channel = true, place = true, placing = true, late = true).map { it.placed?.first }
+        }
+        val block = doubleArrayOf(216.5, 232.0, 252.5, 273.0, 293.5, 354.0, 374.5, 395.0, 415.5)
+        assertEquals(listOf(216_500L, 646_000L), live(IntRange.EMPTY, *block))
+        // A weather forecast with it for 44 s in the first one: that one is dropped.
+        assertEquals(listOf<Long?>(646_000L), live(74..85, *block))
+        // One of too few blacks but for the logo away about them, seen for 16 s after it.
+        assertEquals(listOf(646_000L, 216_500L), live(80..84, 216.5, 232.0, 252.5, 273.0, 293.5))
+    }
+
+    @Test
+    fun `live, what the blacks alone tell of a second break begins there too`() {
+        // No logo from 200 to 756 s, over two blocks of adverts and a short programme between them,
+        // two fades of its at 560 and 590.5 s an advert's slot apart by chance, the block from 640 s.
+        val ends = listOf(216.5, 232.0, 252.5, 273.0, 293.5, 314.0, 560.0, 590.5, 640.0, 655.5, 676.0, 691.5, 712.0, 728.0, 748.5).map { (it * 1000).toLong() }
+        fun second(on: IntRange = IntRange.EMPTY, count: Int = 250, channel: Boolean = true, placing: Boolean = channel, of: List<Long> = ends, whole: Boolean = true): SeparatedBreak {
+            val pictures = List(count) { i ->
+                val away = i in 50 until 189 && i !in on
+                Picture(i * 4_000L, if (away) 0.05 else 1.0, null, away)
+            }
+            return AdBreaks.liveSeparated(Separators.found(of), of, pictures, channel, place = true, placing, late = true, whole = whole)[1]
+        }
+        // By a logo learnt faintly, a show's own, or before the programme is back in the pictures read.
+        val each = listOf(second(placing = false), second(channel = false), second(count = 188))
+        for (s in each) assertEquals(setOf(655_500L), s.sure.map { it.first }.toSet())
+        // From its second black where the logo is seen between the two.
+        for (channel in listOf(false, true)) assertEquals(listOf(590_500L), second(on = 100..109, channel = channel, placing = false).sure.map { it.first })
+        // Each run of adverts from its own, where the blacks do not tell what is between them.
+        val two = ends.take(6) + listOf(500_000L, 515_500L, 536_000L, 551_500L, 572_000L, 612_000L, 627_500L, 648_000L, 663_500L, 684_000L)
+        assertEquals(listOf(515_500L..572_000L, 627_500L..663_500L), second(placing = false, of = two, whole = false).sure)
+    }
+
+    @Test
     fun `live, what aired before and follows on from a break not placed keeps that break's id`() {
         // Blacks from 18:05:10, not placed, a chain sure from 18:06:08 to 18:09:35, and an advert
         // aired before following on from it to 18:11:46: one stretch, the break's from its
@@ -784,9 +919,37 @@ class AdBreaksTest {
         assertTrue(inThem.sure)
         assertEquals(at(13, 48, 16), inThem.endMs)
         assertTrue(AdBreaks.guessedBreak(at(13, 47, 40), start, live, listOf(sure), inBlacks)!!.sure)
+        // Their first black before the logo went, their second after: from the second.
+        val astride = listOf(SeparatedBreak(t(13, 41, 0)..t(13, 47, 30), t(13, 40, 30)))
+        assertTrue(AdBreaks.guessedBreak(at(13, 41, 10), start, live, listOf(sure), astride)!!.sure)
         // Placed surely, they are their own break.
         val placedBlacks = listOf(SeparatedBreak(t(13, 42, 30)..t(13, 47, 30), t(13, 42, 0), placed = t(13, 42, 30)..t(13, 48, 0)))
         assertTrue(AdBreaks.guessedBreak(at(13, 45, 0), start, live, listOf(sure), placedBlacks)!!.separated)
+        // Placed to end sooner than the logo tells, as where an advert's corner passes for it: from
+        // there on to the logo's end (in the 38 places on five channels from 1 to 7 December 2026
+        // adverts, or the channel's cards).
+        val sooner = listOf(SeparatedBreak(t(13, 42, 30)..t(13, 45, 30), t(13, 42, 0), placed = t(13, 42, 30)..t(13, 46, 0)))
+        val pastSooner = AdBreaks.guessedBreak(at(13, 46, 10), start, live, listOf(sure), sooner)!!
+        assertTrue(pastSooner.sure)
+        assertEquals(at(13, 48, 16), pastSooner.endMs)
+        // Placed from its first black, not surely: from the second all the same.
+        val weakly = listOf(SeparatedBreak(t(13, 42, 30)..t(13, 47, 30), t(13, 42, 0), placed = t(13, 42, 0)..t(13, 48, 0), weak = true))
+        assertFalse(AdBreaks.guessedBreak(at(13, 42, 10), start, live, listOf(sure), weakly)!!.sure)
+        assertTrue(AdBreaks.guessedBreak(at(13, 42, 30), start, live, listOf(sure), weakly)!!.sure)
+        // From a later black after another break (see PlacedBreaks.parted), surely or not: offered
+        // until there.
+        for (weak in listOf(false, true)) {
+            val later = listOf(SeparatedBreak(t(13, 42, 30)..t(13, 47, 30), t(13, 42, 0), placed = t(13, 43, 20)..t(13, 48, 0), weak = weak))
+            val beforeLater = AdBreaks.guessedBreak(at(13, 43, 0), start, live, listOf(sure), later)!!
+            assertFalse(beforeLater.sure)
+            assertEquals(at(13, 42, 0), beforeLater.startMs)
+            assertTrue(AdBreaks.guessedBreak(at(13, 43, 20), start, live, listOf(sure), later)!!.sure)
+        }
+        // So placed, but its second black before the logo went: it tells nothing of the logo's break,
+        // which is offered past where it ends.
+        val across = listOf(SeparatedBreak(t(13, 40, 30)..t(13, 45, 30), t(13, 40, 10), placed = t(13, 43, 20)..t(13, 46, 0)))
+        assertTrue(AdBreaks.guessedBreak(at(13, 45, 0), start, live, listOf(sure), across)!!.sure)
+        assertFalse(AdBreaks.guessedBreak(at(13, 46, 10), start, live, listOf(sure), across)!!.sure)
         // Their second black at 13:40:30, before the logo went, as in end credits on black: nothing
         // known by them, they are their own break, offered, and the logo's is after them.
         val early = listOf(SeparatedBreak(t(13, 40, 30)..t(13, 47, 30), t(13, 40, 10)))

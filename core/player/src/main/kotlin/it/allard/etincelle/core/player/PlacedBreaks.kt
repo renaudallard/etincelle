@@ -648,12 +648,14 @@ internal object PlacedBreaks {
      * The times of the pictures the live break [s] is learnt by (see ScreenBank), by [pictures]
      * [stepMs] apart and the blacks ending at [ends]: those without the logo just before its first
      * black and from just before its last on, up to where they have the programme back (see placed),
-     * once that run is over; null before.
+     * once that run is over; null before. None before the first black of one that begins past its
+     * second (see [parted]): that first can be a programme's.
      */
     internal fun screens(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long, ends: List<Long>): List<Long>? {
         val (after, over) = afterLast(s, pictures, stepMs, ends, placed(s, pictures).toMs ?: return null)
         if (!over) return null
-        return (beforeFirst(s, pictures, stepMs).filter { without(it) } + after).map { it.atMs }.distinct()
+        val before = if (s.placed != null && s.placed.first > s.range.first) emptyList() else beforeFirst(s, pictures, stepMs).filter { without(it) }
+        return (before + after).map { it.atMs }.distinct()
     }
 
     // The pictures read without FAINT of the logo, one each stepMs, up to the last at or before the
@@ -801,6 +803,40 @@ internal object PlacedBreaks {
                 from = i
             }
             i++
+        }
+    }
+
+    /**
+     * Where the adverts of the break [s] are on by its blacks alone, those ending at [ends], the last
+     * left out as it can be the programme's: at the first that comes one advert's slot after another
+     * and is followed by one more (see [slot]); null where none is. By chance a fade of what comes
+     * before them falls a slot from the next black one time in eighteen at the most: one alone takes
+     * none of it so.
+     */
+    private fun paced(s: SeparatedBreak, ends: List<Long>): Long? =
+        once(ends).filter { it >= s.firstMs - Separators.SAME_MS && it <= s.range.last }.windowed(3).firstOrNull { (a, b, c) -> slot(b - a) && slot(c - b) }?.get(1)
+
+    /**
+     * [kept], the breaks of a live channel by its blacks as [live] has them, each parted from those
+     * of [all] before it, kept or not: where the [pictures] do not have the programme back between the
+     * end of another and its first black, longer than [INNER_MS] in a row, fades of a programme without
+     * the logo there can pass for its first blacks. What is sure of it then begins where its blacks
+     * alone tell its adverts are on (see [paced]); where they do not, it is not placed surely, and what
+     * they alone tell of it is dropped. Not from one that ends before the pictures read, which do not
+     * tell.
+     */
+    fun parted(kept: List<SeparatedBreak>, all: List<SeparatedBreak>, ends: List<Long>, pictures: List<Picture>): List<SeparatedBreak> {
+        val readMs = pictures.firstOrNull()?.atMs ?: return kept
+        return kept.map { s ->
+            if (all.none { o -> o.firstMs < s.firstMs && o.range.last >= readMs && shownMs(pictures, o.range.last..s.firstMs, ends) <= INNER_MS }) return@map s
+            val from = paced(s, ends)
+            val sure = s.sure.mapNotNull { r -> from?.let { maxOf(r.first, it)..r.last } }
+            val placed = s.placed
+            when {
+                placed == null -> s.copy(sure = sure)
+                from == null || from >= placed.last -> s.copy(weak = true, sure = sure)
+                else -> s.copy(placed = from..placed.last, sure = sure)
+            }
         }
     }
 

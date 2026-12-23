@@ -140,9 +140,9 @@ class AiredLibrary(directory: File, channel: String) {
 /**
  * Reads the sizes of the frames of a live stream about its breaks by the blacks, from the header
  * of each segment of the lowest of its renditions that [Separators.BLACKS] lists: learns into
- * [library] those the pictures placed surely, as far as they placed them, from the second black
- * (before it, the end of a programme can pass for the break's start, which is not to be kept
- * and found again, even where the pictures begin the break at its first) to where the programme was
+ * [library] those the pictures placed surely, as far as they placed them, from the second black, or
+ * from where they begin after it (before it, the end of a programme can pass for the break's start,
+ * which is not to be kept and found again, even where the pictures begin the break at its first) to where the programme was
  * seen back, or to the last advert's end its blacks tell where the logo is read back late (see
  * [SeparatedBreak.asked]) and on to the end of the channel's own trailers its mark tells, and tells what aired before in and about the others, and before and
  * after those (see
@@ -197,7 +197,7 @@ internal class AiredReader(private val library: AiredLibrary) {
         val now = SystemClock.elapsedRealtime()
         val near = breaks.filter { maxOf(it.range.last, it.placed?.last ?: 0L) > atMs - FAR_MS && it.firstMs < atMs + FAR_MS }
         val sure = near.filter { it.placed != null && !it.weak }
-        val toLearn = sure.mapNotNull { s -> s.placed?.let { s.range.first..it.last } }.filter { it.first !in learnt && it.last <= untilMs }
+        val toLearn = sure.map { it.adverts }.filter { it.first !in learnt && it.last <= untilMs }
         // Nothing is asked about while nothing is kept to set it against: only what is to be learnt is read.
         val asked = if (library.all().isEmpty()) {
             emptyList()
@@ -319,11 +319,10 @@ internal class AiredReader(private val library: AiredLibrary) {
         /**
          * What is asked about of the break [s], none of it past [untilMs]: from [BEFORE_MS] before
          * its first black to [AFTER_MS] past where its blacks end it, or where a logo learnt
-         * faintly placed it; of one placed surely, to where it is placed from, its first black or
-         * its second, and from where it is placed to for [AFTER_MS]: what aired before there and
-         * touches it leads into it or follows on from it, as where its logo was seen back too soon
-         * (see [AdBreaks.guessedBreak]), what does not is skipped on its own as elsewhere, and the
-         * rest of it is known.
+         * faintly placed it; of one placed surely, to where it is placed from, and from where it is
+         * placed to for [AFTER_MS]: what aired before there and touches it leads into it or follows
+         * on from it, as where its logo was seen back too soon (see [AdBreaks.guessedBreak]), what
+         * does not is skipped on its own as elsewhere, and the rest of it is known.
          */
         fun about(s: SeparatedBreak, untilMs: Long): List<LongRange> {
             val placed = s.placed?.takeIf { !s.weak }

@@ -166,9 +166,15 @@ Les coupures sont trouvées de quatre façons :
   le jingle de la chaîne (18 s en général sur Gulli, un dixième de ce qui était passé ; 84 s sur M6
   jusqu'à l'émission, avec ses bandes-annonces, plus du quart), reste proposé par le
   bouton jusqu'à deux vignettes avant ce retour, là où il mène depuis toute la coupure, sauf ce qui y
-  a déjà été diffusé, passé sans le demander, et n'est plus retenu pour être reconnu ; sans noir de
-  ce genre, elle est proposée en entier, et aucune coupure devinée par le logo seul n'y est passée
-  sans le demander. Les écrans de la chaîne reconnus après son dernier noir la prolongent (voir plus
+  a déjà été diffusé, passé sans le demander, et n'est plus retenu pour être reconnu ; une autre
+  coupure placée avant ce retour est passée aussi, que les vignettes aient gardé la première ou l'aient
+  écartée, mais à partir du premier de ses noirs
+  que la durée d'une publicité sépare de celui d'avant et de celui d'après, comme ce que ses noirs
+  désignent à eux seuls quand elle n'est pas placée (sur M6 avant l'émission du soir, le logo reste
+  absent d'un bloc de publicités à l'autre, et des fondus du programme sans logo entre les deux
+  peuvent passer pour ses premiers noirs) ; sans noir de ce genre, elle est proposée en entier, et
+  aucune coupure devinée par le logo seul n'y est passée sans le demander. Les écrans de la chaîne
+  reconnus après son dernier noir la prolongent (voir plus
   bas). Sur M6, la coupure se poursuit ensuite sur les bandes-annonces de la chaîne,
   qui portent sa marque (« M6 » ou « M6 | M6+ » en blanc, à gauche de l'image à mi-hauteur) : quand
   une vignette la montre dans la minute qui suit cette dernière publicité, la coupure va jusqu'à la
@@ -340,11 +346,11 @@ Les coupures sont trouvées de quatre façons :
   séances de M6 et de Gulli en décembre 2026, 110 coupures, trois secondes au lieu de deux passent
   55 s de publicité de plus et 8 s de bandes-annonces de la chaîne, sur 7 coupures, et rien des
   émissions), ou de 30 s au plus entre le deuxième noir de la coupure et son avant-dernier, sans
-  dépasser la fin que ses vignettes placent (sur M6, à deux secondes près, une après-midi et une
+  sortir de là où ses vignettes la placent (sur M6, à deux secondes près, une après-midi et une
   soirée de coupures non placées passent ainsi en 40 fois au lieu de 60), de dix secondes au moins,
   et tant qu'il en reste cinq à passer. Devant une coupure placée sans doute possible, ce qui
-  précède son début, d'une minute avant son premier noir jusqu'à lui ou jusqu'au deuxième quand elle
-  ne commence pas au premier, est lu de même (70 à 100 ko de plus) : ce qui y a déjà été diffusé, à
+  précède son début, depuis une minute avant son premier noir, est lu de même (70 à 100 ko de
+  plus en général) : ce qui y a déjà été diffusé, à
   un autre moment que cette coupure, et touche la coupure, à trois secondes près, en fait partie,
   qui commence alors là, quatre secondes à l'intérieur du passage et jamais plus de 45 s avant le
   premier noir (sur M6, à deux secondes près, 21 coupures sur 41 commençaient ainsi 25 s plus tôt en
@@ -394,9 +400,10 @@ Les coupures sont trouvées de quatre façons :
   sans être revu, pour lire les vignettes où aucun ne ressort, comme au passage de l'un à l'autre (en
   une semaine, sans eux, 17 des 234 coupures de Gulli et 10 des 282 de M6 n'avaient de logo à l'un de
   leurs bords, et ne pouvaient être placées d'après les vignettes). Une coupure presque sûre n'est
-  passée sans le demander qu'à partir de sa première publicité déjà vue (W9, 6ter, CSTAR, L'Équipe, T18, Paris Première) ou
-  de son deuxième noir (chaînes à noirs, s'il ne vient pas avant le départ du logo : la fin de
-  l'émission peut en avoir), et jusque-là seulement proposée par le bouton : un
+  passée sans le demander qu'à partir de sa première publicité déjà vue (W9, 6ter, CSTAR, L'Équipe,
+  T18, Paris Première) ou de son deuxième noir (chaînes à noirs, s'il ne vient pas avant le départ du
+  logo : la fin de l'émission peut en avoir ; placée après une autre coupure, du noir où elle
+  commence, plus loin), et jusque-là seulement proposée par le bouton : un
   bandeau montré à côté du logo et appris avec lui peut être retiré avant la coupure, l'émission
   continuant (sur 6ter le 8 décembre 2026, neuf coupures ainsi devinées étaient passées de 19 à 48 s
   avant la fin de l'émission). Si elle s'arrête au milieu des

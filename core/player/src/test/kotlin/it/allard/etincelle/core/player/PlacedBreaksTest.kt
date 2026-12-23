@@ -575,6 +575,9 @@ class PlacedBreaksTest {
         val shown = SeparatedBreak(231_500L..364_500L, 216_000L)
         val before = (200_000L..216_000L step 4_000L).toList()
         assertEquals(before + (372_000L..396_000L step 4_000L), PlacedBreaks.screens(shown, plain, 4_000L, cut))
+        // Not before a first black it does not begin at, as that can be a fade of the programme's.
+        assertEquals((372_000L..396_000L step 4_000L).toList(), PlacedBreaks.screens(shown.copy(placed = 252_000L..388_000L), plain, 4_000L, cut))
+        for (from in listOf(216_000L, 231_500L)) assertEquals(before + (372_000L..396_000L step 4_000L), PlacedBreaks.screens(shown.copy(placed = from..388_000L), plain, 4_000L, cut))
         // Past one picture with the logo before its first black, that one not learnt.
         val stray = put('H', 49, base = early)
         assertEquals((180_000L..216_000L step 4_000L).filter { it != 196_000L } + (372_000L..396_000L step 4_000L), PlacedBreaks.screens(shown, stray, 4_000L, cut))
