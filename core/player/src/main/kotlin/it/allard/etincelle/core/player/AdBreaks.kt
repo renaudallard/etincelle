@@ -27,7 +27,8 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * logo that is taken to end later (see [AdBreaks.askedEnd]), where it is such adverts of a break
  * that goes on, or where it is a sure break by the logo with playback in blacks not placed that end
  * later (see [AdBreaks.guessedBreak]), or where it is placed surely only that far and offered
- * further (see [SeparatedBreak.asked]). [markedEndMs] is where the stream's mark ends: a marked
+ * further (see [SeparatedBreak.asked]). One a recording comes to (see [AdBreaks.coming]) starts, and
+ * has its id, where its skip is offered from. [markedEndMs] is where the stream's mark ends: a marked
  * break's [endMs] lies further on where its pictures show its tail does (see
  * [PlacedBreaks.tail]), which is skipped unasked only where the sure ones, or all, are.
  */
@@ -169,6 +170,12 @@ class AdBreaks {
     }
 
     /**
+     * The break playback comes to in a recording, for a button to offer before it begins (see
+     * [SeparatedBreak.offered]), or null: whether or not playback is in a [current] one already.
+     */
+    fun coming(player: Player): AdBreak? = if (player.isCurrentMediaItemLive) null else comingBreak(player.currentPosition, recordedSeparated)
+
+    /**
      * The breaks by the blacks as the pictures read place them by now (see [liveSeparated]), on
      * [source], the stream played.
      */
@@ -304,6 +311,15 @@ class AdBreaks {
                 val end = if (sure) endOf(it, placed) else to
                 AdBreak(offeredFrom(it, spans), end, it.range.first, skippable = at < end - LAST_MOMENT_MS, guessed = true, sure = sure, askedEndMs = span?.let { s -> maxOf(to, asked(s)) } ?: to)
             }
+        }
+
+        /**
+         * The break of a recording that [at], a position in it, comes to (see [coming]), of
+         * [separated]: from where it is offered to where a skip asked for in it goes.
+         */
+        fun comingBreak(at: Long, separated: List<SeparatedBreak>): AdBreak? = separated.firstNotNullOfOrNull { s ->
+            if (s.offered == null || s.placed == null || at !in s.offered until s.placed.first) return@firstNotNullOfOrNull null
+            AdBreak(s.offered, s.asked ?: s.placed.last, s.offered, skippable = true, guessed = true, separated = true)
         }
 
         /**

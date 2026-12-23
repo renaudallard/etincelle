@@ -351,10 +351,10 @@ object RecordingBreaks {
 /**
  * Has this skipper follow the recording [key] that [player] plays: its breaks are looked for once the
  * player has its manifest (see [RecordingBreaks]), and again later, less and less often, as long as
- * they could not be read, then [onBreak] is told every second which one playback is in, to be offered
- * with a button, when [AdSkipper.tick] has not skipped it. Nothing is done while the player plays
- * something else, as when a screen comes back to a recording that the next episode followed in the
- * background. Never returns; to be cancelled with the screen.
+ * they could not be read, then [onBreak] is told every second which one playback is in, or comes to,
+ * to be offered with a button, when [AdSkipper.tick] has not skipped it. Nothing is done while the
+ * player plays something else, as when a screen comes back to a recording that the next episode
+ * followed in the background. Never returns; to be cancelled with the screen.
  */
 suspend fun AdSkipper.followRecording(
     player: Player,

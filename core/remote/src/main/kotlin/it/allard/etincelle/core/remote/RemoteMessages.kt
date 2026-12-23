@@ -17,8 +17,8 @@ package it.allard.etincelle.core.remote
  * state (idle, buffering, playing, paused, ended), title,
  * subtitle, pos and dur in ms (on a live stream, within its rewind window, whose wall-clock start is
  * ws, and where in it the TV plays at the live point, lp), live, the kind and id of what plays, the req of the last play handled and the error it ended
- * on, if any, whether something else plays or not, and skip when playback is in an ad break the TV
- * offers to skip.
+ * on, if any, whether something else plays or not, and skip when playback is in, or comes to, an ad
+ * break the TV offers to skip.
  */
 object RemoteMessages {
     const val TYPE = "t"

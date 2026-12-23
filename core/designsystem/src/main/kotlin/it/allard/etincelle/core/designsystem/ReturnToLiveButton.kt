@@ -28,9 +28,9 @@ fun ReturnToLiveButton(onClick: () -> Unit, modifier: Modifier = Modifier) =
     PlayerPill("Revenir au direct", Color(0xFFE53935), onClick, modifier)
 
 /**
- * A "skip the ads" pill, shown over a live player while what plays, behind the live point, is an ad
- * break whose end is known (see AdBreaks in core:player); the tap jumps to that end. [label] lets a
- * TV say which key does it.
+ * A "skip the ads" pill, shown over the player while what plays, behind the live point or in a
+ * recording, is an ad break whose end is known, or in a recording comes to one (see AdBreaks in
+ * core:player); the tap jumps to that end. [label] lets a TV say which key does it.
  */
 @Composable
 fun SkipAdsButton(onClick: () -> Unit, modifier: Modifier = Modifier, label: String = "Passer la pub") =

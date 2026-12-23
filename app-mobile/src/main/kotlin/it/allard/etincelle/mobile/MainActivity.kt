@@ -1027,7 +1027,7 @@ private fun PlayerSurface(
         LiveProgramme(source.programWindow) { at -> source.originChannelId?.let { fetchProgramWindow(it, at) } }
     }
     var barGeometry by remember { mutableStateOf<LiveBarGeometry?>(null) }
-    // The ad break playback is in, when the stream's manifest gives it away and it can be skipped.
+    // Finds the ad break playback is in, or comes to in a recording, and skips it, asked to or not.
     val adSkipper = remember(currentPlayer, source) { AdSkipper(LocalPrefs.skipAds(view.context)) }
     // The id of the ad break on offer: its positions slide with the live window at each reading of the
     // manifest, and the screen would be composed again each time for a button that stays the same.
@@ -1065,7 +1065,7 @@ private fun PlayerSurface(
             behindLive = false
             barGeometry = null
             adBreak = null
-            // A recording's ad breaks are looked for in it, and offered as playback comes into one.
+            // A recording's ad breaks are looked for in it, and offered as playback comes to one.
             // The phone's own player only: a cast one has no manifest to look in.
             val recording = source.originRecordingAssetId ?: return@LaunchedEffect
             if (currentPlayer !is ExoPlayer) return@LaunchedEffect

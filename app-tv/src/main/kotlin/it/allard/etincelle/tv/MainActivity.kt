@@ -1018,7 +1018,7 @@ private fun TvPlayerSurface(
     // with it: OK then skips, Left returns to the controls, Up goes on to the back-to-live pill, and
     // any other key or the controls hiding leaves it.
     var skipSelected by remember { mutableStateOf(false) }
-    // The ad break playback is in, when the stream's manifest gives it away and it can be skipped.
+    // Finds the ad break playback is in, or comes to in a recording, and skips it, asked to or not.
     val adSkipper = remember(source) { AdSkipper(TvPrefs.skipAds(view.context)) }
     // The id of the ad break on offer: its positions slide with the live window at each reading of the
     // manifest, and the screen would be composed again each time for a button that stays the same.
@@ -1186,7 +1186,7 @@ private fun TvPlayerSurface(
             behindLive = false
             barGeometry = null
             adBreak = null
-            // A recording's ad breaks are looked for in it, and offered as playback comes into one.
+            // A recording's ad breaks are looked for in it, and offered as playback comes to one.
             val recording = source.originRecordingAssetId ?: return@LaunchedEffect
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 try {

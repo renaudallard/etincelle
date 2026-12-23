@@ -86,9 +86,10 @@ En bref :
 
 ### Passer la pub
 
-En différé, dans une coupure publicitaire, un bouton **Passer la pub** mène à sa fin. Sur le
-téléviseur, **OK** suffit, ou, les commandes affichées, la flèche **Droite** depuis leur dernier bouton
-puis **OK**. Le réglage **Passer les publicités automatiquement**, dans **Paramètres**, le fait sans
+En différé, dans une coupure publicitaire, ou juste avant dans un enregistrement, un bouton **Passer
+la pub** mène à sa fin. Sur le téléviseur, **OK** suffit, ou, les commandes affichées, la flèche
+**Droite** depuis leur dernier bouton puis **OK**.
+Le réglage **Passer les publicités automatiquement**, dans **Paramètres**, le fait sans
 rien demander, sauf dans une coupure où l'on est revenu en arrière, qui reste au bouton avec les
 publicités où la lecture passe ensuite, à moins de dix secondes d'écart ; avancer soi-même, ou avec
 le bouton, rend la main au réglage pour ce qui a commencé après l'endroit où l'on était revenu, et
@@ -444,9 +445,18 @@ passent sans qu'on y lise l'un ou l'autre), ou si celui de la chaîne est resté
 d'affilée depuis qu'ils ne sont plus là tous les deux (un film après une émission qui a son logo) ; au
 deuxième noir quand la durée d'une publicité ne les sépare pas, le premier pouvant être un fondu ; si
 l'un d'eux reste après ce noir, qui est alors dans l'émission, elle ne commence qu'une fois ce logo
-parti. Cela laisse les publicités d'avant qui portent une marque dans un de ces coins (du 1er au
-11 décembre 2026, 40 s au plus dans la moitié des coupures de M6, 18 s sur Paris Première ; 64
-coupures de M6 sur 125 commençaient sinon dans l'émission). Quand
+parti. Les publicités d'avant se voient donc jusqu'à la dernière qui porte une marque dans un de ces
+coins (du 1er au 11 décembre 2026, 40 s au plus dans la moitié des coupures de M6, 18 s sur Paris
+Première ; 64 coupures de M6 sur 125 commençaient sinon dans l'émission). Le bouton, lui, vient plus
+tôt : dès que le logo de la chaîne s'en va, ou, si lui ou celui de l'émission se revoit avant le
+premier noir, sur deux vignettes de suite dans les 12 secondes ou plus de 32 s d'affilée, après
+cela ; mais seulement avec la coupure quand ce serait avant la fin d'une autre, trouvée par ses noirs
+ou non (sur M6, la météo passe souvent entre les deux), ou plus de six minutes avant le premier noir,
+une émission qui ne montre aucun logo pouvant alors les séparer, ou quand un logo se voit ensuite
+nettement plus de 32 s d'affilée avant qu'elle ne commence. Sur 305 coupures de M6 et de Paris
+Première dont la fin de l'émission a été lue à l'œil, il vient plus de 30 s trop tard à 26 au lieu de
+153, et plus de 16 s trop tôt à 4, toutes sur M6 (72 s au plus). Seul le bouton est avancé : rien
+n'est passé plus tôt sans le demander, même avec **Toutes**. Quand
 le logo se voit mal, comme souvent sur M6, le bouton n'apparaît qu'au deuxième noir et le saut
 s'arrête deux vignettes plus tôt. Passé ses noirs, la coupure n'est sûre que si le logo dit où
 l'émission reprend, et dans les cinq minutes ; sinon le saut fait sans le demander s'arrête à ses

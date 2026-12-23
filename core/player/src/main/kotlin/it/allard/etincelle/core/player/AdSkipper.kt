@@ -25,7 +25,8 @@ private const val SURE_AFTER_MS = 12_000L
  * break is skipped, one not
  * sure only where every break is and to where the button would go, and a marked one past its mark's
  * end, over its tail, only where the sure ones, or all, are; otherwise, and for a break gone back
- * into, for as long as playback stays in it, it is handed to the screen to offer with a button.
+ * into, for as long as playback stays in it, it is handed to the screen to offer with a button, as
+ * is, whatever the settings, the one a recording comes to (see [AdBreaks.coming]).
  *
  * Gone back into is told from a seek backwards, which this hears as a listener of the player:
  * someone who rewinds into the ads, or within them, wants to see them, or to get past them
@@ -150,9 +151,9 @@ class AdSkipper(private val skip: SkipAds, private val clock: () -> Long = Syste
     fun tick(player: Player, window: Timeline.Window): AdBreak? {
         looked = player
         if (readyAt == 0L && player.playbackState == Player.STATE_READY) readyAt = clock()
-        val ad = breaks.current(player, window) ?: return null
+        val ad = breaks.current(player, window) ?: return breaks.coming(player)
         val gone = goneBack(player, window, ad)
-        if (!ad.skippable) return null
+        if (!ad.skippable) return breaks.coming(player)
         // A guessed break is skipped unasked only when sure and asked for, or with all asked for: a wrong
         // guess loses programme.
         val auto = if (ad.guessed) (skip == SkipAds.SURE && ad.sure) || skip == SkipAds.ALL else skip != SkipAds.OFF
@@ -172,12 +173,13 @@ class AdSkipper(private val skip: SkipAds, private val clock: () -> Long = Syste
     }
 
     /**
-     * The button was used: to where a skip asked for in the break playback is in goes (see
-     * [AdBreak.askedEndMs]). Looked up again rather than taken from what [tick] gave, whose
-     * positions are those of a window that has slid since.
+     * The button was used: to where a skip asked for in the break playback is in, or comes to, goes
+     * (see [AdBreak.askedEndMs]), the further of the two where it is in one and comes to another.
+     * Looked up again rather than taken from what [tick] gave, whose positions are those of a window
+     * that has slid since.
      */
     fun skip(player: Player, window: Timeline.Window) {
-        breaks.current(player, window)?.takeIf { it.skippable }?.let { player.seekTo(it.askedEndMs) }
+        listOfNotNull(breaks.current(player, window)?.takeIf { it.skippable }, breaks.coming(player)).maxOfOrNull { it.askedEndMs }?.let { player.seekTo(it) }
     }
 
     // Whether [ad], the break [player] plays in, was gone back into, its end set in the time of its id.

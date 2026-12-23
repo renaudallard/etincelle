@@ -68,7 +68,7 @@ fun TvRemoteScreen(
     var title by remember { mutableStateOf("") }
     var playing by remember { mutableStateOf(false) }
     var hasMedia by remember { mutableStateOf(false) }
-    // The TV is in an ad break it offers to skip.
+    // The TV is in, or comes to, an ad break it offers to skip.
     var adBreak by remember { mutableStateOf(false) }
     var live by remember { mutableStateOf(false) }
     // The TV has said how long what it plays is, or its live window: no seek is taken before.

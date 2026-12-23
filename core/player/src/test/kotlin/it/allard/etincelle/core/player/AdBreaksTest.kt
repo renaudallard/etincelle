@@ -1155,6 +1155,22 @@ class AdBreaksTest {
     }
 
     @Test
+    fun `a recording's break is offered before it begins, to where a skip asked for in it goes`() {
+        val placed = SeparatedBreak(1_209_000L..1_489_000L, 1_185_600L, placed = 1_185_600L..1_489_000L, asked = 1_528_000L, offered = 1_140_000L)
+        // The one before it, not offered sooner than it begins, hides nothing.
+        fun coming(at: Long, s: SeparatedBreak = placed) = AdBreaks.comingBreak(at, listOf(SeparatedBreak(60_000L..200_000L, 50_000L, placed = 50_000L..200_000L), s))
+        assertNull(coming(1_139_999L))
+        for (at in listOf(1_140_000L, 1_185_599L)) assertEquals(AdBreak(1_140_000L, 1_528_000L, 1_140_000L, skippable = true, guessed = true, separated = true), coming(at))
+        assertNull(coming(1_185_600L))
+        // Sure to its end, and not offered sooner.
+        assertEquals(1_489_000L, coming(1_140_000L, placed.copy(asked = null))!!.askedEndMs)
+        assertNull(coming(1_185_599L, placed.copy(offered = null)))
+        // The break playback is in is none the sooner for it.
+        assertNull(AdBreaks.recordingBreak(1_185_599L, emptyList(), listOf(placed)))
+        assertEquals(1_185_600L, AdBreaks.recordingBreak(1_185_600L, emptyList(), listOf(placed))!!.id)
+    }
+
+    @Test
     fun `in a recording, a skip asked in a break its pictures could not place stops where one they placed ends`() {
         // A guess across two breaks by the blacks, the pictures placing only the second: asked in the
         // first, the skip goes as far as where the programme comes back after the second, not to some

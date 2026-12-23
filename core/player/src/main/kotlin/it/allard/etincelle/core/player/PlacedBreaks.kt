@@ -185,6 +185,18 @@ internal object PlacedBreaks {
     // stretch without a logo to begin at its own first black.
     private const val STOPS_MOST_MS = 90_000L
 
+    // The skip of a recording's break is offered from where the programme stops, once no OFFERED_PAIR
+    // pictures in a row with a logo follow within OFFERED_GAP_MS, one without being enough where two
+    // steps from one to the next are longer than that, and not where that is longer than
+    // OFFERED_MOST_MS before its first black, as a programme that shows neither logo may lie between
+    // (see offers).
+    // Asking for two in a row where they are further apart too, 9.4 s as on the service's sheets, kept
+    // 42 buttons of 7 822 on M6 and Paris Première from coming in the programme, and made 134 good
+    // ones late.
+    private const val OFFERED_PAIR = 2
+    private const val OFFERED_GAP_MS = 12_000L
+    private const val OFFERED_MOST_MS = 360_000L
+
     // The pictures without the logo just before a live break's first black, and from just before
     // its last on, that a break is learnt by and that tell where the next ones begin and end (see
     // screens): no further than this from those blacks. Over a week of December 2026 on the seven
@@ -475,9 +487,10 @@ internal object PlacedBreaks {
      * programme stops when the logo is strong (see stops), else from its second black, to where it
      * comes back, [WEAK_EARLY] pictures sooner when the logo is not strong. Where that is not sure
      * (see sureTo), it is placed only as far as it is, and offered on to there, or no further than its
-     * blacks where that is longer than a break can be (see [SeparatedBreak.asked]). Otherwise where
-     * it lies within one of [guesses] by the captions and pictures: its blacks may run on into those
-     * of the programme, and only its pictures can tell where it ends. Not where they have the
+     * blacks where that is longer than a break can be (see [SeparatedBreak.asked]). By a strong logo
+     * it is offered from where that goes too, when that is before it begins (see offers). Otherwise
+     * where it lies within one of [guesses] by the captions and pictures: its blacks may run on into
+     * those of the programme, and only its pictures can tell where it ends. Not where they have the
      * programme back by its start.
      */
     fun counted(separated: List<SeparatedBreak>, guesses: List<Guess>, pictures: List<Picture>?, stepMs: Long, channel: Boolean, strong: Boolean, place: Boolean): List<SeparatedBreak> =
@@ -488,10 +501,20 @@ internal object PlacedBreaks {
             if (pictures != null && p != null && agree(p) && fromMs != null && toMs != null && toMs > fromMs) {
                 val askedMs = if (toMs - fromMs <= BreakGuess.LOGO_MAX_MS) toMs else minOf(toMs, s.range.last)
                 val sureMs = sureTo(s, p, fromMs, askedMs, pictures, stepMs, channel)
+                // Offered sooner only from after the break before, known by its blacks, the last of them
+                // up to GAP_MS past its range, or not: where the programme between the two stops is not
+                // told by pictures from before both. M6 often has one without enough blacks a few minutes
+                // before another, the weather between the two. Nor by one that begins past its own. Nor
+                // over a piece of the programme, either logo on for longer than INNER_MS before the break
+                // begins: its first black can be the last of the break before, or a fade. Read at BACK of
+                // it or more, as several adverts in a row can read at less for that long.
+                val offered = if (!strong) null else offers(s, p, fromMs, pictures, stepMs)
+                    ?.takeIf { from -> separated.none { it.range.last in from - Separators.GAP_MS..fromMs } && guesses.none { it.range.last in from..fromMs } }
+                    ?.takeIf { from -> shownMs(pictures.map { it.copy(gone = either(it) < BACK) }, from..fromMs, emptyList()) <= INNER_MS }
                 // Showing the logo too long: a piece of the programme the blacks joined to the adverts on
                 // both sides, which no guess around it makes a break. Nor does one that begins past its
                 // blacks and is too long to go on after them.
-                s.copy(placed = fromMs..sureMs, asked = askedMs.takeIf { it > sureMs })
+                s.copy(placed = fromMs..sureMs, asked = askedMs.takeIf { it > sureMs }, offered = offered)
                     .takeIf { askedMs > fromMs && shownMs(pictures, fromMs..toMs, emptyList()) <= INNER_MS }
             } else if (p != null && agree(p) && toMs != null) {
                 // The programme back by its start: a skip by its blacks would only go over some of it.
@@ -550,6 +573,26 @@ internal object PlacedBreaks {
         val on = before.windowed(DEPARTED_BEFORE).any { some -> s.firstMs - some.last().atMs <= STOPS_MOST_MS && some.count { either(it) >= BreakGuess.GONE } >= DEPARTED_SHOWN }
         val left = left(before, s.firstMs, stepMs)?.takeIf { on && !again }?.let { before[it].atMs }?.takeIf { shownMs(before, stopped..it, emptyList()) <= INNER_MS }
         return past(maxOf(stopped, left ?: if (s.slotted) s.firstMs else s.range.first))
+    }
+
+    // Where the skip of a recording's break s is offered from, the logo strong, when sooner than the
+    // break begins, at fromMs: that is often its first black (see stops), well into the adverts, where
+    // one of them or a trailer reads as a logo, and nothing is skipped here before it is asked for. The
+    // programme goes on past where the channel's logo goes for as long as OFFERED_PAIR pictures in a
+    // row with FAINT of either logo or more follow within OFFERED_GAP_MS: what reads as a logo further
+    // on is an advert's, unless it is on for longer than INNER_MS. Up to the first black only: that can
+    // be a fade of the programme's, but past it adverts and trailers read as a logo for that long far
+    // more often. Of 19 587 buttons in recordings of M6 and Paris Première, their pictures 4 to 28 s
+    // apart, looking on made 239 later, and kept 2 from coming in the programme.
+    private fun offers(s: SeparatedBreak, p: Place, fromMs: Long, pictures: List<Picture>, stepMs: Long): Long? {
+        var atMs = p.fromMs ?: return null
+        // The picture before that is the programme's, with a logo.
+        var run = 1
+        for (q in pictures.filter { it.atMs in atMs..s.firstMs }) {
+            run = if (either(q) >= FAINT) run + 1 else 0
+            if (run >= OFFERED_PAIR && (q.atMs - atMs <= OFFERED_GAP_MS || (run - 1) * stepMs > INNER_MS)) atMs = q.atMs + stepMs
+        }
+        return atMs.takeIf { it < fromMs && s.firstMs - it <= OFFERED_MOST_MS }
     }
 
     // Of [before], the pictures up to a black ending at blackMs, the first of those read, one each

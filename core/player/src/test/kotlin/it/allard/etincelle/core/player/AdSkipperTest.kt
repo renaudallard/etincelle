@@ -9,6 +9,7 @@ import androidx.media3.common.Timeline
 import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,17 +17,19 @@ import org.junit.Test
 class AdSkipperTest {
     // A recording with three breaks placed by its pictures, each sure, the second 5 s after the
     // first as two runs of the same adverts are, in a player ready to play that goes where it is
-    // sought to and tells its listener so, as a real one does; and the screen that looks at it.
-    private class Screen(skip: SkipAds) {
+    // sought to and tells its listener so, as a real one does; and the screen that looks at it. The
+    // first is offered from [offered], when given.
+    private class Screen(skip: SkipAds, offered: Long? = null, live: Boolean = false) {
         var at = 0L
         var now = 1_000_000L
         val skipper = AdSkipper(skip) { now }.apply {
-            recordedSeparated(listOf(FIRST, SECOND, THIRD).map { SeparatedBreak(it, it.first, placed = it) })
+            recordedSeparated(listOf(FIRST, SECOND, THIRD).map { SeparatedBreak(it, it.first, placed = it, offered = offered.takeIf { _ -> it == FIRST }) })
         }
         val player = Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, args ->
             when (method.name) {
                 "getPlaybackState" -> Player.STATE_READY
-                "isCurrentMediaItemLive" -> false
+                "isCurrentMediaItemLive" -> live
+                "getCurrentTimeline" -> Timeline.EMPTY
                 "getCurrentPosition" -> at
                 "seekTo" -> seek(args[0] as Long)
                 else -> null
@@ -223,6 +226,56 @@ class AdSkipperTest {
         assertEquals(FIRST.first + 500L, screen.at)
         screen.ask()
         assertEquals(FIRST.last, screen.at)
+    }
+
+    @Test
+    fun `a break a recording comes to is offered, and skipped unasked only from where it begins`() {
+        for (skip in listOf(SkipAds.SURE, SkipAds.ALL)) {
+            val screen = Screen(skip, offered = 60_000L)
+            assertNull(screen.look(59_999L))
+            for (at in listOf(60_000L, FIRST.first - 1L)) {
+                assertEquals(60_000L, screen.look(at)?.id)
+                assertEquals(at, screen.at)
+            }
+            assertNull(screen.look(FIRST.first))
+            assertEquals(FIRST.last, screen.at)
+            // Gone back to there is not gone back into it: it is skipped again.
+            screen.now += 60_000L
+            screen.seek(70_000L)
+            assertEquals(60_000L, screen.look(70_000L)?.id)
+            assertNull(screen.look(FIRST.first))
+            assertEquals(FIRST.last, screen.at)
+        }
+        // The button skips it from there, whatever the settings.
+        for (skip in SkipAds.entries) {
+            val screen = Screen(skip, offered = 60_000L)
+            assertEquals(60_000L, screen.look(60_000L)?.id)
+            screen.ask()
+            assertEquals(FIRST.last, screen.at)
+        }
+        // A live stream comes to none of a recording's.
+        assertNull(Screen(SkipAds.OFF, offered = 60_000L, live = true).look(60_000L))
+        // In one the logo guesses, up to 98 s, before the one by the blacks begins: the button stays,
+        // and goes as far as in that one throughout.
+        for (at in listOf(60_000L, 80_000L, 96_999L, 97_000L, 98_000L, 99_999L)) {
+            val screen = Screen(SkipAds.OFF)
+            screen.skipper.recorded(listOf(Guess(70_000L..130_000L)))
+            screen.skipper.recordedSeparated(listOf(SeparatedBreak(110_000L..200_000L, 75_000L, placed = 100_000L..200_000L, offered = 60_000L)))
+            assertNotNull(screen.look(at))
+            screen.ask()
+            assertEquals(200_000L, screen.at)
+        }
+        // So in one by the blacks, left to the button on past them.
+        val screen = Screen(SkipAds.OFF)
+        screen.skipper.recordedSeparated(
+            listOf(
+                SeparatedBreak(110_000L..150_000L, 100_000L, placed = 100_000L..150_000L, asked = 240_000L),
+                SeparatedBreak(265_000L..300_000L, 250_000L, placed = 250_000L..300_000L, offered = 200_000L),
+            ),
+        )
+        assertNotNull(screen.look(210_000L))
+        screen.ask()
+        assertEquals(300_000L, screen.at)
     }
 
     @Test

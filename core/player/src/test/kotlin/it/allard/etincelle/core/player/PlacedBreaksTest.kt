@@ -141,6 +141,94 @@ class PlacedBreaksTest {
     }
 
     @Test
+    fun `the skip of a recording's break is offered from where the channel's logo goes for good`() {
+        // Where it is offered from, when sooner than it begins, and where it begins. The logo goes at 200 s.
+        fun offered(s: SeparatedBreak, pictures: List<Picture>, strong: Boolean = true) =
+            PlacedBreaks.counted(listOf(s), emptyList(), pictures, 4_000L, channel = true, strong, place = true).single().let { it.offered to it.placed?.first }
+        // A brand in the logo's corner holds the break back to its first black, not the button.
+        assertEquals(200_000L to 218_000L, offered(blacks(234, 368, 218), put('L', 54)))
+        // Nor does a trailer that reads as the show's logo for 32 s, but what does for longer is the show.
+        fun lit(n: Int) = offered(blacks(300, 400, 284), pictures("S".repeat(50) + "A".repeat(12) + "B".repeat(n) + "A".repeat(48 - n) + "S".repeat(50)))
+        assertEquals(200_000L to 284_000L, lit(9))
+        assertEquals(null to 288_000L, lit(10))
+        // A logo back faintly on two pictures in a row, the second 12 s on at the most: from after
+        // them. So on the one after the programme's last. Not on one, nor on two apart, nor later.
+        fun back(vararg at: Int) = offered(blacks(238, 368, 222), put('L', 55, base = put('F', *at)))
+        assertEquals(204_000L to 222_000L, back(50))
+        assertEquals(212_000L to 222_000L, back(51, 52))
+        assertEquals(216_000L to 222_000L, back(52, 53))
+        assertEquals(200_000L to 222_000L, back(52))
+        assertEquals(200_000L to 222_000L, back(51, 53))
+        assertEquals(200_000L to 222_000L, back(53, 54))
+        // The break begins there itself, or is placed by a logo learnt faintly: no sooner.
+        assertEquals(null to 200_000L, offered(blacks(232, 368, 216), plain))
+        assertEquals(null to 234_000L, offered(blacks(234, 368, 218), put('L', 54), strong = false))
+        // Six minutes before the first black at the most: a programme without a logo may lie between.
+        fun away(first: Long) = offered(blacks(first + 16, 700, first), pictures("P".repeat(50) + "A".repeat(140) + "P".repeat(50)))
+        assertEquals(200_000L to 560_000L, away(560))
+        assertEquals(null to 561_000L, away(561))
+        // A brand in the corner past the first black holds nothing back, for as long as it may be on.
+        assertEquals(200_000L to 222_000L, offered(blacks(222, 368, 202), put('F', 51, 52)))
+        assertEquals(200_000L to 262_000L, offered(blacks(262, 400, 222), put('F', *IntArray(10) { 54 + it })))
+    }
+
+    @Test
+    fun `the skip of a recording's break is not offered from before another one`() {
+        // Between two breaks, a programme with the channel's logo alone, but for a picture in eight.
+        fun two(between: String, first: SeparatedBreak? = blacks(232, 360, 216), vararg guesses: LongRange): List<Pair<Long?, Long?>> {
+            val read = pictures("S".repeat(50) + "A".repeat(45) + between + "A".repeat(4) + "L" + "A".repeat(40) + "S".repeat(50))
+            val black = 380L + between.length * 4 + 18
+            val separated = listOfNotNull(first, blacks(black + 16, black + 130, black))
+            return PlacedBreaks.counted(separated, guesses.map { Guess(it) }, read, 4_000L, channel = true, strong = true, place = true).map { it.offered to it.placed?.first }
+        }
+        val dim = "NNNNNNNA".repeat(3)
+        assertEquals(listOf(null to 200_000L, null to 494_000L), two(dim))
+        // On all along, it tells where that programme stops.
+        assertEquals(listOf(null to 200_000L, 476_000L to 494_000L), two("N".repeat(24)))
+        // Nor from before one the logo or the captions alone tell: that is no other one where it goes
+        // on past the first black.
+        assertEquals(listOf(200_000L to 494_000L), two(dim, first = null))
+        assertEquals(listOf(null to 494_000L), two(dim, first = null, 200_000L..380_000L))
+        assertEquals(listOf(200_000L to 494_000L), two(dim, first = null, 200_000L..500_000L))
+        // Nor from within that one, after a brand on for longer than 32 s in its adverts.
+        val branded = pictures("P".repeat(50) + "A".repeat(30) + "F".repeat(10) + "A".repeat(110) + "P".repeat(50))
+        assertEquals(listOf(null, null), PlacedBreaks.counted(listOf(blacks(232, 500, 216), blacks(637, 780, 621)), emptyList(), branded, 4_000L, channel = true, strong = true, place = true).map { it.offered })
+        // Nor from after a brand in its last advert, up to a minute past the last but one of its blacks.
+        fun late(last: Long): List<Long?> {
+            val read = pictures("P".repeat(50) + "A".repeat(39) + "L".repeat(3) + "A".repeat(78) + "P".repeat(50))
+            return PlacedBreaks.counted(listOf(blacks(232, last, 216), blacks(516, 660, 500)), emptyList(), read, 4_000L, channel = true, strong = true, place = true).map { it.offered }
+        }
+        assertEquals(listOf(null, null), late(308))
+        assertEquals(listOf(null, 368_000L), late(307))
+    }
+
+    @Test
+    fun `the skip of a recording's break is not offered from before a piece of the programme`() {
+        fun offered(s: SeparatedBreak, text: String, vararg guesses: LongRange, own: Double = 1.0) =
+            PlacedBreaks.counted(listOf(s), guesses.map { Guess(it) }, pictures(text).map { if (it.gone && it.show == 1.0) it.copy(show = own) else it }, 4_000L, channel = true, strong = true, place = true)
+                .single().let { it.offered to it.placed?.first }
+        // The last black of one break, at 378 s, joined to those of the next, and between the two a
+        // programme with the channel's logo alone: longer than 32 s, not offered over it.
+        fun joined(n: Int, vararg guesses: LongRange, logo: String = "N", own: Double = 1.0) =
+            offered(blacks(440, 600, 378), "S".repeat(50) + "A".repeat(45) + logo.repeat(n) + "A".repeat(65 - n) + "S".repeat(50), *guesses, own = own)
+        assertEquals(null to 440_000L, joined(10))
+        assertEquals(200_000L to 440_000L, joined(9))
+        // So with its own alone. Not where less than seven tenths of either is read, as over adverts.
+        assertEquals(200_000L to 440_000L, joined(10, logo = "H"))
+        assertEquals(null to 440_000L, joined(10, logo = "B", own = 0.7))
+        assertEquals(200_000L to 440_000L, joined(10, logo = "B", own = 0.69))
+        assertEquals(200_000L to 440_000L, joined(9, logo = "B"))
+        // Nor over a shorter one, where the logo tells the break before it.
+        assertEquals(null to 440_000L, joined(9, 200_000L..380_000L))
+        // A fade 160 s before the end of a film with the channel's logo alone, or 44 s before the end
+        // of a show that has its own alone by then.
+        assertEquals(null to 620_000L, offered(blacks(620, 780, 440), "S".repeat(50) + "N".repeat(100) + "A".repeat(50) + "S".repeat(50)))
+        assertEquals(null to 626_000L, offered(blacks(626, 780, 556), "S".repeat(138) + "B".repeat(12) + "A".repeat(50) + "S".repeat(50)))
+        // Nor by one that begins past its blacks, a logo on faintly over them all.
+        assertEquals(null to 400_000L, offered(blacks(238, 368, 222), "P".repeat(50) + "A".repeat(5) + "F".repeat(45) + "A".repeat(20) + "P".repeat(50)))
+    }
+
+    @Test
     fun `a recording's break after a film without the show's logo learnt begins at its blacks`() {
         // A show with both logos, then [film] with the channel's alone, lost over its last scene from
         // [film] pictures after 280 s: the adverts begin at the first black, 80 s later.
