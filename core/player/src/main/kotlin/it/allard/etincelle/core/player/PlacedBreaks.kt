@@ -500,7 +500,9 @@ internal object PlacedBreaks {
             val toMs = p?.let { back(it, stepMs, strong) }
             if (pictures != null && p != null && agree(p) && fromMs != null && toMs != null && toMs > fromMs) {
                 val askedMs = if (toMs - fromMs <= BreakGuess.LOGO_MAX_MS) toMs else minOf(toMs, s.range.last)
-                val sureMs = sureTo(s, p, fromMs, askedMs, pictures, stepMs, channel)
+                // One that begins past its blacks is not sure: a logo was on over them all, as over
+                // the programme's, and none tells that what follows is adverts.
+                val sureMs = if (fromMs > s.range.last) fromMs else sureTo(s, p, fromMs, askedMs, pictures, stepMs, channel)
                 // Offered sooner only from after the break before, known by its blacks, the last of them
                 // up to GAP_MS past its range, or not: where the programme between the two stops is not
                 // told by pictures from before both. M6 often has one without enough blacks a few minutes

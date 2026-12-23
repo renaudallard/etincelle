@@ -310,6 +310,10 @@ class PlacedBreaksTest {
         assertEquals((200_000L..1_404_000L) to null, counted(blacks(232, 1_420, 216), adverts(352)))
         // None where a show's logo stays on past its blacks, and the rest is longer than that.
         assertEquals(emptyList<LongRange>(), placed(s, pictures("S".repeat(50) + "E".repeat(45) + "A".repeat(305) + "S".repeat(50))))
+        // Beginning only where a logo that stays on faintly over all its blacks is gone, whenever it is back.
+        fun faint(n: Int) = counted(blacks(238, 368, 222), pictures("P".repeat(50) + "A".repeat(5) + "F".repeat(45) + "A".repeat(n) + "P".repeat(50)))
+        assertEquals((400_000L..400_000L) to 476_000L, faint(20))
+        assertEquals((400_000L..400_000L) to 716_000L, faint(80))
     }
 
     @Test

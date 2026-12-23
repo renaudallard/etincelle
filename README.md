@@ -464,7 +464,9 @@ le logo se voit mal, comme souvent sur M6, le bouton n'apparaît qu'au deuxième
 s'arrête deux vignettes plus tôt. Passé ses noirs, la coupure n'est sûre que si le logo dit où
 l'émission reprend, et dans les cinq minutes ; sinon le saut fait sans le demander s'arrête à ses
 noirs et le bouton reste jusqu'au retour du logo. Quand elle durerait ainsi plus de vingt minutes,
-l'un et l'autre s'arrêtent à ses noirs. Quand seul le logo de l'émission ressort, il ne le dit que
+l'un et l'autre s'arrêtent à ses noirs. Rien n'en est sûr quand elle ne commence qu'après eux, un
+logo étant resté tout du long, et le bouton ne vient qu'avec elle. Quand seul le logo de l'émission
+ressort, il ne le dit que
 s'il se voyait au moins les trois quarts des cinq minutes d'avant la coupure, et le saut s'arrête
 alors 24 s avant son retour : autrement la météo d'avant le journal ou un générique passaient avec les
 publicités (16 coupures de M6 sur 127 du 1er au 11 décembre 2026). Rien n'est passé sans le demander
