@@ -433,10 +433,21 @@ Paris Première, M6 et T18, une coupure trouvée dans les noirs est sûre et com
 que le logo manque à au moins un quart de ses vignettes sans s'y montrer plus de 32 s d'affilée,
 même sans coupure des vignettes autour, et elle va de là où l'émission s'arrête à là où elle
 reprend : le bouton apparaît sur le carton
-« Publicité » et le saut s'arrête sur celui qui annonce le retour de l'émission. Quand le logo se voit
-mal, comme souvent sur M6, le bouton n'apparaît qu'au deuxième noir et le saut s'arrête deux vignettes
-plus tôt. Toutes les vignettes sont alors lues, et les noirs aussi là où le logo disparaît, et une
-coupure trouvée dans les noirs ne compte pas, même dans une coupure des vignettes ou des sous-titres,
+« Publicité » et le saut s'arrête sur celui qui annonce le retour de l'émission. Le logo peut partir
+avant la fin de l'émission (M6 retire une cinquantaine de secondes avant ses publicités le bandeau
+qu'il y porte) : la coupure ne commence donc que là où ni lui ni celui de l'émission ne se voient plus
+jusqu'au premier noir, et à ce noir si l'un d'eux se voit encore juste avant, si aucun ne se voyait
+dans les 90 secondes d'avant (sur M6, « Scènes de ménages » au petit matin ou « Ça peut vous arriver »
+passent sans qu'on y lise l'un ou l'autre), ou si celui de la chaîne est resté seul plus de 32 s
+d'affilée depuis qu'ils ne sont plus là tous les deux (un film après une émission qui a son logo) ; au
+deuxième noir quand la durée d'une publicité ne les sépare pas, le premier pouvant être un fondu ; si
+l'un d'eux reste après ce noir, qui est alors dans l'émission, elle ne commence qu'une fois ce logo
+parti. Cela laisse les publicités d'avant qui portent une marque dans un de ces coins (du 1er au
+11 décembre 2026, 40 s au plus dans la moitié des coupures de M6, 18 s sur Paris Première ; 64
+coupures de M6 sur 125 commençaient sinon dans l'émission). Quand
+le logo se voit mal, comme souvent sur M6, le bouton n'apparaît qu'au deuxième noir et le saut
+s'arrête deux vignettes plus tôt. Toutes les vignettes sont alors lues, et les noirs aussi là où le logo
+disparaît, et une coupure trouvée dans les noirs ne compte pas, même dans une coupure des vignettes ou des sous-titres,
 quand les vignettes montrent l'émission revenue dès son début. Sur un **Chromecast**, c'est le récepteur qui les cherche, de la même façon, et affiche
 **Passer la pub : OK**.
 

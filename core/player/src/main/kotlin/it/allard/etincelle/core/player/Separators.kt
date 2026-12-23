@@ -51,7 +51,8 @@ import kotlinx.coroutines.withContext
  * advert's end its blacks tell, or past it at the last picture of the channel's own trailers
  * that shows its mark (see PlaybackSource.trailerMark), and [asked] is where its pictures have the programme back, two
  * pictures sooner, as far as it is offered and a skip asked for in it goes; where no black tells
- * such an end, it is [weak] as by a logo learnt faintly.
+ * such an end, it is [weak] as by a logo learnt faintly. [slotted] when its next separator comes
+ * an advert's slot after its first (see [PlacedBreaks.slot]).
  */
 data class SeparatedBreak(
     val range: LongRange,
@@ -60,6 +61,7 @@ data class SeparatedBreak(
     val weak: Boolean = false,
     val sure: List<LongRange> = emptyList(),
     val asked: Long? = null,
+    val slotted: Boolean = PlacedBreaks.slot(range.first - firstMs),
 ) {
     /** Of one placed, from its second separator, or from where it begins when that is later, to its end; else [range]. */
     val adverts: LongRange get() = placed?.let { maxOf(it.first, range.first)..it.last } ?: range
@@ -299,7 +301,7 @@ internal object Separators {
             }
             i++
         }
-        return joined.filter { it.size >= LEAST && it.last() - it.first() >= SPAN_MS }.mapNotNull { run -> begun(run)?.let { SeparatedBreak(run[it]..run[run.size - 2], run[0]) } }
+        return joined.filter { it.size >= LEAST && it.last() - it.first() >= SPAN_MS }.mapNotNull { run -> begun(run)?.let { SeparatedBreak(run[it]..run[run.size - 2], run[0], slotted = PlacedBreaks.slot(run[1] - run[0])) } }
     }
 
     // Which of a break's blacks it begins at: its second, or, where from its first to that one

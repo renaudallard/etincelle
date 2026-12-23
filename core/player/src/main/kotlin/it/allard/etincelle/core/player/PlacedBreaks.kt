@@ -160,6 +160,11 @@ internal object PlacedBreaks {
     private const val DEPARTED_SHOWN = 4
     private const val DEPARTED_PICTURES = 3
 
+    // A recording's break begins before its first black only where a logo was on this long before it
+    // or less (see stops). Less than Separators.WIDE_GAP_MS, for a second break by the blacks in one
+    // stretch without a logo to begin at its own first black.
+    private const val STOPS_MOST_MS = 90_000L
+
     // The pictures without the logo just before a live break's first black, and from just before
     // its last on, that a break is learnt by and that tell where the next ones begin and end (see
     // screens): no further than this from those blacks. Over a week of December 2026 on the seven
@@ -447,15 +452,15 @@ internal object PlacedBreaks {
      * [INNER_MS] in a row where it is placed (no run is taken for advertisers' marks in a recording:
      * none was checked there, and what is placed begins where the programme stops, whose own end
      * before its adverts could pass for them): from where the programme stops when the logo is
-     * strong, else from its second black, to where it comes back, [WEAK_EARLY] pictures sooner when
-     * the logo is not strong. Otherwise where it lies within one of [guesses] by the captions and
-     * pictures: its blacks may run on into those of the programme, and only its pictures can tell
-     * where it ends. Not where they have the programme back by its start.
+     * strong (see stops), else from its second black, to where it comes back, [WEAK_EARLY] pictures
+     * sooner when the logo is not strong. Otherwise where it lies within one of [guesses] by the
+     * captions and pictures: its blacks may run on into those of the programme, and only its
+     * pictures can tell where it ends. Not where they have the programme back by its start.
      */
     fun counted(separated: List<SeparatedBreak>, guesses: List<Guess>, pictures: List<Picture>?, stepMs: Long, strong: Boolean, place: Boolean): List<SeparatedBreak> =
         separated.mapNotNull { s ->
             val p = if (place && pictures != null) placed(s, pictures) else null
-            val fromMs = p?.let { if (strong) it.fromMs ?: s.range.first else s.range.first }
+            val fromMs = p?.let { if (strong && pictures != null) stops(s, it, pictures, stepMs) else s.range.first }
             val toMs = p?.let { back(it, stepMs, strong) }
             if (pictures != null && p != null && agree(p) && fromMs != null && toMs != null && toMs > fromMs) {
                 // Showing the logo too long: a piece of the programme the blacks joined to the adverts on
@@ -470,6 +475,45 @@ internal object PlacedBreaks {
                 null
             }
         }
+
+    // Where a recording's break s begins by its pictures, the logo strong: where the programme stops
+    // (see placed), but no sooner than the first of those without either logo, one after the other,
+    // up to its first black. The channel's can go while the programme goes on: one learnt with a
+    // banner beside it that the channel takes off, as M6 does about 50 s before its adverts, or one
+    // shown part of the day, as Paris Première's for its 40 years. Of the hours of 1 to 11 December
+    // 2026 cut in recordings, 64 breaks of 125 began in the programme on M6, 48 s of it by the
+    // median, and 16 of 172 on Paris Première, in end credits most often, once 40 minutes sooner; by
+    // this rule 6 of those 297 do, no more than its last picture. At its first black instead where the
+    // last of those pictures or the first after that black has a logo, or where they may be the
+    // programme's: neither logo on in DEPARTED_SHOWN of DEPARTED_BEFORE in a row, STOPS_MOST_MS before
+    // it or less, as over whole programmes (26 stretches of 12 minutes or more of M6's 241 hours,
+    // where the walk back would end at a picture that scores like a logo by chance, 193 s before the
+    // black by the mean, against 1 s with this), or the channel's alone on for longer than INNER_MS
+    // since the programme stopped by both, as over a film that follows a show with its own. An
+    // advert's slot must then follow that black (see slot), as it can be a fade of the programme's,
+    // with its end credits after it: else at the second, as where the pictures do not tell at all.
+    // Wherever that is, not before the end of those read right after it that still have a logo: the
+    // black it would begin at is then the programme's. It leaves the adverts before one with a brand
+    // in either corner: by the median 40 s of them on M6 and 18 s on Paris Première.
+    private fun stops(s: SeparatedBreak, p: Place, pictures: List<Picture>, stepMs: Long): Long {
+        fun past(ms: Long) = pictures.filter { it.atMs >= ms && it.logo != null }.takeWhile { either(it) >= FAINT }.lastOrNull()?.let { it.atMs + stepMs } ?: ms
+        val stopped = p.fromMs ?: return past(s.range.first)
+        val (before, after) = pictures.partition { it.atMs <= s.firstMs }
+        val again = after.isNotEmpty() && either(after[0]) >= FAINT
+        val on = before.windowed(DEPARTED_BEFORE).any { some -> s.firstMs - some.last().atMs <= STOPS_MOST_MS && some.count { either(it) >= BreakGuess.GONE } >= DEPARTED_SHOWN }
+        val left = left(before, s.firstMs, stepMs)?.takeIf { on && !again }?.let { before[it].atMs }?.takeIf { shownMs(before, stopped..it, emptyList()) <= INNER_MS }
+        return past(maxOf(stopped, left ?: if (s.slotted) s.firstMs else s.range.first))
+    }
+
+    // Of [before], the pictures up to a black ending at blackMs, the first of those read, one each
+    // stepMs, one after the other up to it, without FAINT of the channel's logo nor of a show's
+    // beside it; null where the last of them is not so.
+    private fun left(before: List<Picture>, blackMs: Long, stepMs: Long): Int? {
+        var i = before.size
+        var nextMs = blackMs
+        while (i > 0 && before[i - 1].logo != null && either(before[i - 1]) < FAINT && nextMs - before[i - 1].atMs <= stepMs) nextMs = before[--i].atMs
+        return i.takeIf { it < before.size }
+    }
 
     /**
      * The break [s] of a live channel, by the blacks between its adverts, as the [pictures] of the
@@ -744,33 +788,27 @@ internal object PlacedBreaks {
     // apart (see begins), where the channel's logo left at most DEPARTED_MOST_MS before it: too
     // little for a programme's end credits and the channel's trailers to come between, only its
     // card or jingle before the adverts and the first of them, as in the middle of a programme.
-    // Where it left is the first of the pictures, one each stepMs, read without FAINT of it nor of a
-    // show's beside it, up to the black (the programme can read under BreakGuess.GONE with the logo
-    // on screen, and each such picture taken in would bring the break 4 s sooner), after
-    // DEPARTED_BEFORE read without a gap of which DEPARTED_SHOWN at least had the channel's.
-    // One with it in between ends the walk back: passed over, a run of the programme's dark and lit
-    // pictures would be taken in. The logo can be lost in the programme's last seconds (M6's, drawn
-    // see-through, over a bright scene) or taken off for its credits (Canal J): the break begins
-    // DEPARTED_PICTURES pictures after, LATE_MOST_MS more, as a picture shows what is on that long
-    // after its time at the most. Over a week of December 2026 on the seven channels placed so, 311
-    // of 1 280 breaks began sooner so, 6 to 15 s by the median of each channel; of the 430 looked at
-    // by a looser walk, the programme went on two or three pictures after the logo left in 10 (M6 6,
-    // Automoto 3, Canal J's credits once), and in none past where the break would begin. Null where
-    // it does not hold.
+    // Where it left is the first of the pictures without it up to the black (see left; the programme
+    // can read under BreakGuess.GONE with the logo on screen, and each such picture taken in would
+    // bring the break 4 s sooner), after DEPARTED_BEFORE read without a gap of which DEPARTED_SHOWN
+    // at least had the channel's. One with it in between ends the walk back: passed over, a run of
+    // the programme's dark and lit pictures would be taken in. The logo can be lost in the programme's
+    // last seconds (M6's, drawn see-through, over a bright scene) or taken off for its credits (Canal
+    // J): the break begins DEPARTED_PICTURES pictures after, LATE_MOST_MS more, as a picture shows
+    // what is on that long after its time at the most. Over a week of December 2026 on the seven
+    // channels placed so, 311 of 1 280 breaks began sooner so, 6 to 15 s by the median of each
+    // channel; of the 430 looked at by a looser walk, the programme went on two or three pictures
+    // after the logo left in 10 (M6 6, Automoto 3, Canal J's credits once), and in none past where
+    // the break would begin. Null where it does not hold.
     private fun departed(s: SeparatedBreak, pictures: List<Picture>, stepMs: Long): Long? {
         val before = pictures.filter { it.atMs <= s.firstMs }
-        val last = before.lastIndex
-        fun away(i: Int) = before[i].logo != null && either(before[i]) < FAINT
-        fun near(a: Int, b: Int) = before[b].atMs - before[a].atMs <= stepMs
-        if (last < 0 || !away(last) || s.firstMs - before[last].atMs > stepMs) return null
-        var i = last
-        while (i > 0 && near(i - 1, i) && away(i - 1)) i--
-        val left = before[i].atMs
-        if (s.firstMs - left > DEPARTED_MOST_MS || i < DEPARTED_BEFORE) return null
+        val i = left(before, s.firstMs, stepMs) ?: return null
+        val leftMs = before[i].atMs
+        if (s.firstMs - leftMs > DEPARTED_MOST_MS || i < DEPARTED_BEFORE) return null
         val prior = i - DEPARTED_BEFORE until i
-        if (prior.any { before[it].logo == null || !near(it, it + 1) }) return null
+        if (prior.any { before[it].logo == null || before[it + 1].atMs - before[it].atMs > stepMs }) return null
         if (prior.count { before[it].logo!! >= BreakGuess.GONE } < DEPARTED_SHOWN) return null
-        return left + DEPARTED_PICTURES * stepMs + LATE_MOST_MS
+        return leftMs + DEPARTED_PICTURES * stepMs + LATE_MOST_MS
     }
 
     // Where the programme begins by the pictures before k, its first with the logo back, none at
