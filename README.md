@@ -461,8 +461,13 @@ nettement plus de 32 s d'affilée avant qu'elle ne commence. Sur 305 coupures de
 Première dont la fin de l'émission a été lue à l'œil, il vient plus de 30 s trop tard à 26 au lieu de
 153, et plus de 16 s trop tôt à 4, toutes sur M6 (72 s au plus). Seul le bouton est avancé : rien
 n'est passé plus tôt sans le demander, même avec **Toutes**. Quand
-le logo se voit mal, comme souvent sur M6, le bouton n'apparaît qu'au deuxième noir et le saut
-s'arrête deux vignettes plus tôt. Passé ses noirs, la coupure n'est sûre que si le logo dit où
+le logo se voit mal, comme souvent sur M6, la coupure ne commence qu'au deuxième noir et le saut
+s'arrête deux vignettes plus tôt ; le bouton vient alors aussi dès que ce logo s'en va, mais, quand
+seul celui de l'émission se lit, seulement avec la coupure si c'est plus d'une minute et demie avant
+le premier noir, car il peut partir bien avant la fin de l'émission (sur 169 autres coupures de M6
+lues de même à l'œil, il vient à moins de 8 s de cette fin à 99, et plus de 30 s trop tard à 60 au
+lieu de toutes).
+Passé ses noirs, la coupure n'est sûre que si le logo dit où
 l'émission reprend, et dans les cinq minutes ; sinon le saut fait sans le demander s'arrête à ses
 noirs et le bouton reste jusqu'au retour du logo. Quand elle durerait ainsi plus de vingt minutes,
 l'un et l'autre s'arrêtent à ses noirs. Rien n'en est sûr quand elle ne commence qu'après eux, un

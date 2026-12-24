@@ -143,8 +143,8 @@ class PlacedBreaksTest {
     @Test
     fun `the skip of a recording's break is offered from where the channel's logo goes for good`() {
         // Where it is offered from, when sooner than it begins, and where it begins. The logo goes at 200 s.
-        fun offered(s: SeparatedBreak, pictures: List<Picture>, strong: Boolean = true) =
-            PlacedBreaks.counted(listOf(s), emptyList(), pictures, 4_000L, channel = true, strong, place = true).single().let { it.offered to it.placed?.first }
+        fun offered(s: SeparatedBreak, pictures: List<Picture>, strong: Boolean = true, channel: Boolean = true) =
+            PlacedBreaks.counted(listOf(s), emptyList(), pictures, 4_000L, channel, strong, place = true).single().let { it.offered to it.placed?.first }
         // A brand in the logo's corner holds the break back to its first black, not the button.
         assertEquals(200_000L to 218_000L, offered(blacks(234, 368, 218), put('L', 54)))
         // Nor does a trailer that reads as the show's logo for 32 s, but what does for longer is the show.
@@ -160,13 +160,19 @@ class PlacedBreaksTest {
         assertEquals(200_000L to 222_000L, back(52))
         assertEquals(200_000L to 222_000L, back(51, 53))
         assertEquals(200_000L to 222_000L, back(53, 54))
-        // The break begins there itself, or is placed by a logo learnt faintly: no sooner.
+        // The break begins there itself: no sooner. By a logo learnt faintly, it begins at its second black.
         assertEquals(null to 200_000L, offered(blacks(232, 368, 216), plain))
-        assertEquals(null to 234_000L, offered(blacks(234, 368, 218), put('L', 54), strong = false))
+        assertEquals(200_000L to 234_000L, offered(blacks(234, 368, 218), put('L', 54), strong = false))
         // Six minutes before the first black at the most: a programme without a logo may lie between.
-        fun away(first: Long) = offered(blacks(first + 16, 700, first), pictures("P".repeat(50) + "A".repeat(140) + "P".repeat(50)))
+        // By a show's own logo, a minute and a half: it can go well before the adverts.
+        fun away(first: Long, strong: Boolean = true, channel: Boolean = true) =
+            offered(blacks(first + 16, 700, first), pictures("P".repeat(50) + "A".repeat(140) + "P".repeat(50)), strong, channel)
         assertEquals(200_000L to 560_000L, away(560))
         assertEquals(null to 561_000L, away(561))
+        assertEquals(200_000L to 576_000L, away(560, strong = false))
+        assertEquals(null to 577_000L, away(561, strong = false))
+        assertEquals(200_000L to 306_000L, away(290, strong = false, channel = false))
+        assertEquals(null to 307_000L, away(291, strong = false, channel = false))
         // A brand in the corner past the first black holds nothing back, for as long as it may be on.
         assertEquals(200_000L to 222_000L, offered(blacks(222, 368, 202), put('F', 51, 52)))
         assertEquals(200_000L to 262_000L, offered(blacks(262, 400, 222), put('F', *IntArray(10) { 54 + it })))
