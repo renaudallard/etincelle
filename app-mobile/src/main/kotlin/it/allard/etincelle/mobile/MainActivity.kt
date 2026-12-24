@@ -1067,7 +1067,7 @@ private fun PlayerSurface(
             adBreak = null
             // A recording's ad breaks are looked for in it, and offered as playback comes to one.
             // The phone's own player only: a cast one has no manifest to look in.
-            val recording = source.originRecordingAssetId ?: return@LaunchedEffect
+            val recording = source.breakRecordingId ?: return@LaunchedEffect
             if (currentPlayer !is ExoPlayer) return@LaunchedEffect
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 adSkipper.followRecording(currentPlayer, recording, liveWindow) { adBreak = it?.id }

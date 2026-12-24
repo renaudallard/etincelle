@@ -1187,7 +1187,7 @@ private fun TvPlayerSurface(
             barGeometry = null
             adBreak = null
             // A recording's ad breaks are looked for in it, and offered as playback comes to one.
-            val recording = source.originRecordingAssetId ?: return@LaunchedEffect
+            val recording = source.breakRecordingId ?: return@LaunchedEffect
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 try {
                     adSkipper.followRecording(player, recording, liveWindow) { adBreak = it?.id }

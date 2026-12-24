@@ -404,7 +404,9 @@ Les coupures sont trouvées de quatre façons :
   coupure, seulement des publicités et des bandes-annonces de la chaîne). Sur M6 et Gulli, où une
   coupure devinée par le logo n'est jamais presque sûre, seuls ces morceaux sont passés.
 - **Logo de la chaîne**, dans les vignettes que le service garde de chaque chaîne (les autres chaînes,
-  sauf Arte, qui n'a pas de publicité) : une estimation, proposée dès le départ du logo, ou dès le
+  sauf Arte, qui n'a pas de publicité, et les chaînes de cinéma OCS et CINE+, dont les films n'ont ni
+  publicité ni logo : une scène sombre ou le générique de fin y passerait pour une coupure, et rien
+  n'est cherché dans leurs enregistrements non plus) : une estimation, proposée dès le départ du logo, ou dès le
   premier noir entre les publicités quand ils sont connus (un parrainage et des bandes-annonces
   viennent souvent avant), qui s'arrête une demi-minute avant le retour du logo, 24 secondes pour une
   coupure presque sûre, qu'un logo appris trop faiblement ne donne pas. Une chaîne change de logo au fil

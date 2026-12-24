@@ -80,6 +80,13 @@ data class PlaybackSource(
         get() = liveThumbnails?.takeIf { isLive && originChannelId !in NO_GUESS_CHANNELS }
 
     /**
+     * The recording to look for ad breaks in. None for anything else, nor for one of a cinema channel,
+     * which puts no adverts in its films.
+     */
+    val breakRecordingId: String?
+        get() = originRecordingAssetId?.takeIf { recordingChannelId !in CINEMA_CHANNELS }
+
+    /**
      * The pictures to follow the tail of this live channel's marked breaks in, where its marks miss
      * the channel's own adverts, trailers and sponsors' cards after those the service puts in, and
      * every such tail was checked; null elsewhere. Read only about each mark's end.
@@ -152,10 +159,18 @@ data class PlaybackSource(
         get() = isLive && originChannelId in TRAILER_MARK_CHANNELS
 }
 
+// OCS, CINE+ Frisson, Emotion, Family, Festival and Classic: cinema channels, with no adverts in a
+// film (none was seen in about four hours of each on 24 December 2026) and no logo over it. The edge
+// of its black bars was learnt as one, and a dark scene or the end credits, where that edge is lost,
+// passed for a break: Les Saveurs du palais, replayed 194 times that day, had one 178 times, 156 of
+// them in the film itself, over up to five minutes of it. Its pictures searched as a recording's give
+// them too when the captions do not count, as in a film whose subtitles are in the picture.
+private val CINEMA_CHANNELS = setOf("602326", "602327", "602328", "602329", "602330", "602331")
+
 // TF1, TMC, TFX, TF1 Séries Films, LCI, France 2, 3 and 5: their streams mark their breaks.
 // France 4, franceinfo and Arte: no advert break was ever seen on them, and what a guess offered
-// there was trailers, the weather or a short programme.
-private val NO_GUESS_CHANNELS = setOf("600046", "600036", "600040", "600067", "600005", "600019", "600049", "600018", "600042", "600136", "600034")
+// there was trailers, the weather or a short programme. The cinema channels.
+private val NO_GUESS_CHANNELS = CINEMA_CHANNELS + setOf("600046", "600036", "600040", "600067", "600005", "600019", "600049", "600018", "600042", "600136", "600034")
 
 // TF1, TMC, TFX, TF1 Séries Films and LCI: the tails of 38 marked breaks over 1 and 2 December 2026,
 // 10 s to 8 minutes long, all ended in the adverts by the channel's logo, by eye. Not France 2, 3 and

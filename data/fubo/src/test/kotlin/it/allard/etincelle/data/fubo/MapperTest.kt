@@ -46,6 +46,8 @@ class MapperTest {
         assertNull(source.copy(originChannelId = "600046").breakPictures)
         assertNull(source.copy(originChannelId = "600019").breakPictures)
         assertNull(source.copy(originChannelId = "600034").breakPictures)
+        // Nor on OCS and the CINE+ channels, whose films have no adverts, and no logo to tell them by.
+        for (id in listOf("602326", "602327", "602328", "602329", "602330", "602331")) assertNull(id, source.copy(originChannelId = id).breakPictures)
         // A channel not known by its id is guessed, as before.
         assertEquals(source.liveThumbnails, source.breakPictures)
     }
@@ -86,6 +88,13 @@ class MapperTest {
         assertTrue(source.copy(originRecordingAssetId = "LIVE_1").placedBreaks)
         assertFalse(source.placedBreaks)
         assertFalse(recording(asServed, mapOf("id" to "600040")).copy(originRecordingAssetId = "LIVE_1").placedBreaks)
+        // Breaks are looked for in any recording but those of OCS and the CINE+ channels, and in one
+        // whose channel is not known; never in a replay. In TF1's too, whose marks a recording loses.
+        assertEquals("LIVE_1", source.copy(originRecordingAssetId = "LIVE_1").breakRecordingId)
+        assertEquals("LIVE_1", recording(asServed, mapOf("id" to "600046")).copy(originRecordingAssetId = "LIVE_1").breakRecordingId)
+        assertEquals("LIVE_1", recording(asServed).copy(originRecordingAssetId = "LIVE_1").breakRecordingId)
+        for (id in listOf("602326", "602327", "602328", "602329", "602330", "602331")) assertNull(id, recording(asServed, mapOf("id" to id)).copy(originRecordingAssetId = "LIVE_1").breakRecordingId)
+        assertNull(source.breakRecordingId)
         // Live, on the channels with blacks between their adverts checked live: Paris Première, M6,
         // Gulli, Canal J, TIJI, AB 1 and Automoto; not Toute l'Histoire, nor T18, which has none.
         val live = source.copy(isLive = true, recordingChannelId = null)
