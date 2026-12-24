@@ -344,14 +344,18 @@ class FuboRepository(
     override suspend fun selectProfile(id: String) {
         if (session.session == null) return
         val ids = runCatching { profiles().profiles.map { it.id } }.getOrDefault(emptyList())
-        // Read the session only now: the call above may have renewed the tokens, which an earlier
-        // copy would write back over.
-        val current = session.session ?: return
-        current.copy(profileId = id).let {
-            session.session = it
-            store.save(it)
+        // Under the lock of the other writers of the saved session: otherwise a save of the previous
+        // profile still under way could land after this one, and this one after a sign-out.
+        refreshMutex.withLock {
+            // Read the session only now: the call above may have renewed the tokens, which an earlier
+            // copy would write back over.
+            val current = session.session ?: return
+            current.copy(profileId = id).let {
+                session.session = it
+                store.save(it)
+            }
+            store.savePick(ProfilePick(clock(), ids.joinToString(",")))
         }
-        store.savePick(ProfilePick(clock(), ids.joinToString(",")))
         dropAccountCaches()
     }
 

@@ -18,6 +18,8 @@ import it.allard.etincelle.core.network.ProfilePick
 import it.allard.etincelle.core.network.ProgressStore
 import it.allard.etincelle.core.network.SessionManager
 import it.allard.etincelle.core.network.SessionStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -259,6 +261,52 @@ class FuboRepositoryTest {
 
         assertNull(store.saved)
         assertEquals(1, store.saves)
+    }
+
+    // The list of profiles is asked for first, so that choosing one goes straight to the session.
+    private suspend fun loadProfiles() {
+        server.enqueue(MockResponse().setBody("""{"profiles":[{"id":"p1","name":"a"},{"id":"p2","name":"b"}]}"""))
+        repo.profiles()
+    }
+
+    @Test
+    fun `a profile chosen while renewed tokens are saved is the one kept`() = runBlocking {
+        session.session = UserSession("OLD", "RT", "u1", "p1")
+        loadProfiles()
+        store.failing = true
+        enqueueRenewal()
+        repo.homeRecommendations()
+        store.failing = false
+        val gate = CompletableDeferred<Unit>()
+        store.gate = gate
+
+        server.enqueue(MockResponse().setBody("{}"))
+        val saving = launch(start = CoroutineStart.UNDISPATCHED) { repo.homeRecommendations() }
+        val choosing = launch(start = CoroutineStart.UNDISPATCHED) { repo.selectProfile("p2") }
+        gate.complete(Unit)
+        choosing.join()
+        saving.join()
+
+        assertEquals(UserSession("NEW", "RT2", "u1", "p2"), session.session)
+        assertEquals(session.session, store.saved)
+    }
+
+    @Test
+    fun `a profile being chosen does not outlive a sign-out`() = runBlocking {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        loadProfiles()
+        val gate = CompletableDeferred<Unit>()
+        store.gate = gate
+
+        val choosing = launch(start = CoroutineStart.UNDISPATCHED) { repo.selectProfile("p2") }
+        val leaving = launch(start = CoroutineStart.UNDISPATCHED) { repo.logout() }
+        gate.complete(Unit)
+        choosing.join()
+        leaving.join()
+
+        assertNull(session.session)
+        assertNull(store.saved)
+        assertNull(store.pick)
     }
 
     @Test
@@ -1029,9 +1077,12 @@ class FuboRepositoryTest {
         override suspend fun read() = saved
         var failing = false
         var saves = 0
+        /** Holds the next save until completed. */
+        var gate: CompletableDeferred<Unit>? = null
         override suspend fun save(session: UserSession) {
             saves++
             if (failing) throw java.io.IOException("store")
+            gate?.also { gate = null }?.await()
             saved = session
         }
         override suspend fun clear() { saved = null; pick = null }
