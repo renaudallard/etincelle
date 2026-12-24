@@ -277,6 +277,7 @@ class FuboRepository(
     private suspend fun endSession() {
         refreshMutex.withLock {
             session.session = null
+            unsaved = false
             store.clear()
         }
         // Drop the cached channel data so the next account does not see the previous one's channels.
@@ -875,20 +876,42 @@ class FuboRepository(
             val latest = session.session ?: throw AppError.Unauthorized
             val updated = latest.copy(accessToken = newAccess, refreshToken = tokens.refreshToken ?: refreshToken)
             session.session = updated
-            // The tokens are good and in use whatever becomes of their saving: a store that fails for
-            // a moment (the Keystore does) must not fail the call that waited for them with its own
-            // words. The next renewal saves again.
-            try {
-                store.save(updated)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-            }
+            saveRenewed(updated)
+        }
+    }
+
+    // Renewed tokens are in use but not saved: a restart would read back the refresh token they replaced.
+    @Volatile
+    private var unsaved = false
+
+    // The tokens are good and in use whatever becomes of their saving: a store that fails for a moment
+    // (the Keystore does) must not fail the call that waited for them with its own words. The next call
+    // saves again (see [saveAgain]).
+    private suspend fun saveRenewed(renewed: UserSession) {
+        unsaved = true
+        try {
+            store.save(renewed)
+            unsaved = false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+        }
+    }
+
+    // Saves the tokens a renewal could not. Under the lock a renewal and a sign-out take, so as not to
+    // write over either; when it is taken, a later call does it rather than this one waiting.
+    private suspend fun saveAgain() {
+        if (!unsaved || !refreshMutex.tryLock()) return
+        try {
+            if (unsaved) session.session?.let { saveRenewed(it) }
+        } finally {
+            refreshMutex.unlock()
         }
     }
 
     /** Runs an authenticated call, refreshing the token once on a 401, and mapping errors for the UI. */
     private suspend fun <T> withRefresh(block: suspend () -> T): T = translateErrors {
+        saveAgain()
         // Snapshot the access token this call carries BEFORE running it: if a concurrent 401 refreshes
         // the session while we are suspended in block(), reading the token afterwards would capture the
         // already-rotated one, defeat refreshTokens' single-flight guard, and spend the refresh token a

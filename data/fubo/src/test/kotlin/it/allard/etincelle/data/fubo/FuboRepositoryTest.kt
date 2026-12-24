@@ -215,6 +215,52 @@ class FuboRepositoryTest {
         assertEquals("RT2", repo.currentSession()?.refreshToken)
     }
 
+    private fun enqueueRenewal() {
+        server.enqueue(MockResponse().setResponseCode(401))
+        server.enqueue(MockResponse().setBody("""{"access_token":"NEW","refresh_token":"RT2"}"""))
+        server.enqueue(MockResponse().setBody("{}"))
+    }
+
+    @Test
+    fun `renewed tokens that could not be saved are saved by the next call that can`() = runTest {
+        session.session = UserSession("OLD", "RT", "u1", "p1")
+        store.saved = session.session
+        store.failing = true
+        enqueueRenewal()
+        repo.homeRecommendations() // succeeds all the same
+        assertEquals("RT", store.saved?.refreshToken)
+
+        server.enqueue(MockResponse().setBody("{}"))
+        repo.homeRecommendations() // still failing, and no harm to the call
+        assertEquals("RT", store.saved?.refreshToken)
+
+        store.failing = false
+        repeat(2) { server.enqueue(MockResponse().setBody("{}")) }
+        repo.homeRecommendations()
+        assertEquals(UserSession("NEW", "RT2", "u1", "p1"), store.saved)
+        repo.homeRecommendations() // saved: not written again
+        assertEquals(3, store.saves)
+    }
+
+    @Test
+    fun `tokens that could not be saved are not saved after a sign-out`() = runTest {
+        session.session = UserSession("OLD", "RT", "u1", "p1")
+        store.saved = session.session
+        store.failing = true
+        enqueueRenewal()
+        repo.homeRecommendations()
+        store.failing = false
+        repo.logout()
+
+        // A sign-in under way: its session has no user yet and is not to be saved by another call.
+        session.session = UserSession("AT", "RT3", "", "")
+        server.enqueue(MockResponse().setBody("{}"))
+        repo.homeRecommendations()
+
+        assertNull(store.saved)
+        assertEquals(1, store.saves)
+    }
+
     @Test
     fun `a call refused with nobody signed in here leaves the saved session alone`() = runTest {
         // Saved, but not read: a passing Keystore failure.
@@ -981,7 +1027,13 @@ class FuboRepositoryTest {
     private class FakeSessionStore : SessionStore {
         var saved: UserSession? = null
         override suspend fun read() = saved
-        override suspend fun save(session: UserSession) { saved = session }
+        var failing = false
+        var saves = 0
+        override suspend fun save(session: UserSession) {
+            saves++
+            if (failing) throw java.io.IOException("store")
+            saved = session
+        }
         override suspend fun clear() { saved = null; pick = null }
         var pick: ProfilePick? = null
         override suspend fun readPick() = pick
