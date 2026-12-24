@@ -892,6 +892,9 @@ class FuboRepository(
     // (the Keystore does) must not fail the call that waited for them with its own words. The next call
     // saves again (see [saveAgain]).
     private suspend fun saveRenewed(renewed: UserSession) {
+        // A sign-in under way has no user yet: it saves its session itself once it has, and should it
+        // fail, the session it took the place of is back, saved or still to be.
+        if (renewed.userId.isEmpty()) return
         unsaved = true
         try {
             store.save(renewed)

@@ -254,13 +254,40 @@ class FuboRepositoryTest {
         store.failing = false
         repo.logout()
 
-        // A sign-in under way: its session has no user yet and is not to be saved by another call.
-        session.session = UserSession("AT", "RT3", "", "")
+        // Whoever signs in next has a session of their own to save.
+        session.session = UserSession("AT", "RT3", "u2", "p3")
         server.enqueue(MockResponse().setBody("{}"))
         repo.homeRecommendations()
 
         assertNull(store.saved)
         assertEquals(1, store.saves)
+    }
+
+    @Test
+    fun `a sign-in under way is not saved by another call`() = runTest {
+        val before = UserSession("NEW", "RT2", "u1", "p1")
+        session.session = UserSession("OLD", "RT", "u1", "p1")
+        store.saved = session.session
+        store.failing = true
+        enqueueRenewal()
+        repo.homeRecommendations()
+        store.failing = false
+
+        // It has its tokens, not its user yet; the tokens of the session before wait to be saved.
+        session.session = UserSession("AT", "RT3", "", "")
+        server.enqueue(MockResponse().setBody("{}"))
+        repo.homeRecommendations()
+        assertEquals("RT", store.saved?.refreshToken)
+        // Nor is it when its own tokens are renewed.
+        enqueueRenewal()
+        repo.homeRecommendations()
+        assertEquals("RT", store.saved?.refreshToken)
+
+        // It failed, and the session before is back.
+        session.session = before
+        server.enqueue(MockResponse().setBody("{}"))
+        repo.homeRecommendations()
+        assertEquals(before, store.saved)
     }
 
     // The list of profiles is asked for first, so that choosing one goes straight to the session.
