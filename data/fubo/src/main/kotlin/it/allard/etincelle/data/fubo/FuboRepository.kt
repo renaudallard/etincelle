@@ -352,9 +352,10 @@ class FuboRepository(
             val current = session.session ?: return
             current.copy(profileId = id).let {
                 session.session = it
-                store.save(it)
+                saveSession(it)
             }
-            store.savePick(ProfilePick(clock(), ids.joinToString(",")))
+            // With the choice not saved, a restart is on the profile left: a pick long past makes it ask.
+            savePick(ProfilePick(if (unsaved) 0 else clock(), ids.joinToString(",")))
         }
         dropAccountCaches()
     }
@@ -406,7 +407,12 @@ class FuboRepository(
     private suspend fun rememberProfileIds() {
         val pick = store.readPick() ?: return
         val ids = profiles().profiles.joinToString(",") { it.id }
-        store.savePick(pick.copy(ids = ids))
+        savePick(pick.copy(ids = ids))
+    }
+
+    // All it decides is whether the next start asks who is watching: no reason to fail what was done.
+    private suspend fun savePick(pick: ProfilePick) {
+        saved { store.savePick(pick) }
     }
 
     // Pages that depend on the profile (favourite channels) must not be served from the cache.
@@ -880,37 +886,42 @@ class FuboRepository(
             val latest = session.session ?: throw AppError.Unauthorized
             val updated = latest.copy(accessToken = newAccess, refreshToken = tokens.refreshToken ?: refreshToken)
             session.session = updated
-            saveRenewed(updated)
+            saveSession(updated)
         }
     }
 
-    // Renewed tokens are in use but not saved: a restart would read back the refresh token they replaced.
+    // The session in use is not saved: a restart would read back the profile left, or the refresh token
+    // already used.
     @Volatile
     private var unsaved = false
 
-    // The tokens are good and in use whatever becomes of their saving: a store that fails for a moment
-    // (the Keystore does) must not fail the call that waited for them with its own words. The next call
-    // saves again (see [saveAgain]).
-    private suspend fun saveRenewed(renewed: UserSession) {
+    // Renewed tokens and a chosen profile are in use whatever becomes of their saving: a store that
+    // fails for a moment (the Keystore does) must not fail the call that waited for them with its own
+    // words. The next call saves again (see [saveAgain]).
+    private suspend fun saveSession(current: UserSession) {
         // A sign-in under way has no user yet: it saves its session itself once it has, and should it
         // fail, the session it took the place of is back, saved or still to be.
-        if (renewed.userId.isEmpty()) return
-        unsaved = true
-        try {
-            store.save(renewed)
-            unsaved = false
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-        }
+        if (current.userId.isEmpty()) return
+        unsaved = true // as it stays if cancelled
+        unsaved = !saved { store.save(current) }
     }
 
-    // Saves the tokens a renewal could not. Under the lock a renewal and a sign-out take, so as not to
+    // Whether [save] went through.
+    private suspend fun saved(save: suspend () -> Unit): Boolean = try {
+        save()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
+    }
+
+    // Saves the session when that failed before. Under the lock a renewal and a sign-out take, so as not to
     // write over either; when it is taken, a later call does it rather than this one waiting.
     private suspend fun saveAgain() {
         if (!unsaved || !refreshMutex.tryLock()) return
         try {
-            if (unsaved) session.session?.let { saveRenewed(it) }
+            if (unsaved) session.session?.let { saveSession(it) }
         } finally {
             refreshMutex.unlock()
         }

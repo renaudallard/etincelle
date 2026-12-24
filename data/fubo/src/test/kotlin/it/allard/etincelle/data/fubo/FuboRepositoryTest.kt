@@ -319,6 +319,50 @@ class FuboRepositoryTest {
     }
 
     @Test
+    fun `a profile chosen while saving fails is in use, and saved by the next call that can`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        store.saved = session.session
+        loadProfiles()
+        store.failing = true
+
+        repo.selectProfile("p2")
+        assertEquals("p2", session.profileId)
+        assertEquals("p1", store.saved?.profileId)
+
+        store.failing = false
+        loadProfiles() // asked again: what was kept for the profile left is dropped
+        assertEquals(2, server.requestCount)
+        assertEquals("p2", store.saved?.profileId)
+    }
+
+    @Test
+    fun `a start after a chosen profile was not saved asks who is watching`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        store.saved = session.session
+        store.pick = ProfilePick(System.currentTimeMillis(), "p1,p2")
+        loadProfiles()
+        assertNull(repo.profilesToPick()) // picked a moment ago
+        store.failing = true
+        repo.selectProfile("p2")
+
+        session.session = store.saved // what a start reads back
+        server.enqueue(MockResponse().setBody("""{"profiles":[{"id":"p1","name":"a"},{"id":"p2","name":"b"}]}"""))
+        assertEquals("p1", session.profileId)
+        assertEquals(2, repo.profilesToPick()?.profiles?.size)
+    }
+
+    @Test
+    fun `a profile created while saving fails is not reported as failed`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        store.pick = ProfilePick(0, "p1,p2")
+        store.failingPick = true
+        server.enqueue(MockResponse().setBody("""{"profile":{"id":"p3","name":"c"}}"""))
+        server.enqueue(MockResponse().setBody("""{"profiles":[{"id":"p1","name":"a"},{"id":"p3","name":"c"}]}"""))
+
+        assertEquals("p3", repo.createProfile("c", null).id)
+    }
+
+    @Test
     fun `a profile being chosen does not outlive a sign-out`() = runBlocking {
         session.session = UserSession("AT", "RT", "u1", "p1")
         loadProfiles()
@@ -1115,7 +1159,11 @@ class FuboRepositoryTest {
         override suspend fun clear() { saved = null; pick = null }
         var pick: ProfilePick? = null
         override suspend fun readPick() = pick
-        override suspend fun savePick(pick: ProfilePick) { this.pick = pick }
+        var failingPick = false
+        override suspend fun savePick(pick: ProfilePick) {
+            if (failingPick) throw java.io.IOException("store")
+            this.pick = pick
+        }
     }
 
     private class FakeProgressStore : ProgressStore {
