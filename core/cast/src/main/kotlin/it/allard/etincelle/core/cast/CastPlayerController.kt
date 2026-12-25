@@ -150,10 +150,9 @@ class CastPlayerController(
     private var rejoinJob: Job? = null
     // Counts the direct loads, so a load overtaken by a newer one leaves the receiver and the UI to it.
     private var directLoads = 0
-    // As receiverFailed and receiverPositionMs do for Play Services: the direct receiver stopped on an
-    // error that was acted on already, and where it last played (it says 0 while it loads).
+    // As receiverFailed does for Play Services: the direct receiver stopped on an error that was acted on
+    // already.
     private var directFailed = false
-    private var directPositionMs = 0L
 
     // The last stream loaded over the Play Services cast that is up, for a takeover of that cast by our own
     // connection to know again whatever this phone had there.
@@ -191,14 +190,15 @@ class CastPlayerController(
     // The TV app whose link was dropped while away, to connect to again on return (see parkIdleTv).
     private var parkedTv: RemoteTv? = null
 
-    // Where playback coming back to the phone resumes (see loadResolved), for a TV app picked before
-    // the phone has started it again.
-    private var handoffPositionMs = 0L
+    // Where playback coming back to the phone resumes (see loadResolved), for a device picked, or given up,
+    // before the phone has started it again.
+    private var handoffPlace = CastPlace()
 
     // Where the phone is in the programme its player holds, playing or stopped on an error. Emptied
     // for a device that took over and not loaded again yet, it holds none: where it is to resume.
-    private fun phonePositionMs(): Long =
-        if (localPlayer.currentMediaItem != null) localPlayer.currentPosition else handoffPositionMs
+    private fun phonePlace(): CastPlace =
+        if (localPlayer.currentMediaItem == null) handoffPlace
+        else CastPlace(localPlayer.currentPosition, localLiveAtMs, localPlayer.playWhenReady)
 
     // The TV app is connected (not just connecting).
     private val tvConnected: Boolean
@@ -269,19 +269,21 @@ class CastPlayerController(
     // How far behind the live point the phone's own playback is, or is about to be taken, for the
     // device it is handed to next.
     private fun localRewindMs(): Long =
-        localLiveAtMs?.let { (System.currentTimeMillis() - it).coerceAtLeast(0) } ?: LivePlayback.castRewindOffsetMs(localPlayer, liveWindow)
+        localLiveAtMs?.let(::rewindFrom) ?: LivePlayback.castRewindOffsetMs(localPlayer, liveWindow)
 
-    // How far behind the live point a direct cast is. Until its receiver has joined the live point and
-    // been taken back, what it says is the live point or the start of its window: what it was asked.
-    private fun directRewindMs(): Long =
-        directPlayer.pendingRewindMs.takeIf { it > 0 } ?: LivePlayback.castRewindOffsetMs(directPlayer, liveWindow)
+    // How far behind the live point the programme of a direct cast is.
+    private fun directRewindMs(): Long = directPlayer.place().liveAtMs?.let(::rewindFrom) ?: 0L
+
+    // The live point is now: how far behind it a time of day (epoch ms) is, and back, null being the live point.
+    private fun rewindFrom(atMs: Long): Long = (System.currentTimeMillis() - atMs).coerceAtLeast(0)
+    private fun timeOfDay(rewindMs: Long): Long? = if (rewindMs > 0) System.currentTimeMillis() - rewindMs else null
 
     // A live programme comes back from a device that played it [rewindMs] behind the live point. The
     // phone, which loads a stream at its live point, is to be taken that far back once loaded (see
     // seekLocalWhenLoaded): played live instead, a programme being watched an hour late becomes the
     // one after it, here and on the device it is moved to next.
     private fun bringBackRewound(rewindMs: Long) {
-        localLiveAtMs = if (rewindMs > 0) System.currentTimeMillis() - rewindMs else null
+        localLiveAtMs = timeOfDay(rewindMs)
     }
 
     // Takes the phone's own player, loading a live stream, to the time of day noted for it once its
@@ -629,7 +631,7 @@ class CastPlayerController(
                 // Casting out a rewound live stream: resume the TV that far behind the edge.
                 val isLive = (item.localConfiguration?.tag as? PlaybackSource)?.isLive == true
                 val rewind = if (isLive) localRewindMs() else 0L
-                val position = phonePositionMs()
+                val position = phonePlace().positionMs
                 playOnTv(item, position, rewind)
                 if (phonePlays) tvHandoverMs = position
                 stopPhonePlayer()
@@ -838,7 +840,7 @@ class CastPlayerController(
             // Casting out a rewound live stream: resume the TV that far behind the edge.
             val isLive = (item.localConfiguration?.tag as? PlaybackSource)?.isLive == true
             val rewind = if (isLive) localRewindMs() else 0L
-            val position = phonePositionMs()
+            val position = phonePlace().positionMs
             if (loadDirect(session, item, position, resolve = true, rewindMs = rewind) == false && directSession === session) {
                 // The TV did not take it: end the session, the phone keeps playing.
                 stopDirect()
@@ -884,9 +886,11 @@ class CastPlayerController(
         }
         val freshItem = MediaItemFactory.create(fresh.copy(liveRewindOffsetMs = rewindMs))
         currentItem = freshItem
+        // Where what the TV has is, should it refuse this.
+        val before = directPlayer.place()
+        val rewind = if (fresh.isLive) rewindMs else 0L
         val stream = LoadedStream(streamAddress(freshItem), directPlayer.stream)
-        directPlayer.setItem(freshItem, stream, if (fresh.isLive) rewindMs else 0L)
-        directPositionMs = if (fresh.isLive) 0L else positionMs.coerceAtLeast(0)
+        directPlayer.setItem(freshItem, stream, CastPlace(positionMs.coerceAtLeast(0), timeOfDay(rewind)), rewind)
         val media = CastLoadData.media(appContext, freshItem, sessionProvider())
         // A live stream asks for a position past the DVR window so the receiver clamps to the edge (it
         // then applies live_rewind_sec); on demand resumes where the phone was.
@@ -913,7 +917,7 @@ class CastPlayerController(
             // when that is another sender's: nothing of this phone's is left there then.
             if (!directPlayer.taken) {
                 currentItem = previous
-                previous?.let { directPlayer.setItem(it, LoadedStream(streamAddress(it), stream, had = true)) }
+                previous?.let { directPlayer.setItem(it, LoadedStream(streamAddress(it), stream, had = true), before) }
                 // Nothing changed there for it to say by itself what it plays, which may be another sender's.
                 session.requestStatus()
             }
@@ -928,9 +932,6 @@ class CastPlayerController(
     private fun onDirectMediaStatus(status: org.json.JSONObject) {
         directPlayer.onStatus(status)
         val state = status.optString("playerState")
-        if (state == "PLAYING" || state == "PAUSED" || state == "BUFFERING") {
-            directPlayer.currentPosition.takeIf { it > 0 }?.let { directPositionMs = it }
-        }
         when (state) {
             "PLAYING" -> setReceiverPlaying(true)
             "PAUSED" -> setReceiverPlaying(false)
@@ -939,9 +940,11 @@ class CastPlayerController(
         if (directPlayer.taken) clearConnecting()
         // The receiver cannot refresh its stream tokens itself: recover from here, as for Play Services,
         // and once per failure. It says the same again to every status asked for, and each would drop
-        // the recovery under way and use up one of its attempts.
+        // the recovery under way and use up one of its attempts. Where streams can be told apart, not on a
+        // connection made again before the TV has named what it has: it does not while a stream hangs there,
+        // another sender's maybe.
         val failed = state == "IDLE" && status.optString("idleReason") == "ERROR"
-        if (failed && !directFailed) onPlaybackError(directPlayer)
+        if (failed && !directFailed && directPlayer.ours) onPlaybackError(directPlayer)
         directFailed = failed
     }
 
@@ -1026,7 +1029,6 @@ class CastPlayerController(
 
     private fun leaveDirectPlayer() {
         directPlayer.detach()
-        directPositionMs = 0L
         if (_currentPlayer.value === directPlayer) _currentPlayer.value = localPlayer
     }
 
@@ -1070,8 +1072,10 @@ class CastPlayerController(
                 continue
             }
             // A healthy cast is STATE_READY; a user-paused one has playWhenReady=false. Only a session
-            // that should be playing yet stays buffering counts toward a stall.
-            if (remote.playWhenReady && remote.playbackState == Player.STATE_BUFFERING) {
+            // that should be playing yet stays buffering counts toward a stall, on what this phone loaded
+            // (see onDirectMediaStatus).
+            val ours = remote !== directPlayer || directPlayer.ours
+            if (ours && remote.playWhenReady && remote.playbackState == Player.STATE_BUFFERING) {
                 bufferingForMs += LIVENESS_INTERVAL_MS
                 if (bufferingForMs >= LIVENESS_STALL_MS) {
                     bufferingForMs = 0L
@@ -1162,13 +1166,14 @@ class CastPlayerController(
                 resumeHeld()
                 return
             }
-            // A receiver still loading says 0: where it was asked to start, then.
-            val position = directPlayer.currentPosition.takeIf { it > 0 } ?: directPositionMs
-            val playWhenReady = directPlayer.playWhenReady
-            val rewind = directRewindMs()
+            // A TV not given the programme yet does not have its place: the phone does, still loading it
+            // on its way there.
+            val place = if (directPlayer.hasItem) directPlayer.place() else phonePlace()
+            heldForMove = false
             stopDirect()
-            bringBackRewound(rewind)
-            currentItem?.let { loadResolved(localPlayer, it, position, playWhenReady) }
+            reResolveJob?.cancel()
+            localLiveAtMs = place.liveAtMs
+            currentItem?.let { loadResolved(localPlayer, it, place.positionMs, place.playing) }
             return
         }
         if (giveUpStarting()) {
@@ -1338,7 +1343,7 @@ class CastPlayerController(
     // stream, which a receiver may keep out of the status it sends to everyone on the network. Without an
     // address to tell it by, nothing says that it is.
     private fun playsOwn(player: Player, item: MediaItem): Boolean = when {
-        player === directPlayer -> streamAddress(item).isNotEmpty() && !directPlayer.foreign
+        player === directPlayer -> streamAddress(item).isNotEmpty() && directPlayer.own
         else -> player.currentMediaItem?.localConfiguration?.uri?.bare() == item.localConfiguration?.uri?.bare()
     }
 
@@ -1486,7 +1491,7 @@ class CastPlayerController(
             transferFallbackJob?.cancel()
             castSessionId = session.sessionId
             castStream = null
-            swapTo(castPlayer, phonePositionMs(), localPlayer.playWhenReady)
+            swapTo(castPlayer, phonePlace().positionMs, localPlayer.playWhenReady)
             return
         }
         // Already on the cast player. The same session resuming needs no reload; a different session id
@@ -1640,9 +1645,9 @@ class CastPlayerController(
         runCatching { castPlayer.stop() }
         castSessionId = null
         markConnecting(device.name)
-        directPlayer.setItem(item, LoadedStream(streamAddress(item), castStream, had = true))
         // Where the cast was when it was lost, until the receiver says where it is.
-        directPositionMs = endingPosition.coerceAtLeast(0)
+        val place = CastPlace(endingPosition.coerceAtLeast(0), timeOfDay(endingRewindMs), endingPlayWhenReady)
+        directPlayer.setItem(item, LoadedStream(streamAddress(item), castStream, had = true), place)
         _currentPlayer.value = directPlayer
         rejoinDirect(device)
     }
@@ -1683,7 +1688,7 @@ class CastPlayerController(
     ) {
         val source = item.localConfiguration?.tag as? PlaybackSource
         val position = if (source?.isLive == true) 0 else fromPosition
-        if (target === localPlayer) handoffPositionMs = position
+        if (target === localPlayer) handoffPlace = CastPlace(position, localLiveAtMs, fromPlayWhenReady || heldForMove)
         val resolver = reResolve
         if (source != null && resolver != null) {
             reResolveJob = scope.launch {
@@ -1881,7 +1886,7 @@ class CastPlayerController(
         // it last reported while playing.
         val failedAt = when {
             target === localPlayer -> target.currentPosition
-            target === directPlayer -> target.currentPosition.takeIf { it > 0 } ?: directPositionMs
+            target === directPlayer -> directPlayer.place().positionMs
             else -> castPositionMs()
         }.coerceAtLeast(0)
         // Capture the live rewind from the failing player before re-resolving so recovery resumes the

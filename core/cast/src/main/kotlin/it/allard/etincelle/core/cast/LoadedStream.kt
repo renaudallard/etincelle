@@ -29,6 +29,12 @@ internal class LoadedStream(address: String, earlier: LoadedStream? = null, var 
     /** The receiver names what it cannot have from this phone, after something it had: another sender's programme. */
     val taken: Boolean get() = had && playing !in loaded
 
+    /**
+     * What the receiver says is about this stream, or an earlier one of this phone's that it may still have, once
+     * it has [named] what it plays. Without an address to tell them by, it always is.
+     */
+    fun ours(named: Boolean): Boolean = own.isEmpty() || (named && playing in loaded)
+
     /** The receiver plays, or loads, the stream at [address]; one it does not name changes nothing. */
     fun onNamed(address: String) {
         val named = address.substringBefore('?')

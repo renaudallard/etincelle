@@ -157,10 +157,16 @@ As built (step 4), slightly simpler than first planned:
   told apart by their address without its query, the access token, so the same channel or film cast by another
   sender passes for this phone's own. The official receiver names what it plays in its own way: with it nothing is
   told apart.
-- A dropped connection (an I/O error, not a stop on the TV) is rejoined: reconnect to the same device
-  and join the receiver still running, at 1, 3, 6 and 10 s, then give up. Returning to the foreground no
-  longer clears the state of a direct cast. Back on the root screen only backgrounds the app (Android
-  12 and later), so the session survives it; a killed process does not (not a goal).
+- The place of the phone's own programme (position, or time of day behind the live point, and whether it was
+  paused) is noted up to each status, and stands while the receiver says nothing of it: loading, stopped on
+  an error, or playing another sender's. Returning to the phone and recoveries start from it.
+- A dropped connection (an I/O error, not a stop on the TV) is rejoined: reconnect to the same device and join the
+  receiver still running, at 1, 3, 6 and 10 s, then give up. An error or a stall there only counts once the
+  receiver has named a stream of this phone's again, where they can be told apart: while one hangs it answers
+  nothing, and that one may be another sender's. "Cet appareil" then stops it, unless the receiver had named
+  another sender's before. Returning to the foreground no longer clears the state of a direct cast. Back on the
+  root screen only backgrounds the app (Android 12 and later), so the session survives it; a killed process does
+  not (not a goal).
 
 ## 5. Security
 

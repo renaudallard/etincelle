@@ -6,6 +6,7 @@ package it.allard.etincelle.core.cast
 import androidx.media3.common.C
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -65,9 +66,47 @@ class ReceiverTimesTest {
     }
 
     @Test
+    fun aProgrammeOnDemandIsAtItsPosition() {
+        val film = ReceiverTimes(754.3, 0.0, 0.0)
+        assertEquals(CastPlace(754_300, null, true), film.place(live = false, playing = true, nowMs = NOW))
+        assertEquals(CastPlace(754_300, null, false), film.place(live = false, playing = false, nowMs = NOW))
+    }
+
+    @Test
+    fun aProgrammeStillLoadingSaysNothingOfWhereItIs() {
+        assertNull(ReceiverTimes(0.0, 0.0, 0.0).place(live = false, playing = true, nowMs = NOW))
+        // A live stream whose window has not come yet.
+        assertNull(ReceiverTimes(14385.0, 0.0, 0.0).place(live = true, playing = true, nowMs = NOW))
+    }
+
+    @Test
+    fun aLiveStreamBehindItsLivePointIsAtATimeOfDay() {
+        val behind = live.copy(time = live.end - 2400.0)
+        assertEquals(CastPlace(0, NOW - 2_400_000, true), behind.place(live = true, playing = true, nowMs = NOW))
+        // Paused, it stays at that time of day while the window moves on.
+        val later = behind.advance(60.0, playing = false, moving = true)
+        assertEquals(CastPlace(0, NOW - 2_400_000, false), later.place(live = true, playing = false, nowMs = NOW + 60_000))
+        // As far back as the window goes, too.
+        assertEquals(NOW - live.windowMs, live.copy(time = live.start).place(live = true, playing = true, nowMs = NOW)?.liveAtMs)
+    }
+
+    @Test
+    fun closeToTheLivePointIsTheLivePoint() {
+        assertEquals(CastPlace(0, null, true), live.place(live = true, playing = true, nowMs = NOW))
+        assertNull(live.copy(time = live.end - 15.0).place(live = true, playing = true, nowMs = NOW)?.liveAtMs)
+        assertEquals(NOW - 16_000, live.copy(time = live.end - 16.0).place(live = true, playing = true, nowMs = NOW)?.liveAtMs)
+    }
+
+    @Test
     fun aRangeGivenTheWrongWayRoundSeeksToItsEnd() {
         // Only its start given, the end read as 0: nothing to clamp into.
         val odd = ReceiverTimes(0.0, 30.0, 0.0)
         assertEquals(0.0, odd.liveSeekTarget(10_000), 0.0)
+        assertNull(odd.place(live = true, playing = true, nowMs = NOW))
+    }
+
+    private companion object {
+        // A time of day (epoch ms).
+        const val NOW = 1_800_000_000_000L
     }
 }

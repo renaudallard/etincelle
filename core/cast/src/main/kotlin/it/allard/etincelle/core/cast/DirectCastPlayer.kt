@@ -39,6 +39,13 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
     var stream = LoadedStream("")
         private set
 
+    // Where the item was before the last status, or was asked to start (see place). Whether the receiver has
+    // named what it has since that was noted: a status that does not may still be about what it had before.
+    // And whether its last one says where that is: not while it loads it, nor once it has stopped.
+    private var lastPlace = CastPlace()
+    private var named = false
+    private var placed = false
+
     // The receiver's last reported state, and when it arrived (elapsedRealtime ms).
     private var playerState = ""
     private var idleReason = ""
@@ -54,9 +61,12 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
 
     // How far behind the live edge (ms) a rewound live cast should resume. The receiver is told too
     // (live_rewind_sec), but a seek made before the player has joined the live edge is lost, so it is
-    // done from here once the TV plays and has joined (see ReceiverTimes.joinedLive).
-    var pendingRewindMs = 0L
-        private set
+    // done from here once the TV plays and has joined.
+    private var pendingRewindMs = 0L
+
+    // The receiver has joined the live point of the item's stream since it was loaded (see
+    // ReceiverTimes.joinedLive). Until then it stands at the start of the window, hours back.
+    private var joined = false
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -107,21 +117,53 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
 
     fun attach(session: DirectCastSession) {
         this.session = session
+        // On a connection made again, the item stands where it was last said to be until the receiver says
+        // more: something else may have been loaded over it at any time since.
+        lastPlace = placeAt(updatedAt) ?: lastPlace
+        named = false
         tickIfLive()
         pollLater()
     }
 
-    /** The receiver plays something other than this phone's item: its position and its end are not the item's. */
-    val foreign: Boolean get() = stream.foreign
+    // The receiver plays something other than this phone's item: its position and its end are not the item's.
+    private val foreign: Boolean get() = stream.foreign
+
+    /** What the receiver says is about this phone's item, which it has named since it was loaded or joined. */
+    val own: Boolean get() = named && !foreign
+
+    /** As [own], or about an earlier item of this phone's that the receiver may still have. */
+    val ours: Boolean get() = stream.ours(named)
 
     /** Another sender has loaded something over this phone's item: it is not this phone's to replace or to stop. */
     val taken: Boolean get() = stream.taken
 
-    /** The item now loaded on the receiver (the phone's [MediaItem], with its PlaybackSource tag) as [stream]. */
-    fun setItem(item: MediaItem, stream: LoadedStream, liveRewindMs: Long = 0L) {
+    /** It was given an item of this phone's, which may still be on its way to the receiver. */
+    val hasItem: Boolean get() = item != null
+
+    /**
+     * Where this phone's item is on the receiver or, while that loads it, has stopped or plays something
+     * else, where it last was there or was asked to start.
+     */
+    fun place(): CastPlace = placeAt(SystemClock.elapsedRealtime()) ?: lastPlace
+
+    // Where the last status puts the item at [now] (elapsedRealtime ms), or null when it does not say.
+    private fun placeAt(now: Long): CastPlace? {
+        if (!own || !placed || (live && (!joined || pendingRewindMs > 0))) return null
+        val clock = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - now)
+        return advanced(now).place(live, playerState != "PAUSED", clock)
+    }
+
+    /**
+     * The item now loaded on the receiver (the phone's [MediaItem], with its PlaybackSource tag) as [stream],
+     * to start at [place], or there already.
+     */
+    fun setItem(item: MediaItem, stream: LoadedStream, place: CastPlace, liveRewindMs: Long = 0L) {
         this.item = item
         this.stream = stream
+        lastPlace = place
+        named = false
         pendingRewindMs = liveRewindMs
+        joined = false
         playerState = "BUFFERING"
         idleReason = ""
         live = false
@@ -139,6 +181,8 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         session = null
         item = null
         stream = LoadedStream("")
+        lastPlace = CastPlace()
+        named = false
         pendingRewindMs = 0
         playerState = ""
         invalidateState()
@@ -146,11 +190,16 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
 
     /** A MEDIA_STATUS entry from the receiver; an empty object when nothing is loaded. */
     fun onStatus(status: JSONObject) {
+        // Up to this status, which may be the first of something else.
+        lastPlace = place()
         val media = status.optJSONObject("media")
         val extended = status.optJSONObject("extendedStatus")
         // What it loads over something else is named in the extended status, and nowhere else until it
         // plays: never, should it fail to.
-        (extended?.optJSONObject("media") ?: media)?.let { stream.onNamed(it.optString("contentId")) }
+        (extended?.optJSONObject("media") ?: media)?.let {
+            stream.onNamed(it.optString("contentId"))
+            named = true
+        }
         if (media != null) {
             live = media.optString("streamType") == "LIVE"
             duration = media.optDouble("duration", 0.0).takeIf { it.isFinite() && it > 0 } ?: 0.0
@@ -170,8 +219,11 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         }
         times = ReceiverTimes(status.optDouble("currentTime", times.time), start, end)
         updatedAt = SystemClock.elapsedRealtime()
+        placed = playerState in PLACED_STATES
+        // Loaded again, as the receiver does by itself after an error, it is to join its live point anew.
+        if (loading) joined = false else if (own && live && times.windowMs > 0 && times.joinedLive) joined = true
         // Not on what another sender loaded, which is not to be moved.
-        if (pendingRewindMs > 0 && !foreign && live && playerState == "PLAYING" && times.windowMs > 0 && times.joinedLive) {
+        if (pendingRewindMs > 0 && own && joined && playerState == "PLAYING") {
             val target = times.liveSeekTarget(times.windowMs - pendingRewindMs)
             pendingRewindMs = 0
             session?.seek(target)
@@ -234,6 +286,8 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
             session.pause()
             playerState = "PAUSED"
         }
+        // Counts too while the receiver, loading the item, does not say where it is; so does a seek.
+        if (!foreign) lastPlace = lastPlace.copy(playing = playWhenReady)
         pollLater()
         return Futures.immediateVoidFuture()
     }
@@ -254,6 +308,7 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         }
         session.seek(target)
         times = times.copy(time = target)
+        if (!foreign && !live) lastPlace = lastPlace.copy(positionMs = (target * 1000).toLong())
         return Futures.immediateVoidFuture()
     }
 
@@ -280,6 +335,9 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         const val POLL_MS = 5_000L
         const val POLL_AWAY_MS = 30_000L
 
+        // The states in which the receiver says where what it plays is.
+        val PLACED_STATES = setOf("PLAYING", "PAUSED", "BUFFERING")
+
         val COMMANDS: Player.Commands = Player.Commands.Builder().addAll(
             COMMAND_PLAY_PAUSE,
             COMMAND_SEEK_TO_DEFAULT_POSITION,
@@ -292,6 +350,12 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         ).build()
     }
 }
+
+/**
+ * Where a programme is on a receiver: [positionMs] in it or, for a live stream watched behind its live
+ * point, the time of day it is at ([liveAtMs], epoch ms). It is paused there when not [playing].
+ */
+internal data class CastPlace(val positionMs: Long = 0L, val liveAtMs: Long? = null, val playing: Boolean = true)
 
 /**
  * The receiver's playhead [time] and live window [[start], [end]], in its own seconds (the end is the
@@ -310,6 +374,17 @@ internal data class ReceiverTimes(val time: Double, val start: Double, val end: 
      * before that jump. Our receiver waits for the same sign before applying live_rewind_sec.
      */
     val joinedLive: Boolean get() = time > start + JOIN_MARGIN_S
+
+    /**
+     * Where a programme with these times is, by a clock at [nowMs] (epoch ms), or null when they do not say:
+     * at 0, as while it loads, or on a live stream without its window.
+     */
+    fun place(live: Boolean, playing: Boolean, nowMs: Long): CastPlace? {
+        if (!live) return if (time > 0) CastPlace((time * 1000).toLong(), playing = playing) else null
+        if (windowMs == 0L) return null
+        val behindMs = windowMs - livePositionMs
+        return CastPlace(liveAtMs = (nowMs - behindMs).takeIf { behindMs > LivePlayback.LIVE_REWIND_THRESHOLD_MS }, playing = playing)
+    }
 
     /** These times [elapsed] seconds later: the playhead moves when [playing], the window when [moving]. */
     fun advance(elapsed: Double, playing: Boolean, moving: Boolean) = ReceiverTimes(

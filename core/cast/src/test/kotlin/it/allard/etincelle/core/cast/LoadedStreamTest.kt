@@ -126,10 +126,26 @@ class LoadedStreamTest {
     }
 
     @Test
+    fun onlyWhatThisPhoneLoadedIsItsOwnToBringBack() {
+        val stream = LoadedStream(film, LoadedStream(before))
+        // Until the receiver has said what it plays, that may be another sender's.
+        assertFalse(stream.ours(named = false))
+        stream.onNamed(theirs)
+        assertFalse(stream.ours(named = true))
+        stream.onNamed(before)
+        assertTrue(stream.ours(named = true))
+        stream.onNamed(film)
+        assertTrue(stream.ours(named = true))
+        stream.onNamed(before)
+        assertFalse(stream.ours(named = true))
+    }
+
+    @Test
     fun aStreamWithoutAnAddressCannotBeTold() {
         val stream = LoadedStream("", had = true)
         stream.onNamed(theirs)
         assertFalse(stream.foreign)
+        assertTrue(stream.ours(named = false))
         assertFalse(stream.taken)
     }
 }
