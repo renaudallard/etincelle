@@ -35,6 +35,10 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
     private var session: DirectCastSession? = null
     private var item: MediaItem? = null
 
+    /** The item's stream, told from whatever else the receiver plays. */
+    var stream = LoadedStream("")
+        private set
+
     // The receiver's last reported state, and when it arrived (elapsedRealtime ms).
     private var playerState = ""
     private var idleReason = ""
@@ -107,17 +111,16 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         pollLater()
     }
 
-    /**
-     * The receiver plays something another sender loaded on it since: its position and its end are
-     * not those of this phone's item.
-     */
-    var foreign = false
-        private set
+    /** The receiver plays something other than this phone's item: its position and its end are not the item's. */
+    val foreign: Boolean get() = stream.foreign
 
-    /** The item now loaded on the receiver (the phone's [MediaItem], with its PlaybackSource tag). */
-    fun setItem(item: MediaItem, liveRewindMs: Long = 0L) {
+    /** Another sender has loaded something over this phone's item: it is not this phone's to replace or to stop. */
+    val taken: Boolean get() = stream.taken
+
+    /** The item now loaded on the receiver (the phone's [MediaItem], with its PlaybackSource tag) as [stream]. */
+    fun setItem(item: MediaItem, stream: LoadedStream, liveRewindMs: Long = 0L) {
         this.item = item
-        foreign = false
+        this.stream = stream
         pendingRewindMs = liveRewindMs
         playerState = "BUFFERING"
         idleReason = ""
@@ -135,6 +138,7 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         handler.removeCallbacks(poller)
         session = null
         item = null
+        stream = LoadedStream("")
         pendingRewindMs = 0
         playerState = ""
         invalidateState()
@@ -142,18 +146,18 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
 
     /** A MEDIA_STATUS entry from the receiver; an empty object when nothing is loaded. */
     fun onStatus(status: JSONObject) {
-        status.optJSONObject("media")?.let { media ->
-            // By the stream's address without its query, the stream's access token, which a receiver
-            // may leave out of its status.
-            val playing = media.optString("contentId").substringBefore('?')
-            val own = item?.localConfiguration?.uri?.toString().orEmpty().substringBefore('?')
-            if (playing.isNotEmpty() && own.isNotEmpty()) foreign = playing != own
+        val media = status.optJSONObject("media")
+        val extended = status.optJSONObject("extendedStatus")
+        // What it loads over something else is named in the extended status, and nowhere else until it
+        // plays: never, should it fail to.
+        (extended?.optJSONObject("media") ?: media)?.let { stream.onNamed(it.optString("contentId")) }
+        if (media != null) {
             live = media.optString("streamType") == "LIVE"
             duration = media.optDouble("duration", 0.0).takeIf { it.isFinite() && it > 0 } ?: 0.0
         }
         // While it loads an item the receiver says IDLE (INTERRUPTED when another was playing) and
         // gives the loading away in its extended status only (seen on a Chromecast with Google TV).
-        val loading = status.optJSONObject("extendedStatus")?.optString("playerState") == "LOADING"
+        val loading = extended?.optString("playerState") == "LOADING"
         playerState = status.optString("playerState").let { if (it == "IDLE" && loading) "LOADING" else it }
         idleReason = status.optString("idleReason")
         var start = times.start
@@ -166,7 +170,8 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         }
         times = ReceiverTimes(status.optDouble("currentTime", times.time), start, end)
         updatedAt = SystemClock.elapsedRealtime()
-        if (pendingRewindMs > 0 && live && playerState == "PLAYING" && times.windowMs > 0 && times.joinedLive) {
+        // Not on what another sender loaded, which is not to be moved.
+        if (pendingRewindMs > 0 && !foreign && live && playerState == "PLAYING" && times.windowMs > 0 && times.joinedLive) {
             val target = times.liveSeekTarget(times.windowMs - pendingRewindMs)
             pendingRewindMs = 0
             session?.seek(target)

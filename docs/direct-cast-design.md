@@ -150,6 +150,13 @@ As built (step 4), slightly simpler than first planned:
 - Recovery: the receiver handles its own errors (it reloads its cached request, reported as IDLE
   INTERRUPTED), so, as on the Play Services path, a stall of 30 s or a reported error makes the phone
   resolve a fresh stream and load it again, within the same retry budget.
+- Another sender: every sender on a receiver hears its statuses, which name what it plays (`media`) or loads
+  (`extendedStatus`, at first the only place when it comes over something else). Once the receiver has named a
+  stream of this phone's, or refused one, and names one this phone never loaded there, or had replaced by then,
+  that one is somebody else's: it is neither replaced by a recovery nor stopped with the session. The streams are
+  told apart by their address without its query, the access token, so the same channel or film cast by another
+  sender passes for this phone's own. The official receiver names what it plays in its own way: with it nothing is
+  told apart.
 - A dropped connection (an I/O error, not a stop on the TV) is rejoined: reconnect to the same device
   and join the receiver still running, at 1, 3, 6 and 10 s, then give up. Returning to the foreground no
   longer clears the state of a direct cast. Back on the root screen only backgrounds the app (Android

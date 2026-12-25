@@ -155,6 +155,10 @@ class CastPlayerController(
     private var directFailed = false
     private var directPositionMs = 0L
 
+    // The last stream loaded over the Play Services cast that is up, for a takeover of that cast by our own
+    // connection to know again whatever this phone had there.
+    private var castStream: LoadedStream? = null
+
     // An etincelle TV app driven by etincelle's own remote control, and its player for the UI.
     private var tvSession: TvRemoteSession? = null
     private val tvPlayer = TvRemotePlayer()
@@ -498,11 +502,11 @@ class CastPlayerController(
         // Re-entering the player while this exact stream is already running on a Chromecast: leave it
         // alone instead of reloading and restarting it from the original position. A "depuis le début"
         // restart carries an explicit rewind, so it must reload even on the same channel, and so must a
-        // stream that has ended there.
+        // stream that has ended there, or that another sender has loaded something over.
         val newSource = item.localConfiguration?.tag as? PlaybackSource
         val remoteState = _currentPlayer.value.playbackState
         // On a TV app, only once it has started it: until then nothing says it ever will.
-        if ((castingRemotely || (tvConnected && tvStarted)) &&
+        if (((castingRemotely && !directPlayer.taken) || (tvConnected && tvStarted)) &&
             sameContent(currentItem, item) &&
             remoteState != Player.STATE_IDLE && remoteState != Player.STATE_ENDED &&
             (newSource?.liveRewindOffsetMs ?: 0L) <= 0L && newSource?.fromStart != true
@@ -880,7 +884,8 @@ class CastPlayerController(
         }
         val freshItem = MediaItemFactory.create(fresh.copy(liveRewindOffsetMs = rewindMs))
         currentItem = freshItem
-        directPlayer.setItem(freshItem, if (fresh.isLive) rewindMs else 0L)
+        val stream = LoadedStream(streamAddress(freshItem), directPlayer.stream)
+        directPlayer.setItem(freshItem, stream, if (fresh.isLive) rewindMs else 0L)
         directPositionMs = if (fresh.isLive) 0L else positionMs.coerceAtLeast(0)
         val media = CastLoadData.media(appContext, freshItem, sessionProvider())
         // A live stream asks for a position past the DVR window so the receiver clamps to the edge (it
@@ -902,9 +907,16 @@ class CastPlayerController(
             // The phone stops once the TV has the stream, whichever load got it there.
             stopPhonePlayer()
         } else {
-            // The TV keeps what it had, and so does the session: picking the programme again retries it.
-            currentItem = previous
-            previous?.let { directPlayer.setItem(it) }
+            // Nothing of this phone's is waited for there any more: what else the TV names is another sender's.
+            stream.had = true
+            // The TV keeps what it had, and so does the session: picking the programme again retries it. Not
+            // when that is another sender's: nothing of this phone's is left there then.
+            if (!directPlayer.taken) {
+                currentItem = previous
+                previous?.let { directPlayer.setItem(it, LoadedStream(streamAddress(it), stream, had = true)) }
+                // Nothing changed there for it to say by itself what it plays, which may be another sender's.
+                session.requestStatus()
+            }
             if (!recovering) {
                 clearConnecting()
                 onError?.invoke(PLAYBACK_ERROR_MESSAGE)
@@ -923,6 +935,8 @@ class CastPlayerController(
             "PLAYING" -> setReceiverPlaying(true)
             "PAUSED" -> setReceiverPlaying(false)
         }
+        // What this phone was still waiting for will not play: another sender's programme came over it.
+        if (directPlayer.taken) clearConnecting()
         // The receiver cannot refresh its stream tokens itself: recover from here, as for Play Services,
         // and once per failure. It says the same again to every status asked for, and each would drop
         // the recovery under way and use up one of its attempts.
@@ -994,7 +1008,8 @@ class CastPlayerController(
         onPlaybackStopped?.invoke()
     }
 
-    // End the direct session, stopping the receiver unless [stopReceiver] is false; true when there was one.
+    // End the direct session, stopping the receiver unless [stopReceiver] is false, or it plays what another
+    // sender loaded over this phone's programme, which goes on; true when there was one.
     private fun stopDirect(stopReceiver: Boolean = true): Boolean {
         val rejoining = rejoinJob?.isActive == true
         rejoinJob?.cancel()
@@ -1003,7 +1018,7 @@ class CastPlayerController(
         // same, or it would stay the current one with nothing behind it.
         if (session == null && !rejoining) return false
         directSession = null
-        if (stopReceiver) session?.stop() else session?.close()
+        if (stopReceiver && !directPlayer.taken) session?.stop() else session?.close()
         leaveDirectPlayer()
         onSessionDisconnected()
         return true
@@ -1313,12 +1328,19 @@ class CastPlayerController(
         return Triple(source, player.currentPosition, player.duration)
     }
 
+    // The address a receiver names [item] by. None on the official one, which names what it plays in its own way.
+    private fun streamAddress(item: MediaItem): String =
+        if (receiverAppId == CastReceiver.OFFICIAL) "" else item.localConfiguration?.uri?.toString().orEmpty()
+
     // What [player] plays is [item], which this phone loaded, and not what another sender (a second
     // phone, a home automation) has put on the same Chromecast since: that one's position is not this
     // item's. By the stream's address without what follows it: its query is the access token of the
-    // stream, which a receiver may keep out of the status it sends to everyone on the network.
-    private fun playsOwn(player: Player, item: MediaItem): Boolean =
-        if (player === directPlayer) !directPlayer.foreign else player.currentMediaItem?.localConfiguration?.uri?.bare() == item.localConfiguration?.uri?.bare()
+    // stream, which a receiver may keep out of the status it sends to everyone on the network. Without an
+    // address to tell it by, nothing says that it is.
+    private fun playsOwn(player: Player, item: MediaItem): Boolean = when {
+        player === directPlayer -> streamAddress(item).isNotEmpty() && !directPlayer.foreign
+        else -> player.currentMediaItem?.localConfiguration?.uri?.bare() == item.localConfiguration?.uri?.bare()
+    }
 
     /**
      * False while a cast plays something this phone did not load: where it is says nothing of what the
@@ -1463,6 +1485,7 @@ class CastPlayerController(
             transferring = false
             transferFallbackJob?.cancel()
             castSessionId = session.sessionId
+            castStream = null
             swapTo(castPlayer, phonePositionMs(), localPlayer.playWhenReady)
             return
         }
@@ -1489,6 +1512,7 @@ class CastPlayerController(
         castRetryCount = 0
         clearDeferredStop()
         castSessionId = session.sessionId
+        castStream = null
         // Nothing loaded to move onto the new session: the cleanup above still applies (so a later
         // disconnect is not misread as a transfer with a stale session id), but there is no item to load.
         val item = currentItem ?: return
@@ -1616,7 +1640,7 @@ class CastPlayerController(
         runCatching { castPlayer.stop() }
         castSessionId = null
         markConnecting(device.name)
-        directPlayer.setItem(item)
+        directPlayer.setItem(item, LoadedStream(streamAddress(item), castStream, had = true))
         // Where the cast was when it was lost, until the receiver says where it is.
         directPositionMs = endingPosition.coerceAtLeast(0)
         _currentPlayer.value = directPlayer
@@ -1777,6 +1801,7 @@ class CastPlayerController(
         // A new item on the receiver: the last position it reported was the previous item's. Until it
         // reports one, it is where this load starts, so a load failing before it plays retries there.
         if (player === castPlayer) {
+            castStream = LoadedStream(streamAddress(item), castStream)
             receiverPositionMs = if (isLive) 0L else positionMs.coerceAtLeast(0)
             receiverRewindMs = (item.localConfiguration?.tag as? PlaybackSource)?.liveRewindOffsetMs ?: 0L
         }
@@ -1801,11 +1826,15 @@ class CastPlayerController(
         client.seek(MediaSeekOptions.Builder().setPosition(target.coerceAtLeast(0)).build())
     }
 
+    // [player] is still the one to load this phone's programme on again: not a player that is no longer current
+    // (e.g. the local player being torn down during a cast-out hand-off), where a recovery would reload the
+    // wrong, now-current one, nor a Chromecast on which another sender has loaded something since.
+    private fun isRecoverable(player: Player): Boolean =
+        player === _currentPlayer.value && !(player === directPlayer && directPlayer.taken)
+
     // [leftLiveWindow]: what the phone was playing is no longer in the stream's rewind window.
     private fun onPlaybackError(failedPlayer: Player, leftLiveWindow: Boolean = false) {
-        // Ignore an error from a player that is no longer current (e.g. the local player being torn
-        // down during a cast-out hand-off): recovering would reload the wrong, now-current player.
-        if (failedPlayer !== _currentPlayer.value) return
+        if (!isRecoverable(failedPlayer)) return
         // On the phone, a live programme watched behind the live point comes back at the same time of
         // day, as on the TV (see PlaybackRecovery): loaded again, a stream starts at its live point.
         if (failedPlayer === localPlayer) {
@@ -1868,13 +1897,13 @@ class CastPlayerController(
         reResolveJob = scope.launch {
             if (backoff > 0) delay(backoff)
             ensureActive()
-            if (target !== _currentPlayer.value || currentItem == null) return@launch
+            if (!isRecoverable(target) || currentItem == null) return@launch
             // Re-resolve a fresh stream URL + DRM token each try: the failure is usually a stale token
             // the receiver cannot refresh by itself, so reloading the same one on the receiver loops.
             val fresh = runCatching { resolver(source) }.getOrNull()
             ensureActive()
-            // Bail if a swap/stop superseded this stream while we were resolving.
-            if (target !== _currentPlayer.value || currentItem == null) return@launch
+            // Bail if a swap, a stop or another sender superseded this stream while we were resolving.
+            if (!isRecoverable(target) || currentItem == null) return@launch
             // On the phone, where playback is now: a seek made during the wait counts, as does a return
             // to the live point. Not for a stream that failed for having left its window, whose player
             // still stands outside it.

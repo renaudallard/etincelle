@@ -133,8 +133,12 @@ internal class DirectCastSession(
     suspend fun load(media: JSONObject, currentTime: Double?) {
         val request = JSONObject().put("type", "LOAD").put("media", media).put("autoplay", true)
         currentTime?.let { request.put("currentTime", it) }
-        val reply = requestMedia(request, LOAD_TIMEOUT_MS)
-        if (reply.optString("type") != "MEDIA_STATUS") throw IOException("load refused: ${reply.optString("type")}")
+        val answer = requestMedia(request, LOAD_TIMEOUT_MS).optString("type")
+        if (answer == "MEDIA_STATUS") return
+        // A status says what the receiver has instead, another load that came over this one maybe, for the
+        // caller to know whose that is before it acts on the refusal.
+        requestMedia(JSONObject().put("type", "GET_STATUS"), STATUS_TIMEOUT_MS)
+        throw IOException("load refused: $answer")
     }
 
     fun play() = mediaCommand(JSONObject().put("type", "PLAY"))
@@ -277,6 +281,7 @@ internal class DirectCastSession(
     private companion object {
         const val LAUNCH_TIMEOUT_MS = 20_000L
         const val LOAD_TIMEOUT_MS = 30_000L
+        const val STATUS_TIMEOUT_MS = 5_000L
         const val LAUNCH_ERROR_KEY = "launchError"
     }
 }
