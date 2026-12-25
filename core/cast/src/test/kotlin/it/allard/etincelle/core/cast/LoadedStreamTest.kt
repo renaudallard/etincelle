@@ -7,7 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Covers how a direct cast tells its own stream from what another sender loads over it. */
+/** Covers how a cast tells its own stream from what another sender loads over it. */
 class LoadedStreamTest {
 
     private val film = "https://cdn.example/film/manifest.mpd?token=a"

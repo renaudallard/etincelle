@@ -206,8 +206,14 @@ open class CastController(
         if (_state.value.connecting) _state.value = _state.value.copy(connecting = false)
     }
 
-    /** End the Cast session and stop the receiver (returns playback to the phone). */
-    open fun disconnect() = castContext.sessionManager.endCurrentSession(true)
+    /** End the Cast session and stop the receiver (returns playback to the phone), unless it is [castTaken]. */
+    open fun disconnect() = castContext.sessionManager.endCurrentSession(!castTaken)
+
+    /**
+     * Another sender has loaded something over this phone's programme on the Chromecast that plays it: it is
+     * not this phone's to replace or to stop.
+     */
+    protected open val castTaken: Boolean get() = false
 
     /**
      * Request an aggressive active scan while [enabled] (e.g. the cast picker is open). Mirrors what the

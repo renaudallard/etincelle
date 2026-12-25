@@ -643,9 +643,9 @@ durerait plus de vingt minutes.
   tout fonctionne comme d'habitude, la notification de lecture comprise ; si la connexion est coupée,
   etincelle se reconnecte sans interrompre la lecture. Ce qu'il a trouvé ainsi quitte la liste dès que le téléphone quitte ce
   réseau Wi-Fi.
-- Connecté ainsi par lui-même, ou après avoir repris la main à la suite d'une coupure Wi-Fi, etincelle laisse
-  tranquille ce qu'un **autre appareil** lance entre-temps sur le Chromecast : il n'y remet pas votre programme
-  et ne l'arrête pas. « Cet appareil » reprend alors le vôtre là où il en était.
+- Si un **autre appareil** lance autre chose sur le Chromecast, etincelle n'y touche pas : il ne remet pas votre
+  programme par-dessus, et « Cet appareil » reprend le vôtre sur le téléphone, là où il en était, sans arrêter le
+  Chromecast. Avec le récepteur Fubo officiel (expérimental), il ne sait pas distinguer les deux.
 - Côté Chromecast aussi, les contenus à la demande sont mis en mémoire tampon plus loin à l'avance. La
   diffusion s'appuie sur un récepteur Cast Widevine personnalisé, hébergé séparément :
   [etincelle_receiver](https://github.com/renaudallard/etincelle_receiver).

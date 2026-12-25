@@ -156,7 +156,8 @@ As built (step 4), slightly simpler than first planned:
   that one is somebody else's: it is neither replaced by a recovery nor stopped with the session. The streams are
   told apart by their address without its query, the access token, so the same channel or film cast by another
   sender passes for this phone's own. The official receiver names what it plays in its own way: with it nothing is
-  told apart.
+  told apart. On the Play Services path the same is read from the Cast library's `MediaStatus.mediaInfo`, filled
+  from either place.
 - The place of the phone's own programme (position, or time of day behind the live point, and whether it was
   paused) is noted up to each status, and stands while the receiver says nothing of it: loading, stopped on
   an error, or playing another sender's. Returning to the phone and recoveries start from it.
