@@ -155,8 +155,8 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
     /** Another sender has loaded something over this phone's item: it is not this phone's to replace or to stop. */
     val taken: Boolean get() = stream.taken
 
-    /** What the receiver had last is over there: played to its end, or stopped. */
-    val over: Boolean get() = playerState == "IDLE" && (idleReason == "FINISHED" || idleReason == "CANCELLED")
+    /** What this phone had there last is over: played to its end, or stopped. Not what was there before it. */
+    val over: Boolean get() = hasItem && playerState == "IDLE" && (idleReason == "FINISHED" || idleReason == "CANCELLED")
 
     /** It was given an item of this phone's, which may still be on its way to the receiver. */
     val hasItem: Boolean get() = item != null
