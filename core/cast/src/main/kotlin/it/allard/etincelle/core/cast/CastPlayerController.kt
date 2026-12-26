@@ -1548,6 +1548,8 @@ class CastPlayerController(
             return
         }
         directSession?.takeIf { directConnected }?.let { direct ->
+            // Its connection being made again, it cannot be told, nor says how loud it is.
+            if (!direct.up) return
             val next = ((castVolume ?: direct.volumeLevel) + if (up) VOLUME_STEP else -VOLUME_STEP).coerceIn(0.0, 1.0)
             castVolume = next
             direct.setVolume(next)
@@ -1578,6 +1580,7 @@ class CastPlayerController(
             return
         }
         directSession?.takeIf { directConnected }?.let { direct ->
+            if (!direct.up) return
             val muted = direct.muted
             direct.setMuted(!muted)
             publishVolume(if (!muted) 0f else (castVolume ?: direct.volumeLevel).toFloat())
