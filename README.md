@@ -642,7 +642,8 @@ durerait plus de vingt minutes.
   prouver qu'il est un appareil Cast authentique (certificat signé par Google, et non révoqué), puis
   tout fonctionne comme d'habitude, la notification de lecture comprise ; si la connexion est coupée,
   etincelle se reconnecte sans interrompre la lecture. Ce qu'il a trouvé ainsi quitte la liste dès que le téléphone quitte ce
-  réseau Wi-Fi.
+  réseau Wi-Fi. Un Chromecast où le récepteur d'etincelle ne peut pas démarrer y figure aussi : le choisir affiche
+  « Connexion au Chromecast impossible ».
 - Si un **autre appareil** lance autre chose sur le Chromecast, etincelle n'y touche pas : il ne remet pas votre
   programme par-dessus, et « Cet appareil » reprend le vôtre sur le téléphone, là où il en était, sans arrêter le
   Chromecast. Avec le récepteur Fubo officiel (expérimental), il ne sait pas distinguer les deux.

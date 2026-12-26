@@ -360,7 +360,7 @@ open class CastController(
             refreshDevices()
         }
         if (network == null) return@withLock
-        val found = withContext(Dispatchers.IO) { CastScanner.scan(receiverAppId, network) }
+        val found = withContext(Dispatchers.IO) { CastScanner.scan(network) }
         val foundIds = found.map { it.id }.toSet()
         for (entry in scannedDevices.values) if (entry.device.id !in foundIds) entry.missed++
         scannedDevices.values.removeAll { it.missed >= MAX_MISSED_SCANS }

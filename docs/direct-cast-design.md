@@ -49,20 +49,22 @@ SEEK, STOP and status requests on the standard media namespace from any sender.
 
 - On the existing idle rediscovery tick (every 12 s, foreground only, not casting) send one query
   from a fresh IPv4 socket bound to port 0, to `224.0.0.251:5353`, for the PTR records of
-  `_googlecast._tcp.local` and `_<appId>._sub._googlecast._tcp.local`. Read answers for 1.5 s, then
-  close the socket.
+  `_googlecast._tcp.local`. Read answers for 1.5 s, then close the socket.
 - The socket is bound to the Wi-Fi network (`ConnectivityManager`, `Network.bindSocket`), so the
   query never goes out over mobile data.
 - Parse PTR, SRV (port), TXT (`id`, `fn` name, `md` model, `ca` capabilities) and A (address).
-  Only devices advertising the receiver's subtype are kept, as with Play Services' filter.
+  A device whose `ca` says it has no screen (its first bit is 0), a speaker or a group of them, is left
+  out. Whether one can run the receiver is only known once it is asked to. The receiver's subtype
+  (`_<appId>._sub._googlecast._tcp.local`) told that before, but Chromecasts leave it out of such an
+  answer now (seen on jardin with firmware 3.74 and on a Google TV Streamer, 2026-12-25).
 - A device not seen for three rounds (about 40 s) is dropped.
 - No multicast lock and no new permission: the answers are unicast.
-- The parser is a pure function, unit-tested with the packets captured from jardin.
+- The parser is a pure function, unit-tested with answers built as jardin's are.
 
 Picker merge in `CastController`: a device is listed once. The Play Services route wins when it has
 the same device (matched by the Cast device id, from the TXT `id` and from `CastDevice.deviceId` in
-the route extras; to be checked on hardware, with the name plus address as fallback). Direct
-devices get a route id prefixed `direct:` so `connectTo` knows which path to take.
+the route extras, equal on jardin and on a Google TV Streamer, with the name plus address as fallback).
+Direct devices get a route id prefixed `direct:` so `connectTo` knows which path to take.
 
 ## 2. Protocol: `CastChannel`
 
@@ -179,7 +181,7 @@ As built (step 4), slightly simpler than first planned:
 
 ## 6. Testing
 
-Unit tests: mDNS parsing (captured jardin packets, plus truncated and looping packets), Cast message
+Unit tests: mDNS parsing (answers built as jardin's are, truncated and looping packets), Cast message
 framing (round trip, oversized and short frames), MEDIA_STATUS to player state and live timeline
 mapping, customData built identically for both paths.
 
@@ -212,7 +214,6 @@ Estimated size: about 1,200 lines of Kotlin plus tests, mostly in `core:cast`.
   2-day TLS certificate).
 - On a LAUNCH, newer firmware first sends LAUNCH_STATUS and a RECEIVER_STATUS without the app; the
   session waits for the status that lists it. The app's transport id equals its session id.
-- Matching a direct device with its Play Services route by id needs checking on hardware.
 - The receiver's live time is not epoch-based: `liveSeekableRange` runs from about 0 to the 4 h window
   length and both ends move forward together; playing sits about 1.5 s behind its end. The window's
   wall-clock start is therefore estimated from the phone's clock (the edge being now), which places

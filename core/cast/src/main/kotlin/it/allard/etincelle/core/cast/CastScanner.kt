@@ -4,6 +4,7 @@
 package it.allard.etincelle.core.cast
 
 import android.net.Network
+import com.google.android.gms.cast.CastDevice as PlayServicesCastDevice
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -25,13 +26,14 @@ internal object CastScanner {
     private const val RECEIVE_TIMEOUT_MS = 300
     private const val MAX_PACKET = 9_000
     private const val MAX_RECORDS = 2_048
+    private const val SERVICE = "_googlecast._tcp.local"
 
     /**
-     * Asks the network for Chromecasts that can run [appId] and returns those that answer. Blocking for
-     * about [LISTEN_MS]; never throws. [network] is the Wi-Fi network to ask on; null asks on the default.
+     * Asks the network for Chromecasts and returns those that answer. Blocking for about [LISTEN_MS];
+     * never throws. [network] is the Wi-Fi network to ask on; null asks on the default.
      */
-    fun scan(appId: String, network: Network?): List<DirectCastDevice> {
-        val query = Mdns.query(listOf("_googlecast._tcp.local", subtype(appId)))
+    fun scan(network: Network?): List<DirectCastDevice> {
+        val query = Mdns.query(listOf(SERVICE))
         val records = ArrayList<MdnsRecord>()
         runCatching {
             DatagramSocket(InetSocketAddress(InetAddress.getByAddress(byteArrayOf(0, 0, 0, 0)), 0)).use { socket ->
@@ -54,29 +56,29 @@ internal object CastScanner {
                 }
             }
         }
-        return devicesFrom(records, appId)
+        return devicesFrom(records)
     }
 
     /**
-     * The devices described by [records]: an instance listed under [appId]'s subtype, with its SRV
-     * (port and host), its TXT (`id`, `fn` name) and the A record of that host. Answers often spread
-     * these over several packets, so [records] holds everything received during one scan.
+     * The devices described by [records]: an instance of the Cast service, with its SRV (port and host),
+     * its TXT (`id`, `fn` name, `ca` capabilities) and the A record of that host. Answers often spread
+     * these over several packets, so [records] holds everything received during one scan. A device that
+     * says it has no screen, a speaker or a group of them, is left out. Whether one can run the receiver is
+     * only known once it is asked to: Chromecasts no longer list themselves under the receiver's subtype.
      */
-    fun devicesFrom(records: List<MdnsRecord>, appId: String): List<DirectCastDevice> {
-        val subtype = subtype(appId)
-        val instances = records.filterIsInstance<PtrRecord>().filter { it.name == subtype }.map { it.target }.distinct()
+    fun devicesFrom(records: List<MdnsRecord>): List<DirectCastDevice> {
+        val instances = records.filterIsInstance<PtrRecord>().filter { it.name == SERVICE }.map { it.target }.distinct()
         val srv = records.filterIsInstance<SrvRecord>().associateBy { it.name }
         val txt = records.filterIsInstance<TxtRecord>().associateBy { it.name }
         val addresses = records.filterIsInstance<ARecord>().associate { it.name to it.address }
         return instances.mapNotNull { instance ->
             val service = srv[instance] ?: return@mapNotNull null
             val entries = txt[instance]?.entries ?: return@mapNotNull null
+            if (entries["ca"]?.toIntOrNull()?.and(PlayServicesCastDevice.CAPABILITY_VIDEO_OUT) == 0) return@mapNotNull null
             val id = entries["id"]?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val host = addresses[service.target] ?: return@mapNotNull null
             val name = entries["fn"]?.takeIf { it.isNotEmpty() } ?: entries["md"]?.takeIf { it.isNotEmpty() } ?: id
             DirectCastDevice(id, name, host, service.port)
         }.distinctBy { it.id }
     }
-
-    private fun subtype(appId: String) = "_${appId.lowercase()}._sub._googlecast._tcp.local"
 }

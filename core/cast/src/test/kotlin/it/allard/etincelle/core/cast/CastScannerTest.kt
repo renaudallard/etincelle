@@ -12,7 +12,7 @@ import java.io.ByteArrayOutputStream
 /** Covers the mDNS query, the answer parser and how Chromecasts are assembled from the answers. */
 class CastScannerTest {
 
-    private val appId = "9527437F"
+    private val service = "_googlecast._tcp.local"
     private val instance = "Chromecast-abc._googlecast._tcp.local"
     private val host = "abc.local"
 
@@ -63,49 +63,64 @@ class CastScannerTest {
         }
     }
 
-    // The answer to the plain service query: PTR plus the instance's TXT, SRV and A records.
-    private fun serviceAnswer(ttl: Long = 120) = Message().apply {
-        record("_googlecast._tcp.local", 12, Message.name(instance))
-        record(instance, 16, Message.txt("id=abc", "md=Chromecast", "fn=jardin", "rs="), ttl)
+    private val jardin = DirectCastDevice("abc", "jardin", "10.0.0.5", 8009)
+
+    // A Chromecast's answer: PTR plus the instance's TXT, SRV and A records, as firmware 3.74 gives them.
+    private fun answer(capabilities: String = "ca=464901", ttl: Long = 120) = Message().apply {
+        record(service, 12, Message.name(instance))
+        record(instance, 16, Message.txt("id=abc", "md=Chromecast", "fn=jardin", capabilities, "rs="), ttl)
         record(instance, 33, Message.srv(8009, host), ttl)
         record(host, 1, byteArrayOf(10, 0, 0, 5), ttl)
     }.bytes()
 
-    // The answer to the receiver's subtype query; upper case, as Chromecasts write the app id.
-    private fun subtypeAnswer() = Message().apply {
-        record("_$appId._sub._googlecast._tcp.local", 12, Message.name(instance))
-    }.bytes()
-
-    private fun devices(vararg packets: ByteArray) = CastScanner.devicesFrom(packets.flatMap { Mdns.parse(it) }, appId)
+    private fun devices(vararg packets: ByteArray) = CastScanner.devicesFrom(packets.flatMap { Mdns.parse(it) })
 
     @Test
     fun aDeviceIsAssembledFromSeveralPackets() {
-        assertEquals(listOf(DirectCastDevice("abc", "jardin", "10.0.0.5", 8009)), devices(serviceAnswer(), subtypeAnswer()))
+        val listed = Message().apply { record(service, 12, Message.name(instance)) }.bytes()
+        val described = Message().apply {
+            record(instance, 16, Message.txt("id=abc", "fn=jardin", "ca=464901"))
+            record(instance, 33, Message.srv(8009, host))
+        }.bytes()
+        val addressed = Message().apply { record(host, 1, byteArrayOf(10, 0, 0, 5)) }.bytes()
+        assertEquals(listOf(jardin), devices(described, addressed, listed))
+        assertTrue(devices(described, addressed).isEmpty())
     }
 
     @Test
-    fun aDeviceThatCannotRunTheReceiverIsLeftOut() {
-        assertTrue(devices(serviceAnswer()).isEmpty())
+    fun aDeviceAnsweringTwiceIsListedOnce() {
+        assertEquals(listOf(jardin), devices(answer(), answer()))
+    }
+
+    @Test
+    fun aDeviceWithoutAScreenIsLeftOut() {
+        // A speaker, then a group of them.
+        for (capabilities in listOf("ca=2052", "ca=2084")) assertTrue(capabilities, devices(answer(capabilities)).isEmpty())
+    }
+
+    @Test
+    fun aDeviceNotSayingWhetherItHasAScreenIsListed() {
+        for (capabilities in listOf("st=0", "ca", "ca=", "ca=none")) assertEquals(capabilities, listOf(jardin), devices(answer(capabilities)))
     }
 
     @Test
     fun aDeviceWhoseRecordsWereWithdrawnIsLeftOut() {
-        assertTrue(devices(serviceAnswer(ttl = 0), subtypeAnswer()).isEmpty())
+        assertTrue(devices(answer(ttl = 0)).isEmpty())
     }
 
     @Test
     fun compressedNamesAreFollowed() {
         val message = Message()
         val instanceAt = message.offset
-        message.record("_$appId._sub._googlecast._tcp.local", 12, Message.name(instance))
+        message.record(service, 12, Message.name(instance))
         // The PTR's data (the instance name) starts 10 bytes past the record's own name; later records
         // name the instance by pointing back to it.
-        val dataAt = instanceAt + Message.name("_$appId._sub._googlecast._tcp.local").size + 10
+        val dataAt = instanceAt + Message.name(service).size + 10
         val pointer = byteArrayOf((0xC0 or (dataAt shr 8)).toByte(), dataAt.toByte())
         message.record(pointer, 16, Message.txt("id=abc", "fn=jardin"))
         message.record(pointer, 33, Message.srv(8009, host))
         message.record(host, 1, byteArrayOf(10, 0, 0, 5))
-        assertEquals(listOf(DirectCastDevice("abc", "jardin", "10.0.0.5", 8009)), devices(message.bytes()))
+        assertEquals(listOf(jardin), devices(message.bytes()))
     }
 
     @Test
@@ -119,7 +134,7 @@ class CastScannerTest {
 
     @Test
     fun aTruncatedPacketYieldsNoRecords() {
-        val packet = serviceAnswer()
+        val packet = answer()
         for (cut in listOf(5, 20, packet.size / 2, packet.size - 1)) {
             assertTrue("cut at $cut", Mdns.parse(packet, cut).isEmpty())
         }
