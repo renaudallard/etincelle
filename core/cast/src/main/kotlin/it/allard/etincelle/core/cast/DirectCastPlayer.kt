@@ -412,12 +412,12 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
 internal data class CastPlace(val positionMs: Long = 0L, val liveAtMs: Long? = null, val playing: Boolean = true)
 
 /**
- * How far behind its live point a receiver is: [ms] when last seen and, if that was in pause, at [pausedAt]
- * (elapsedRealtime ms), further with the clock since.
+ * How far behind its live point a receiver is: [ms] when last seen and, if it stood still then, in pause or
+ * loading, at [stillAt] (elapsedRealtime ms), further with the clock since.
  */
-internal data class ReceiverRewind(private val ms: Long = 0L, private val pausedAt: Long? = null) {
+internal data class ReceiverRewind(private val ms: Long = 0L, private val stillAt: Long? = null) {
     /** How far behind it is at [now] (elapsedRealtime ms). */
-    fun at(now: Long): Long = if (pausedAt == null) ms else ms + now - pausedAt
+    fun at(now: Long): Long = if (stillAt == null) ms else ms + now - stillAt
 }
 
 /**

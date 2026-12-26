@@ -416,6 +416,10 @@ class CastPlayerController(
         if (state == MediaStatus.PLAYER_STATE_IDLE || state == MediaStatus.PLAYER_STATE_UNKNOWN) return
         client.approximateStreamPosition.takeIf { it > 0 }?.let { receiverPositionMs = it }
         client.mediaStatus?.let { status ->
+            // Without its range nothing says how far behind it is: no further than when it started to play.
+            if (status.liveSeekableRange == null && state == MediaStatus.PLAYER_STATE_PLAYING) {
+                receiverRewind = ReceiverRewind(receiverRewind.at(SystemClock.elapsedRealtime()))
+            }
             status.liveSeekableRange?.let { range ->
                 // Not while the receiver stands at the start of its window, where a stream being loaded
                 // plays for a moment before it joins the live point: read as a rewind, that is the whole
@@ -1676,7 +1680,7 @@ class CastPlayerController(
         // Nothing loaded to move onto the new session: the cleanup above still applies (so a later
         // disconnect is not misread as a transfer with a stale session id), but there is no item to load.
         val item = currentItem ?: return
-        loadResolved(castPlayer, item, position, playWhenReady, rewind)
+        loadResolved(castPlayer, item, position, playWhenReady, timeOfDay(rewind))
     }
 
     override fun onSessionEndingInternal(session: CastSession) {
@@ -1821,23 +1825,24 @@ class CastPlayerController(
             from === directPlayer -> directRewindMs()
             else -> LivePlayback.castRewindOffsetMs(from, liveWindow)
         }
-        loadResolved(target, item, fromPosition, fromPlayWhenReady, castRewindMs)
+        loadResolved(target, item, fromPosition, fromPlayWhenReady, timeOfDay(castRewindMs))
         deferStop(from, target)
     }
 
-    // Load [item] on [target] at [fromPosition] (a live stream clamps to the edge), re-resolving for
-    // a fresh token/URL first when possible. Shared by player swaps and Chromecast->Chromecast moves.
+    // Load [item] on [target] at [fromPosition] (a live stream clamps to the edge, or goes back to
+    // [castLiveAtMs] on a Chromecast), re-resolving for a fresh token/URL first when possible. Shared by
+    // player swaps and Chromecast->Chromecast moves.
     private fun loadResolved(
         target: Player,
         item: MediaItem,
         fromPosition: Long,
         fromPlayWhenReady: Boolean,
-        castRewindMs: Long = 0L,
+        castLiveAtMs: Long? = null,
     ) {
         val source = item.localConfiguration?.tag as? PlaybackSource
         val position = if (source?.isLive == true) 0 else fromPosition
         if (target === localPlayer) handoffPlace = CastPlace(position, localLiveAtMs, fromPlayWhenReady || heldForMove)
-        if (target === castPlayer) lastCastPlace = CastPlace(position, timeOfDay(castRewindMs), fromPlayWhenReady)
+        if (target === castPlayer) lastCastPlace = CastPlace(position, castLiveAtMs, fromPlayWhenReady)
         val resolver = reResolve
         if (source != null && resolver != null) {
             reResolveJob = scope.launch {
@@ -1858,7 +1863,7 @@ class CastPlayerController(
                         if (backoff > 0) delay(backoff)
                         ensureActive()
                         if (target !== _currentPlayer.value || currentItem == null) return@launch
-                        loadResolved(target, item, fromPosition, fromPlayWhenReady, castRewindMs)
+                        loadResolved(target, item, fromPosition, fromPlayWhenReady, castLiveAtMs)
                         return@launch
                     }
                     // Out of attempts: cut the source kept alive for the hand-off so it stops decoding
@@ -1875,7 +1880,7 @@ class CastPlayerController(
                 // Carry the live rewind (if any) onto the fresh source so the receiver's customData
                 // tells it where to resume.
                 val freshItem = if (fresh != null) {
-                    MediaItemFactory.create(fresh.copy(liveRewindOffsetMs = castRewindMs))
+                    MediaItemFactory.create(fresh.copy(liveRewindOffsetMs = rewindFrom(castLiveAtMs)))
                 } else {
                     item
                 }
@@ -1958,7 +1963,7 @@ class CastPlayerController(
             castStream = LoadedStream(streamAddress(item), castStream)
             receiverPositionMs = if (isLive) 0L else positionMs.coerceAtLeast(0)
             val rewindMs = (item.localConfiguration?.tag as? PlaybackSource)?.liveRewindOffsetMs ?: 0L
-            receiverRewind = ReceiverRewind(rewindMs)
+            receiverRewind = ReceiverRewind(rewindMs, SystemClock.elapsedRealtime().takeIf { rewindMs > 0 })
             lastCastPlace = CastPlace(receiverPositionMs, timeOfDay(rewindMs))
         }
         // CastPlayer loads live DASH at the start of the receiver's DVR window (currentTime=0); ask
@@ -2046,14 +2051,14 @@ class CastPlayerController(
             target === directPlayer -> directPlayer.place().positionMs
             else -> castPlace().positionMs
         }.coerceAtLeast(0)
-        // Capture the live rewind from the failing player before re-resolving so recovery resumes the
-        // viewer's position on the receiver instead of snapping to the live edge (0 if not applicable
-        // or its timeline is already gone).
-        val rewind = when {
-            !source.isLive || target === localPlayer -> 0L
-            target === castPlayer -> castPlace().liveAtMs?.let(::rewindFrom) ?: 0L
-            target === directPlayer -> directRewindMs()
-            else -> LivePlayback.castRewindOffsetMs(target, liveWindow)
+        // The time of day a live programme is at, taken from the failing player before re-resolving so
+        // recovery resumes the viewer's position on the receiver instead of snapping to the live edge
+        // (null if not applicable or its timeline is already gone).
+        val liveAt = when {
+            !source.isLive || target === localPlayer -> null
+            target === castPlayer -> castPlace().liveAtMs
+            target === directPlayer -> directPlayer.place().liveAtMs
+            else -> timeOfDay(LivePlayback.castRewindOffsetMs(target, liveWindow))
         }
         reResolveJob?.cancel()
         reResolveJob = scope.launch {
@@ -2080,6 +2085,7 @@ class CastPlayerController(
                 onPlaybackError(target)
                 return@launch
             }
+            val rewind = rewindFrom(liveAt)
             val freshItem = MediaItemFactory.create(fresh.copy(liveRewindOffsetMs = rewind))
             val direct = directSession
             if (target === directPlayer && direct != null) {

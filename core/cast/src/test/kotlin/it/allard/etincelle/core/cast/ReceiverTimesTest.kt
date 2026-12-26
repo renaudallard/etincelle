@@ -106,9 +106,9 @@ class ReceiverTimesTest {
     }
 
     @Test
-    fun aReceiverFallsFurtherBehindInPauseOnly() {
+    fun aReceiverFallsFurtherBehindWhileItStandsStill() {
         assertEquals(2_000L, ReceiverRewind(2_000).at(90_000))
-        assertEquals(62_000L, ReceiverRewind(2_000, pausedAt = 30_000).at(90_000))
+        assertEquals(62_000L, ReceiverRewind(2_000, stillAt = 30_000).at(90_000))
     }
 
     private companion object {
