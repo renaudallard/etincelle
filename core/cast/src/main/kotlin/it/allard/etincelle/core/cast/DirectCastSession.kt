@@ -141,11 +141,12 @@ internal class DirectCastSession(
         throw IOException("load refused: $answer")
     }
 
-    fun play() = mediaCommand(JSONObject().put("type", "PLAY"))
+    // Each calls [onAnswer] once the receiver has it, or has not said so in time: never when the connection is lost before.
+    fun play(onAnswer: () -> Unit) = mediaCommand(JSONObject().put("type", "PLAY"), onAnswer)
 
-    fun pause() = mediaCommand(JSONObject().put("type", "PAUSE"))
+    fun pause(onAnswer: () -> Unit) = mediaCommand(JSONObject().put("type", "PAUSE"), onAnswer)
 
-    fun seek(seconds: Double) = mediaCommand(JSONObject().put("type", "SEEK").put("currentTime", seconds))
+    fun seek(seconds: Double, onAnswer: () -> Unit) = mediaCommand(JSONObject().put("type", "SEEK").put("currentTime", seconds), onAnswer)
 
     fun setVolume(level: Double) = receiverCommand(JSONObject().put("type", "SET_VOLUME").put("volume", JSONObject().put("level", level)))
 
@@ -185,8 +186,9 @@ internal class DirectCastSession(
         scope.cancel()
     }
 
-    private fun mediaCommand(command: JSONObject) {
-        val id = mediaSessionId ?: return
+    private fun mediaCommand(command: JSONObject, onAnswer: () -> Unit) {
+        // Nothing is loaded there to act on: nothing to wait for either.
+        val id = mediaSessionId ?: return onAnswer()
         scope.launch {
             val answer = try {
                 requestMedia(command.put("mediaSessionId", id), ANSWER_TIMEOUT_MS)
@@ -194,6 +196,7 @@ internal class DirectCastSession(
                 if (ended) return@launch
                 null
             }
+            onAnswer()
             // Refused, and shown here as taken: a status says what the receiver does instead.
             if (answer?.optString("type") != "MEDIA_STATUS") requestStatus()
         }
@@ -217,6 +220,8 @@ internal class DirectCastSession(
         try {
             request.put("requestId", id)
             if (channel?.send(CastChannel.NS_MEDIA, request.toString(), source = senderId, destination = transport) != true) {
+                // Lost already, which was still to be told: before the caller takes this for a refusal.
+                end(IOException("connection lost"))
                 throw IOException("connection lost")
             }
             // An IOException, as for a lost connection: a timeout of its own kind would pass for the

@@ -171,6 +171,11 @@ As built (step 4), slightly simpler than first planned:
   another sender's before. Returning to the foreground no longer clears the state of a direct cast. Back on the
   root screen only backgrounds the app (Android 12 and later), so the session survives it; a killed process does
   not (not a goal).
+- What is asked while the connection is down is done once it is made again. A PLAY, PAUSE or SEEK stands until the
+  receiver has answered it, by the number of its request, or for 30 s on a connection that stays up: the last play
+  or pause and the last seek left without an answer are sent again on the next connection, when the receiver has
+  named this phone's stream and says where it is. Over Play Services all this only holds once its session is lost
+  and taken over: what is asked while it is suspended is lost if it resumes.
 - A command the receiver refuses (INVALID_REQUEST, INVALID_PLAYER_STATE) is shown as taken until then: a status is
   asked for, which puts back what the receiver does.
 

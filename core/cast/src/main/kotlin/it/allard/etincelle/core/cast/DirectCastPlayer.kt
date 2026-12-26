@@ -68,6 +68,13 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
     // ReceiverTimes.joinedLive). Until then it stands at the start of the window, hours back.
     private var joined = false
 
+    // What the viewer last asked of the receiver, until it has answered: the connection may be lost before, or
+    // be so already without it showing, and it is asked again over the next one (see askAgain).
+    private var askedPlaying: Boolean? = null
+    private var askedPlace: CastPlace? = null
+    private var commands = 0
+    private var reattached = false
+
     private val handler = Handler(Looper.getMainLooper())
 
     // A live window moves with the clock: its state is refreshed every second while someone may look at
@@ -121,6 +128,8 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         // more: something else may have been loaded over it at any time since.
         lastPlace = placeAt(updatedAt) ?: lastPlace
         named = false
+        joined = false
+        reattached = item != null
         tickIfLive()
         pollLater()
     }
@@ -162,6 +171,8 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         this.stream = stream
         lastPlace = place
         named = false
+        reattached = false
+        forgetAsked()
         pendingRewindMs = liveRewindMs
         joined = false
         playerState = "BUFFERING"
@@ -183,6 +194,7 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         stream = LoadedStream("")
         lastPlace = CastPlace()
         named = false
+        forgetAsked()
         pendingRewindMs = 0
         playerState = ""
         invalidateState()
@@ -223,11 +235,16 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         // Loaded again, as the receiver does by itself after an error, it is to join its live point anew.
         if (loading) joined = false else if (own && live && times.windowMs > 0 && times.joinedLive) joined = true
         // Not on what another sender loaded, which is not to be moved.
-        if (pendingRewindMs > 0 && own && joined && playerState == "PLAYING") {
+        val rewinds = pendingRewindMs > 0 && own && joined && playerState == "PLAYING"
+        if (reattached && own && placed && (joined || !live)) {
+            reattached = false
+            askAgain()
+        }
+        // After what is asked again, which would hold this too.
+        if (rewinds) {
             val target = times.liveSeekTarget(times.windowMs - pendingRewindMs)
             pendingRewindMs = 0
-            session?.seek(target)
-            times = times.copy(time = target)
+            askSeek(target)
         }
         tickIfLive()
         pollLater()
@@ -276,24 +293,24 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-        val session = session ?: return Futures.immediateVoidFuture()
-        // Show the change at once (the receiver confirms in its next status).
-        freeze()
-        if (playWhenReady) {
-            session.play()
-            playerState = "PLAYING"
-        } else {
-            session.pause()
-            playerState = "PAUSED"
-        }
-        // Counts too while the receiver, loading the item, does not say where it is; so does a seek.
-        if (!foreign) lastPlace = lastPlace.copy(playing = playWhenReady)
-        pollLater()
+        // Without a session, one lost over Play Services is being taken back: asked once it is.
+        if (item != null) askPlaying(playWhenReady)
         return Futures.immediateVoidFuture()
     }
 
+    private fun askPlaying(playing: Boolean) {
+        // Show the change at once (the receiver confirms in its next status).
+        freeze()
+        askedPlaying = playing
+        if (playing) session?.play(answered()) else session?.pause(answered())
+        playerState = if (playing) "PLAYING" else "PAUSED"
+        // Counts too while the receiver, loading the item, does not say where it is; so does a seek.
+        if (!foreign) lastPlace = lastPlace.copy(playing = playing)
+        pollLater()
+    }
+
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
-        val session = session ?: return Futures.immediateVoidFuture()
+        if (session == null) return Futures.immediateVoidFuture()
         freeze()
         // Where the viewer chose to go, not back to the rewind the cast was started with, should that
         // still wait for the receiver to play.
@@ -306,10 +323,39 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
             positionMs == C.TIME_UNSET -> 0.0
             else -> positionMs / 1000.0
         }
-        session.seek(target)
-        times = times.copy(time = target)
-        if (!foreign && !live) lastPlace = lastPlace.copy(positionMs = (target * 1000).toLong())
+        askSeek(target)
         return Futures.immediateVoidFuture()
+    }
+
+    // [target] in the receiver's seconds.
+    private fun askSeek(target: Double) {
+        times = times.copy(time = target)
+        // None is the start of what is on demand, or the live point.
+        askedPlace = times.place(live, playing = true, System.currentTimeMillis()) ?: CastPlace()
+        session?.seek(target, answered())
+        if (!foreign && !live) lastPlace = lastPlace.copy(positionMs = (target * 1000).toLong())
+    }
+
+    // The answer to the last command says that the receiver had them all: they go in order. Not on a connection
+    // made again before it has said what it plays: there is nothing to act on for it until then.
+    private fun answered(): () -> Unit {
+        val command = ++commands
+        return { if (command == commands && !reattached) forgetAsked() }
+    }
+
+    private fun forgetAsked() {
+        askedPlaying = null
+        askedPlace = null
+    }
+
+    // Asks the receiver again, over a connection made again, for what it did not answer over the one before.
+    private fun askAgain() {
+        askedPlace?.let { place ->
+            // A live stream by its time of day: the receiver counts its seconds anew if it had to load it again.
+            val rewindMs = place.liveAtMs?.let { System.currentTimeMillis() - it } ?: 0L
+            askSeek(if (live) times.liveSeekTarget(times.windowMs - rewindMs) else place.positionMs / 1000.0)
+        }
+        askedPlaying?.let(::askPlaying)
     }
 
     override fun handleRelease(): ListenableFuture<*> {
