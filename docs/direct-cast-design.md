@@ -195,12 +195,14 @@ As built (step 4), slightly simpler than first planned:
   receiver. Nor may a STOP it does not answer within 5 s, on a connection that died without showing it yet. If this
   phone has loaded something there, it is then stopped later over a connection of its own, tried every 3 s for two
   minutes, unless it names another sender's stream by then or this phone casts to it again. With the official
-  receiver another sender's is told by its media session number, once it has answered a load of the app's own
-  connection, and it is left alone otherwise, as after a cast over Play Services; one closed and started again by
-  another sender since then counts from 1 again, and may be stopped. The same programme cast by another phone in
-  those two minutes is not told apart, and is stopped. A suspended Play Services session ends the same way, but not
-  when another Play Services device is picked. Over Play Services the app is not told whether its commands arrive:
-  what is asked on a session whose connection is dead without it having noticed is lost, the end of the cast too.
+  receiver another sender's is told by its media session number, the one of the last status the app's own connection
+  had, and it is left alone without one: a cast over Play Services ended before it was taken over, or a load whose
+  connection went before the answer. What another sender loaded before that status is not told apart then, and is
+  stopped, as may be what one loads on a receiver closed and started again since, which counts from 1 again. The
+  same programme cast by another phone in those two minutes is not told apart, and is stopped. A suspended Play
+  Services session ends the same way, but not when another Play Services device is picked. Over Play Services the app
+  is not told whether its commands arrive: what is asked on a session whose connection is dead without it having
+  noticed is lost, the end of the cast too.
 - A command the receiver refuses (INVALID_REQUEST, INVALID_PLAYER_STATE) is shown as taken until then: a status is
   asked for, which puts back what the receiver does.
 
