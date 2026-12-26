@@ -167,10 +167,9 @@ As built (step 4), slightly simpler than first planned:
 - A dropped connection (an I/O error, not a stop on the TV) is rejoined: reconnect to the same device and join the
   receiver still running, at 1, 3, 6 and 10 s, then give up. An error or a stall there only counts once the
   receiver has named a stream of this phone's again, where they can be told apart: while one hangs it answers
-  nothing, and that one may be another sender's. "Cet appareil" then stops it, unless the receiver had named
-  another sender's before. Returning to the foreground no longer clears the state of a direct cast. Back on the
-  root screen only backgrounds the app (Android 12 and later), so the session survives it; a killed process does
-  not (not a goal).
+  nothing, and that one may be another sender's. Returning to the foreground no longer clears the state of a direct
+  cast. Back on the root screen only backgrounds the app (Android 12 and later), so the session survives it; a
+  killed process does not (not a goal).
 - What is asked while the connection is down is done once it is made again. A PLAY, PAUSE or SEEK stands until the
   receiver has answered it, by the number of its request, or for 30 s on a connection that stays up: the last play
   or pause and the last seek left without an answer are sent again on the next connection, when the receiver has
@@ -180,9 +179,20 @@ As built (step 4), slightly simpler than first planned:
   one that had the same stream already, it is loaded if that load had no answer. A pause or a seek asked for on a
   programme so waiting is lost, as on one being loaded. What the phone was casting out and still plays is cast out
   again from where it is, unless the receiver plays it: no answer to the first load is left to say that it failed.
-  After a load that got no answer five more are tried, each within a minute of the last. The phone says so when
-  what was picked is not played in the end. Over Play Services all this only holds once its session is lost and
-  taken over: what is asked while it is suspended is lost if it resumes.
+  Should the receiver stay out of reach, it is stopped later as below, as it may play along with the phone. After a
+  load that got no answer five more are tried, each within a minute of the last. The phone says so when what was
+  picked is not played in the end. Over Play Services all this only holds once its session is lost and taken over:
+  what is asked while it is suspended is lost if it resumes.
+- Ending a cast ("Cet appareil", signing out, another device picked) while its connection is down cannot stop the
+  receiver. Nor may a STOP it does not answer within 5 s, on a connection that died without showing it yet. If this
+  phone has loaded something there, it is then stopped later over a connection of its own, tried every 3 s for two
+  minutes, unless it names another sender's stream by then or this phone casts to it again. With the official
+  receiver another sender's is told by its media session number, once it has answered a load of the app's own
+  connection, and it is left alone otherwise, as after a cast over Play Services; one closed and started again by
+  another sender since then counts from 1 again, and may be stopped. The same programme cast by another phone in
+  those two minutes is not told apart, and is stopped. A suspended Play Services session ends the same way, but not
+  when another Play Services device is picked. Over Play Services the app is not told whether its commands arrive:
+  what is asked on a session whose connection is dead without it having noticed is lost, the end of the cast too.
 - A command the receiver refuses (INVALID_REQUEST, INVALID_PLAYER_STATE) is shown as taken until then: a status is
   asked for, which puts back what the receiver does.
 

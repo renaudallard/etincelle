@@ -632,9 +632,10 @@ durerait plus de vingt minutes.
 - **Se déconnecter (la lecture continue)**, sous « Cet appareil », libère le téléphone en laissant le
   programme se poursuivre sur l'application TV ou le Chromecast.
 - Une **coupure Wi-Fi** passagère du téléphone n'arrête pas la diffusion : le téléphone reprend la
-  main, et le Chromecast joue sans interruption. Quand etincelle rétablit la connexion sans les services
-  Google, ce que l'on demande pendant ce temps est fait dès qu'elle revient : une pause, ou un autre
-  programme choisi. Si le programme choisi n'a pas pu l'atteindre, etincelle le dit. Un programme diffusé
+  main, et le Chromecast joue sans interruption. Quand etincelle rétablit la connexion sans les
+  services Google, ce que l'on demande pendant ce temps est fait dès qu'elle revient : une pause, un
+  autre programme choisi, ou l'arrêt du Chromecast par « Cet appareil » (dans les deux minutes
+  environ). Si le programme choisi n'a pas pu l'atteindre, etincelle le dit. Un programme diffusé
   garde son **point de reprise** sur le téléphone, même arrêté depuis le téléviseur.
 - D'un Chromecast vers l'application TV, ou vers un Chromecast joint directement, la lecture passe par
   le téléphone, qui en garde la place sans rien jouer.

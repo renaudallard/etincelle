@@ -3,7 +3,9 @@
 
 package it.allard.etincelle.core.cast
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -242,6 +244,29 @@ class LoadedStreamTest {
         val stream = LoadedStream(before, LoadedStream(film), had = true)
         assertTrue(stream.reached)
         assertFalse(stream.missed)
+    }
+
+    @Test
+    fun onlyAStreamWithoutAnAddressIsToldByItsNumber() {
+        val stream = LoadedStream("")
+        assertNull(stream.number)
+        assertFalse(stream.known)
+        stream.onNumbered(4)
+        assertTrue(stream.known)
+        assertEquals(4, stream.number)
+        // A status without a number, as with nothing loaded.
+        stream.onNumbered(0)
+        assertEquals(4, stream.number)
+        stream.onNumbered(5)
+        assertEquals(5, stream.number)
+        // What it had before may still be named after a load that had no answer.
+        stream.unanswered = true
+        assertNull(stream.number)
+        assertFalse(stream.known)
+        val told = LoadedStream(film)
+        told.onNumbered(4)
+        assertNull(told.number)
+        assertTrue(told.known)
     }
 
     @Test

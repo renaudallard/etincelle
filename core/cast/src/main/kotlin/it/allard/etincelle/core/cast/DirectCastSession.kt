@@ -11,6 +11,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -72,6 +73,9 @@ internal class DirectCastSession(
 
     @Volatile
     private var stopOnLaunch = false
+
+    // What to do when the receiver, asked to stop, does not say that it has.
+    private var onStopLost: () -> Unit = {}
 
     /** The receiver's volume (0..1) and mute, as last reported. */
     var volumeLevel = 1.0
@@ -167,18 +171,28 @@ internal class DirectCastSession(
         channel?.send(CastChannel.NS_MEDIA, request.toString(), source = senderId, destination = transport)
     }
 
-    /** Stops the receiver app (the TV leaves the stream) and closes the session. */
-    fun stop() {
+    /**
+     * Stops the receiver app (the TV leaves the stream), which closes the session. [onLost] when the receiver does
+     * not say that it has: its connection may be dead without it showing yet.
+     */
+    fun stop(onLost: () -> Unit = {}) {
         // Launched but its session id not known yet: stopping now would leave the receiver open on the
         // TV, so start() stops it once the launch answers (or closes when it never does).
         if (launchSent && appSessionId == null && !ended) {
             stopOnLaunch = true
             return
         }
-        appSessionId?.let { id ->
-            channel?.send(CastChannel.NS_RECEIVER, JSONObject().put("type", "STOP").put("sessionId", id).put("requestId", nextRequestId()).toString())
+        val id = appSessionId
+        if (id == null || ended) {
+            close()
+            return onLost()
         }
-        close()
+        onStopLost = onLost
+        requestReceiver(JSONObject().put("type", "STOP").put("sessionId", id))
+        scope.launch {
+            delay(STATUS_TIMEOUT_MS)
+            end(IOException("no answer"))
+        }
     }
 
     /** Closes the connection; the receiver keeps playing whatever it plays. */
@@ -282,6 +296,7 @@ internal class DirectCastSession(
         failPending(error ?: IOException("session ended"))
         // Still starting: wake start() up so it fails, its caller handles that.
         if (started) onEnded(error) else receiverStatus.value = JSONObject()
+        if (error != null) onStopLost()
         scope.cancel()
     }
 

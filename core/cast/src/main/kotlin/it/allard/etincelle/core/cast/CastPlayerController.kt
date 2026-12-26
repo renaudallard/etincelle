@@ -107,6 +107,10 @@ private const val TV_PARK_GRACE_MS = 5_000L
 // When a direct cast's connection drops, wait this long before each reconnection attempt.
 private val REJOIN_DELAYS_MS = longArrayOf(1_000, 3_000, 6_000, 10_000)
 
+// A receiver out of reach when its cast was ended is tried this often, and for this long, to be closed.
+private const val CLOSE_RETRY_MS = 3_000L
+private const val CLOSE_FOR_MS = 120_000L
+
 /**
  * Plays a stream on the phone ([ExoPlayer]) or a Chromecast ([CastPlayer]), swapping between them
  * when a Cast session connects/disconnects and carrying the item + position across the swap. The UI
@@ -1049,6 +1053,8 @@ class CastPlayerController(
             // Not without a word on what was cast out or picked, and never got there as far as is known.
             val phonePlays = phoneStillPlays
             if (phonePlays || (directPlayer.hasItem && !directPlayer.reached)) onError?.invoke(CONNECT_ERROR_MESSAGE)
+            // It may have, and the TV would play along with the phone.
+            if (phonePlays) closeLater(device, directPlayer.stream.takeIf { directPlayer.hasItem })
             endDirectCast()
         }
     }
@@ -1101,6 +1107,49 @@ class CastPlayerController(
         onPlaybackStopped?.invoke()
     }
 
+    // Closes the receiver on [device], out of reach for now, as soon as it can be: this phone's [stream], null when it
+    // has loaded none, would play on there. Not when it is cast to again by then, nor when another sender has loaded
+    // something over the stream, or may have: by its number, without an address to tell it by.
+    private fun closeLater(device: DirectCastDevice, stream: LoadedStream?) {
+        if (stream == null || !stream.known) return
+        stream.had = true
+        val number = stream.number
+        val until = SystemClock.elapsedRealtime() + CLOSE_FOR_MS
+        scope.launch {
+            while (true) {
+                delay(CLOSE_RETRY_MS)
+                if (SystemClock.elapsedRealtime() > until) return@launch
+                val network = wifiNetwork() ?: continue
+                val session = DirectCastSession(device, receiverAppId, network, onMediaStatus = { stream.onStatus(it) }, onEnded = {})
+                val done = runCatching {
+                    session.start(joinOnly = true)
+                    session.status()
+                    if (!stream.taken && stream.number == number && !castsTo(device)) session.stop()
+                }
+                session.close()
+                if (done.isSuccess || done.exceptionOrNull() is ReceiverNotRunningException) return@launch
+            }
+        }
+    }
+
+    // [device] is the Chromecast cast to, or being connected to: by its name while nothing more is known of that.
+    private fun castsTo(device: DirectCastDevice): Boolean {
+        val cast = directSession?.device ?: castContext.sessionManager.currentCastSession?.let(::deviceOf)
+        return if (cast == null) state.value.statusDeviceName == device.name else device.isSame(cast.id, cast.name, cast.host)
+    }
+
+    // Ends the Play Services session with its receiver. Suspended, it has no connection to tell that one by.
+    private fun endSession() {
+        if (suspended && !castTaken) {
+            castContext.sessionManager.currentCastSession?.let(::deviceOf)?.let { closeLater(it, castStream) }
+        }
+        super.disconnect()
+    }
+
+    private fun deviceOf(session: CastSession): DirectCastDevice? = session.castDevice?.let { cast ->
+        cast.inetAddress?.hostAddress?.let { DirectCastDevice(cast.deviceId, cast.friendlyName ?: cast.deviceId, it, cast.servicePort) }
+    }
+
     // Like any other end of a cast the user did not ask to continue here: stop, and let the UI drop its
     // playing state. Before the TV took over, the phone still plays: leave it so.
     private fun endDirectCast() {
@@ -1119,7 +1168,12 @@ class CastPlayerController(
         val session = directSession ?: return false
         rejoinJob?.cancel()
         directSession = null
-        if (stopReceiver && !directPlayer.taken) session.stop() else session.close()
+        val stream = directPlayer.stream.takeIf { directPlayer.hasItem }
+        if (!stopReceiver || directPlayer.taken) {
+            session.close()
+        } else {
+            session.stop { closeLater(session.device, stream) }
+        }
         leaveDirectPlayer()
         onSessionDisconnected()
         return true
@@ -1295,7 +1349,7 @@ class CastPlayerController(
         transferring = false
         transferFallbackJob?.cancel()
         reResolveJob?.cancel()
-        super.disconnect()
+        endSession()
     }
 
     // "Cet appareil" picked while the phone held in pause a programme on its way to another device: it
@@ -1391,7 +1445,7 @@ class CastPlayerController(
         // Only a session can end: with none, nothing would take the mark back, and the next cast to
         // lose its device would pass for ended on purpose.
         endingOnPurpose = castContext.sessionManager.currentCastSession != null
-        super.disconnect()
+        endSession()
     }
 
     private fun Uri.bare(): Uri = buildUpon().clearQuery().fragment(null).build()
@@ -1629,9 +1683,7 @@ class CastPlayerController(
         // The cast player's position is unreadable once the session has fully ended, so grab it now.
         endingPlace = castPlace()
         endingCaptured = true
-        endingDevice = session.castDevice?.let { cast ->
-            cast.inetAddress?.hostAddress?.let { DirectCastDevice(cast.deviceId, cast.friendlyName ?: cast.deviceId, it, cast.servicePort) }
-        }
+        endingDevice = deviceOf(session)
     }
 
     override fun onSessionDisconnected() {

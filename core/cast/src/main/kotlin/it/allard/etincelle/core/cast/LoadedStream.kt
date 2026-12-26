@@ -35,6 +35,9 @@ internal class LoadedStream(address: String, earlier: LoadedStream? = null, var 
     // It has named this stream at least once, had it before a load it refused, or is not to have it any more.
     private var got = had
 
+    // The number the receiver gave what it last loaded, 0 when it has not said.
+    private var session = 0
+
     /** The receiver names something else: what it had before, until it takes this stream, or another sender's since. */
     val foreign: Boolean get() = playing != own
 
@@ -64,6 +67,15 @@ internal class LoadedStream(address: String, earlier: LoadedStream? = null, var 
     }
 
     /**
+     * The number the receiver gave this stream, to tell it by for want of an address: null with one, or when it has
+     * not said.
+     */
+    val number: Int? get() = session.takeIf { own.isEmpty() && !unanswered && it > 0 }
+
+    /** There is something to tell this stream from another sender's by. */
+    val known: Boolean get() = own.isNotEmpty() || number != null
+
+    /**
      * What the receiver says is about this stream, or an earlier one of this phone's that it may still have, once
      * it has [named] what it plays. Without an address to tell them by, it always is.
      */
@@ -80,11 +92,17 @@ internal class LoadedStream(address: String, earlier: LoadedStream? = null, var 
         loaded = setOf(own)
     }
 
+    /** The receiver gave what it last loaded this [number]; 0, when it does not say, changes nothing. */
+    fun onNumbered(number: Int) {
+        if (number > 0) session = number
+    }
+
     /**
      * As [onNamed] with what a media [status] of the receiver names; false when it names nothing. What it loads over
      * something else is named in the extended status, and nowhere else until it plays: never, should it fail to.
      */
     fun onStatus(status: JSONObject): Boolean {
+        onNumbered(status.optInt("mediaSessionId"))
         val media = status.optJSONObject("extendedStatus")?.optJSONObject("media") ?: status.optJSONObject("media") ?: return false
         onNamed(media.optString("contentId"))
         return true
