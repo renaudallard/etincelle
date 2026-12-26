@@ -374,7 +374,7 @@ class CastPlayerController(
     // How far behind the live edge the receiver plays, as its status says: the cast player has no live
     // window to measure it in, and a recovery or a switch to another device read it as none, bringing a
     // rewound live stream back to the edge.
-    private var receiverRewindMs = 0L
+    private var receiverRewind = ReceiverRewind()
     private val receiverStatusCallback = object : RemoteMediaClient.Callback() {
         override fun onStatusUpdated() {
             val client = watchedClient ?: return
@@ -413,15 +413,19 @@ class CastPlayerController(
         val state = client.mediaStatus?.playerState ?: return
         if (state == MediaStatus.PLAYER_STATE_IDLE || state == MediaStatus.PLAYER_STATE_UNKNOWN) return
         client.approximateStreamPosition.takeIf { it > 0 }?.let { receiverPositionMs = it }
-        // Both as the status gave them: its range stands still between two statuses while the position
-        // worked out since goes on, which would eat into the rewind.
         client.mediaStatus?.let { status ->
             status.liveSeekableRange?.let { range ->
                 // Not while the receiver stands at the start of its window, where a stream being loaded
                 // plays for a moment before it joins the live point: read as a rewind, that is the whole
                 // window, hours, which a reload made just then would take the stream back by.
                 val joined = status.streamPosition > range.startTime + (ReceiverTimes.JOIN_MARGIN_S * 1000).toLong()
-                if (joined) receiverRewindMs = (range.endTime - status.streamPosition).coerceAtLeast(0)
+                // Both as the status gave them: its range stands still between two statuses while the position
+                // worked out since goes on, which would eat into the rewind. In pause it is the live point that
+                // goes on, and the receiver sends no status of it.
+                val paused = state == MediaStatus.PLAYER_STATE_PAUSED
+                val end = if (paused) client.approximateLiveSeekableRangeEnd else range.endTime
+                val rewindMs = (end - status.streamPosition).coerceAtLeast(0)
+                if (joined) receiverRewind = ReceiverRewind(rewindMs, if (paused) SystemClock.elapsedRealtime() else null)
             }
         }
         castPlace()
@@ -453,7 +457,7 @@ class CastPlayerController(
     // edge, as for the phone's own player.
     private fun castLiveRewindMs(): Long =
         LivePlayback.castRewindOffsetMs(castPlayer, liveWindow).takeIf { it > 0 }
-            ?: receiverRewindMs.takeIf { it > LivePlayback.LIVE_REWIND_THRESHOLD_MS }
+            ?: receiverRewind.at(SystemClock.elapsedRealtime()).takeIf { it > LivePlayback.LIVE_REWIND_THRESHOLD_MS }
             ?: 0L
 
     private fun watchReceiver(session: CastSession?) {
@@ -465,7 +469,7 @@ class CastPlayerController(
         watchedClient = client
         receiverFailed = false
         receiverPositionMs = 0L
-        receiverRewindMs = 0L
+        receiverRewind = ReceiverRewind()
         client?.registerCallback(receiverStatusCallback)
         client?.addProgressListener(receiverProgressListener, RECEIVER_PROGRESS_MS)
         queueStatusAsked = false
@@ -1833,8 +1837,9 @@ class CastPlayerController(
         if (player === castPlayer) {
             castStream = LoadedStream(streamAddress(item), castStream)
             receiverPositionMs = if (isLive) 0L else positionMs.coerceAtLeast(0)
-            receiverRewindMs = (item.localConfiguration?.tag as? PlaybackSource)?.liveRewindOffsetMs ?: 0L
-            lastCastPlace = CastPlace(receiverPositionMs, timeOfDay(receiverRewindMs))
+            val rewindMs = (item.localConfiguration?.tag as? PlaybackSource)?.liveRewindOffsetMs ?: 0L
+            receiverRewind = ReceiverRewind(rewindMs)
+            lastCastPlace = CastPlace(receiverPositionMs, timeOfDay(rewindMs))
         }
         // CastPlayer loads live DASH at the start of the receiver's DVR window (currentTime=0); ask
         // for a position well past the window so the receiver clamps to the live edge. ExoPlayer

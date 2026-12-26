@@ -162,7 +162,8 @@ As built (step 4), slightly simpler than first planned:
   from either place.
 - The place of the phone's own programme (position, or time of day behind the live point, and whether it was
   paused) is noted up to each status, and stands while the receiver says nothing of it: loading, stopped on
-  an error, or playing another sender's. Returning to the phone and recoveries start from it.
+  an error, or playing another sender's. Returning to the phone and recoveries start from it. A receiver sends
+  no status while paused, but its live point moves on: on both paths the time since the last one counts then.
 - A dropped connection (an I/O error, not a stop on the TV) is rejoined: reconnect to the same device and join the
   receiver still running, at 1, 3, 6 and 10 s, then give up. An error or a stall there only counts once the
   receiver has named a stream of this phone's again, where they can be told apart: while one hangs it answers

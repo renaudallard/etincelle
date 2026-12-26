@@ -621,9 +621,9 @@ durerait plus de vingt minutes.
 ### Chromecast
 
 - Sur téléphone, le flux en cours se **diffuse** vers un **Chromecast**, et la lecture passe d'un
-  appareil à l'autre. Un direct **rembobiné** reprend au même endroit sur le Chromecast, y compris quand
-  le flux doit être rechargé ou que l'on change de Chromecast, et garde sa place en revenant sur le
-  téléphone (« Cet appareil ») ou en passant d'un téléviseur à un autre.
+  appareil à l'autre. Un direct **rembobiné** ou laissé **en pause** reprend au même endroit sur le
+  Chromecast, y compris quand le flux doit être rechargé ou que l'on change de Chromecast, et garde sa
+  place en revenant sur le téléphone (« Cet appareil ») ou en passant d'un téléviseur à un autre.
 - Pendant la diffusion, l'application **reste sur la fiche du programme**. Une **barre persistante**
   en bas de l'écran affiche l'appareil, avec le logo Chromecast qui se remplit jusqu'à ce que la
   lecture démarre réellement. La toucher ouvre les **commandes de lecture** ; le retour arrière revient

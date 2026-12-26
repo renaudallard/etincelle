@@ -105,6 +105,12 @@ class ReceiverTimesTest {
         assertNull(odd.place(live = true, playing = true, nowMs = NOW))
     }
 
+    @Test
+    fun aReceiverFallsFurtherBehindInPauseOnly() {
+        assertEquals(2_000L, ReceiverRewind(2_000).at(90_000))
+        assertEquals(62_000L, ReceiverRewind(2_000, pausedAt = 30_000).at(90_000))
+    }
+
     private companion object {
         // A time of day (epoch ms).
         const val NOW = 1_800_000_000_000L
