@@ -636,8 +636,10 @@ durerait plus de vingt minutes.
   services Google, ce que l'on demande pendant ce temps est fait dès qu'elle revient : une pause, un
   autre programme choisi, ou l'arrêt du Chromecast par « Cet appareil » (dans les deux minutes
   environ). Avec le récepteur Fubo officiel (expérimental), « Cet appareil » peut alors laisser le
-  Chromecast continuer. Si le programme choisi n'a pas pu l'atteindre, etincelle le dit. Un programme
-  diffusé garde son **point de reprise** sur le téléphone, même arrêté depuis le téléviseur.
+  Chromecast continuer. Si le programme choisi n'a pas pu l'atteindre, etincelle le dit. Quand le
+  Chromecast répond mais ne le joue pas, le lecteur se ferme, sauf si ce téléphone y jouait déjà autre
+  chose. Un programme diffusé garde son **point de reprise** sur le téléphone, même arrêté depuis le
+  téléviseur.
 - D'un Chromecast vers l'application TV, ou vers un Chromecast joint directement, la lecture passe par
   le téléphone, qui en garde la place sans rien jouer.
 - Certains téléphones cessent de trouver les Chromecast par les services Google, jusqu'à ce que l'on

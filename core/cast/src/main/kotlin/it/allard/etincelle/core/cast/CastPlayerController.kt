@@ -567,9 +567,10 @@ class CastPlayerController(
             val onItsWay = localPlayer.currentMediaItem != null
             if (onItsWay) stopPhonePlayer()
             scope.launch {
-                // loadDirect makes it the current item, and puts back the one the TV kept if it fails: nothing is
-                // left, here or there, when that was still on its way.
-                if (loadDirect(direct, item, startPositionMs, resolve = false) == false && onItsWay) leaveDirect()
+                // loadDirect makes it the current item, and puts back the one the TV kept if it fails: that one may
+                // still come up there when it was on its way.
+                if (loadDirect(direct, item, startPositionMs, resolve = false) != false) return@launch
+                if (onItsWay) leaveDirect() else closeIfNothingLeft()
             }
             return
         }
@@ -933,8 +934,10 @@ class CastPlayerController(
             return false
         }
         val freshItem = MediaItemFactory.create(fresh.copy(liveRewindOffsetMs = rewindMs))
-        // Not what was to be loaded before and never got there.
-        if (directPlayer.reached) directKept = currentItem?.let { it to directPlayer.place() }
+        // Not what was to be loaded before and never got there, nor what has ended.
+        if (directPlayer.reached) {
+            directKept = currentItem?.takeIf { directPlayer.playbackState != Player.STATE_ENDED }?.let { it to directPlayer.place() }
+        }
         currentItem = freshItem
         val rewind = if (fresh.isLive) rewindMs else 0L
         val stream = LoadedStream(streamAddress(freshItem), directPlayer.stream)
@@ -1084,15 +1087,30 @@ class CastPlayerController(
             if (directPlayer.taken && !directPlayer.missed) {
                 // Another sender's came first, and stays: over to the viewer.
                 directPlayer.stream.settle()
-                if (phoneStillPlays) failDirect() else onError?.invoke(PLAYBACK_ERROR_MESSAGE)
-                return@launch
+                if (phoneStillPlays) return@launch failDirect()
+                onError?.invoke(PLAYBACK_ERROR_MESSAGE)
+                return@launch closeIfNothingLeft()
             }
             if (!retriesLeft()) return@launch failDirect()
             castRetryCount++
             // What the phone still plays goes on until the TV has it, and starts where it is by then.
             if (localPlayer.currentMediaItem != null || !directPlayer.hasItem) return@launch castPhone(session)
-            loadDirect(session, item, place.positionMs, resolve = false, rewindMs = rewindFrom(place.liveAtMs))
+            val loaded = loadDirect(session, item, place.positionMs, resolve = false, rewindMs = rewindFrom(place.liveAtMs))
+            if (loaded == false) closeIfNothingLeft()
         }
+    }
+
+    // The TV has not taken what was picked, whose player would stay open on nothing: closes it, and leaves the
+    // connection for the next pick. Not when the TV goes on with what it had of this phone's, nor when another sender
+    // has replaced that: "Cet appareil" then plays here what was picked.
+    private fun closeIfNothingLeft() {
+        // What was cast out failed on the phone meanwhile, where it may still recover.
+        if (localPlayer.currentMediaItem != null) return
+        val left = if (directPlayer.taken) _currentPlayer.value === directPlayer else currentItem != null
+        _currentPlayer.value = if (left) directPlayer else localPlayer
+        if (left) return
+        currentItem = null
+        onPlaybackStopped?.invoke()
     }
 
     // Says that it cannot be played there and ends the direct cast. The phone goes on with what it still plays.
