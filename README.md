@@ -656,8 +656,8 @@ durerait plus de vingt minutes.
   programme par-dessus, et « Cet appareil » reprend le vôtre sur le téléphone, là où il en était, sans arrêter le
   Chromecast. Avec le récepteur Fubo officiel (expérimental), il ne sait pas distinguer les deux. Une diffusion
   qui s'arrête avant que votre programme y soit envoyé ne coupe pas non plus ce qui y jouait, quel que soit le
-  récepteur. Si vous vous êtes connecté sans avoir choisi de programme, « Cet appareil » arrête en revanche ce qui y
-  joue.
+  récepteur. Si vous vous êtes connecté sans avoir choisi de programme, ou si l'application a redémarré pendant la
+  diffusion, « Cet appareil » arrête en revanche ce qui y joue ; choisir un autre appareil le laisse jouer.
 - Côté Chromecast aussi, les contenus à la demande sont mis en mémoire tampon plus loin à l'avance. La
   diffusion s'appuie sur un récepteur Cast Widevine personnalisé, hébergé séparément :
   [etincelle_receiver](https://github.com/renaudallard/etincelle_receiver).

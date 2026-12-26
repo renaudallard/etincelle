@@ -199,7 +199,8 @@ As built (step 4), slightly simpler than first planned:
   launched it, rather than joined it, and nothing has been loaded there since. Launched over a connection that was
   lost before that, it is left too, empty, for its own idle timeout to close. This is about a programme that was to be
   sent. Connected with none, as after the app was restarted under its own cast, what plays there is taken for this
-  phone's: "Cet appareil" and signing out stop it, and so does another device picked over the app's own connection.
+  phone's: "Cet appareil" and signing out stop it. Another device picked leaves what plays there, as nobody asked for
+  it to stop: this phone's own from before the restart too, which can then play on both.
 - Ending a cast ("Cet appareil", signing out, another device picked) while its connection is down cannot stop the
   receiver. Nor may a STOP it does not answer within 5 s, on a connection that died without showing it yet. If this
   phone has loaded something there, it is then stopped later over a connection of its own, tried every 3 s for two

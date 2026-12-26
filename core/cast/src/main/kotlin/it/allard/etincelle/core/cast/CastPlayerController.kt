@@ -594,11 +594,11 @@ class CastPlayerController(
         val toDirect = routeId.startsWith(DIRECT_ROUTE_PREFIX) || routeId.startsWith(TV_ROUTE_PREFIX)
         connectGivenUp = false
         directFallback = null
-        if (directSession != null || tvSession != null) returnToThisDevice()
+        if (directSession != null || tvSession != null) bringBack(moving = true)
         if (toDirect && super.isCastSessionActive) {
             // The Play Services cast ends asynchronously; connect once it is back on the phone.
             pendingDirectRoute = routeId
-            returnToThisDevice()
+            bringBack(moving = true)
             return true
         }
         if (toDirect && transferring) {
@@ -1172,12 +1172,13 @@ class CastPlayerController(
         return if (cast == null) state.value.statusDeviceName == device.name else device.isSame(cast.id, cast.name, cast.host)
     }
 
-    // Ends the Play Services session with its receiver. Suspended, it has no connection to tell that one by.
-    private fun endSession() {
+    // Ends the Play Services session with its receiver, or without it as stopDirect does. Suspended, it has no
+    // connection to tell that one by.
+    private fun endSession(moving: Boolean = false) {
         val session = castContext.sessionManager.currentCastSession
         if (suspended && !castTaken) session?.let(::deviceOf)?.let { closeLater(it, castStream) }
-        // What was cast out is still to be sent there.
-        if (session != null && castStream == null && currentItem != null) endUnsent(session) else super.disconnect()
+        // What was cast out is still to be sent there, or nothing is.
+        if (session != null && castStream == null && (moving || currentItem != null)) endUnsent(session) else super.disconnect()
     }
 
     // Ends a Play Services session that was sent nothing: with its receiver if this phone opened it and no other
@@ -1205,15 +1206,17 @@ class CastPlayerController(
 
     // End the direct session, stopping the receiver unless [stopReceiver] is false, or it plays what another
     // sender loaded there, over this phone's programme or before it was sent, which goes on; true when there was one.
-    private fun stopDirect(stopReceiver: Boolean = true): Boolean {
+    // Connected with nothing to send, what plays there may be this phone's from before the app was started again:
+    // it is stopped, unless [moving] to another device.
+    private fun stopDirect(stopReceiver: Boolean = true, moving: Boolean = false): Boolean {
         val session = directSession ?: return false
         rejoinJob?.cancel()
         directSession = null
         val stream = directPlayer.stream.takeIf { directPlayer.hasItem }
         when {
             !stopReceiver || directPlayer.taken -> session.close()
-            // What was cast out is still to be sent there.
-            stream == null && currentItem != null -> session.leave()
+            // What was cast out is still to be sent there, or nothing is.
+            stream == null && (moving || currentItem != null) -> session.leave()
             else -> session.stop { closeLater(session.device, stream) }
         }
         leaveDirectPlayer()
@@ -1329,7 +1332,10 @@ class CastPlayerController(
      * Bring playback back to this phone ("Cet appareil" in the picker): end the session and resume
      * locally at the cast position, re-surfacing the player. Distinct from [disconnect], which stops.
      */
-    fun returnToThisDevice() {
+    fun returnToThisDevice() = bringBack(moving = false)
+
+    // As "Cet appareil", or on the way to another device when [moving].
+    private fun bringBack(moving: Boolean) {
         // TV app: stop it and play on the phone again, where the TV was.
         if (tvSession != null) {
             // Only what the phone knows can continue here; something else the TV plays stays on it.
@@ -1357,7 +1363,7 @@ class CastPlayerController(
         // still is, when the TV has not taken over yet).
         if (directSession != null) {
             if (phoneStillPlays) {
-                stopDirect()
+                stopDirect(moving = moving)
                 resumeHeld()
                 return
             }
@@ -1365,7 +1371,7 @@ class CastPlayerController(
             // on its way there.
             val place = if (directPlayer.hasItem) directPlayer.place() else phonePlace()
             heldForMove = false
-            stopDirect()
+            stopDirect(moving = moving)
             reResolveJob?.cancel()
             localLiveAtMs = place.liveAtMs
             currentItem?.let { loadResolved(localPlayer, it, place.positionMs, place.playing) }
@@ -1391,7 +1397,7 @@ class CastPlayerController(
         transferring = false
         transferFallbackJob?.cancel()
         reResolveJob?.cancel()
-        endSession()
+        endSession(moving)
     }
 
     // "Cet appareil" picked while the phone held in pause a programme on its way to another device: it
