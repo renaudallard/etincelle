@@ -133,7 +133,7 @@ internal class DirectCastSession(
     suspend fun load(media: JSONObject, currentTime: Double?) {
         val request = JSONObject().put("type", "LOAD").put("media", media).put("autoplay", true)
         currentTime?.let { request.put("currentTime", it) }
-        val answer = requestMedia(request, LOAD_TIMEOUT_MS).optString("type")
+        val answer = requestMedia(request, ANSWER_TIMEOUT_MS).optString("type")
         if (answer == "MEDIA_STATUS") return
         // A status says what the receiver has instead, another load that came over this one maybe, for the
         // caller to know whose that is before it acts on the refusal.
@@ -187,9 +187,16 @@ internal class DirectCastSession(
 
     private fun mediaCommand(command: JSONObject) {
         val id = mediaSessionId ?: return
-        val transport = transportId ?: return
-        command.put("mediaSessionId", id).put("requestId", nextRequestId())
-        channel?.send(CastChannel.NS_MEDIA, command.toString(), source = senderId, destination = transport)
+        scope.launch {
+            val answer = try {
+                requestMedia(command.put("mediaSessionId", id), ANSWER_TIMEOUT_MS)
+            } catch (_: IOException) {
+                if (ended) return@launch
+                null
+            }
+            // Refused, and shown here as taken: a status says what the receiver does instead.
+            if (answer?.optString("type") != "MEDIA_STATUS") requestStatus()
+        }
     }
 
     private fun receiverCommand(command: JSONObject) {
@@ -280,7 +287,9 @@ internal class DirectCastSession(
 
     private companion object {
         const val LAUNCH_TIMEOUT_MS = 20_000L
-        const val LOAD_TIMEOUT_MS = 30_000L
+
+        // Longer than it takes a dead connection to show: what is lost with it is not to pass for unanswered.
+        const val ANSWER_TIMEOUT_MS = 30_000L
         const val STATUS_TIMEOUT_MS = 5_000L
         const val LAUNCH_ERROR_KEY = "launchError"
     }

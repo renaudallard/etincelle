@@ -171,6 +171,8 @@ As built (step 4), slightly simpler than first planned:
   another sender's before. Returning to the foreground no longer clears the state of a direct cast. Back on the
   root screen only backgrounds the app (Android 12 and later), so the session survives it; a killed process does
   not (not a goal).
+- A command the receiver refuses (INVALID_REQUEST, INVALID_PLAYER_STATE) is shown as taken until then: a status is
+  asked for, which puts back what the receiver does.
 
 ## 5. Security
 
