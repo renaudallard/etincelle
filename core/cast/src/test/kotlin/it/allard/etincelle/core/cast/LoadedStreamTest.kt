@@ -226,6 +226,23 @@ class LoadedStreamTest {
     }
 
     @Test
+    fun aStreamThatNeverGotThereIsKnownToBeThereOnceNamed() {
+        val watched = LoadedStream(before).apply { onNamed(before) }
+        // Picked while the connection was down, then loaded over the next one, lost before the answer.
+        val picked = LoadedStream(film, watched).apply { unanswered = true }
+        val loaded = LoadedStream(film, picked).apply { unanswered = true }
+        loaded.had = true
+        loaded.onNamed(film)
+        assertTrue(loaded.reached)
+        assertFalse(loaded.missed)
+        // From its beginning, tried twice: what is named may still be what was watched.
+        val restarted = LoadedStream(film, loaded).apply { unanswered = true }
+        val retried = LoadedStream(film, restarted).apply { unanswered = true }
+        retried.onNamed(film)
+        assertFalse(retried.reached)
+    }
+
+    @Test
     fun aRefusedStreamIsNotLoadedAgainLater() {
         val stream = LoadedStream(film)
         assertTrue(stream.missed)

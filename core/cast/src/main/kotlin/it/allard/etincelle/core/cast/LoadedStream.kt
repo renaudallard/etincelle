@@ -22,8 +22,10 @@ internal class LoadedStream(address: String, earlier: LoadedStream? = null, var 
     // to an earlier one by itself.
     private var loaded: Set<String> = earlier?.loaded.orEmpty() + own
 
-    // This phone had it loaded there already: naming it does not say that the receiver has had this load.
-    private val again = own in earlier?.loaded.orEmpty()
+    // This phone had it loaded there already: naming it does not say that the receiver has had this load. One that
+    // the last load was for, and that never got there, was not.
+    private val again: Boolean =
+        own in earlier?.loaded.orEmpty() && (earlier?.own != own || earlier.again || earlier.got)
 
     // What the receiver names, this stream until it names anything.
     private var playing = own
