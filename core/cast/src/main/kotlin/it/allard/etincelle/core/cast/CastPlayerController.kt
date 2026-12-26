@@ -1726,7 +1726,7 @@ class CastPlayerController(
         castStream = null
         // Nothing loaded to move onto the new session: the cleanup above still applies (so a later
         // disconnect is not misread as a transfer with a stale session id), but there is no item to load.
-        val item = currentItem ?: return
+        val item = currentItem ?: return clearConnecting()
         loadResolved(castPlayer, item, position, playWhenReady, timeOfDay(rewind))
     }
 
