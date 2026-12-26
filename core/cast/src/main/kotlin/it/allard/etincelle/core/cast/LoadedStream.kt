@@ -3,6 +3,8 @@
 
 package it.allard.etincelle.core.cast
 
+import org.json.JSONObject
+
 /**
  * A stream this phone loaded on a receiver, told from whatever else the receiver plays by the address its
  * statuses name. The addresses are compared without their query, the stream's access token, which a
@@ -20,14 +22,46 @@ internal class LoadedStream(address: String, earlier: LoadedStream? = null, var 
     // to an earlier one by itself.
     private var loaded: Set<String> = earlier?.loaded.orEmpty() + own
 
-    // What the receiver named last, this stream until it names anything.
+    // This phone had it loaded there already: naming it does not say that the receiver has had this load.
+    private val again = own in earlier?.loaded.orEmpty()
+
+    // What the receiver names, this stream until it names anything.
     private var playing = own
+
+    // What it named last, empty when it has not, and what that was as this stream was loaded.
+    private var named: String = earlier?.named.orEmpty()
+    private val before = named
+
+    // It has named this stream at least once, had it before a load it refused, or is not to have it any more.
+    private var got = had
 
     /** The receiver names something else: what it had before, until it takes this stream, or another sender's since. */
     val foreign: Boolean get() = playing != own
 
     /** The receiver names what it cannot have from this phone, after something it had: another sender's programme. */
     val taken: Boolean get() = had && playing !in loaded
+
+    /** Its load had no answer: the connection went before. */
+    var unanswered = false
+
+    /**
+     * The receiver has had this stream, as far as it named what it has, or is not to have it (see [settle]). Without
+     * an address to tell this load by, it may not have had one left [unanswered].
+     */
+    val reached: Boolean get() = if (own.isEmpty() || again) !unanswered else got
+
+    /**
+     * The receiver has not had this stream, nor another sender's as far as can be told: one it named before the load
+     * is what this was to replace.
+     */
+    val missed: Boolean get() = !reached && (!taken || playing == before)
+
+    /** Its load was refused, or is given up: nothing of this phone's is waited for on the receiver any more. */
+    fun settle() {
+        had = true
+        got = true
+        unanswered = false
+    }
 
     /**
      * What the receiver says is about this stream, or an earlier one of this phone's that it may still have, once
@@ -37,10 +71,22 @@ internal class LoadedStream(address: String, earlier: LoadedStream? = null, var 
 
     /** The receiver plays, or loads, the stream at [address]; one it does not name changes nothing. */
     fun onNamed(address: String) {
-        val named = address.substringBefore('?')
-        if (named.isEmpty() || own.isEmpty()) return
+        named = address.substringBefore('?').ifEmpty { return }
+        if (own.isEmpty()) return
         playing = named
         if (playing in loaded) had = true
-        if (!foreign) loaded = setOf(own)
+        if (foreign) return
+        got = true
+        loaded = setOf(own)
+    }
+
+    /**
+     * As [onNamed] with what a media [status] of the receiver names; false when it names nothing. What it loads over
+     * something else is named in the extended status, and nowhere else until it plays: never, should it fail to.
+     */
+    fun onStatus(status: JSONObject): Boolean {
+        val media = status.optJSONObject("extendedStatus")?.optJSONObject("media") ?: status.optJSONObject("media") ?: return false
+        onNamed(media.optString("contentId"))
+        return true
     }
 }

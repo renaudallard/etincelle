@@ -13,6 +13,7 @@ class LoadedStreamTest {
     private val film = "https://cdn.example/film/manifest.mpd?token=a"
     private val before = "https://cdn.example/before/manifest.mpd?token=b"
     private val theirs = "https://cdn.example/theirs/manifest.mpd?token=c"
+    private val last = "https://cdn.example/last/manifest.mpd?token=d"
 
     @Test
     fun nothingIsForeignUntilTheReceiverNamesSomething() {
@@ -71,12 +72,12 @@ class LoadedStreamTest {
         assertTrue(stream.foreign)
         assertFalse(stream.taken)
         // As far back as the cast goes.
-        val last = LoadedStream("https://cdn.example/last/manifest.mpd?token=d", stream)
-        last.onNamed(before)
-        assertTrue(last.foreign)
-        assertFalse(last.taken)
-        last.onNamed(theirs)
-        assertTrue(last.taken)
+        val third = LoadedStream(last, stream)
+        third.onNamed(before)
+        assertTrue(third.foreign)
+        assertFalse(third.taken)
+        third.onNamed(theirs)
+        assertTrue(third.taken)
     }
 
     @Test
@@ -141,11 +142,115 @@ class LoadedStreamTest {
     }
 
     @Test
+    fun aStreamTheReceiverNeverNamedNeverGotThere() {
+        // Picked as the connection dropped, and none on its way any more once there is another.
+        val stream = LoadedStream(film, LoadedStream(before))
+        stream.had = true
+        assertTrue(stream.missed)
+        stream.onNamed(before)
+        assertTrue(stream.missed)
+        stream.onNamed(film)
+        assertFalse(stream.missed)
+        // Named once, it got there, whatever became of it.
+        stream.onNamed(before)
+        assertFalse(stream.missed)
+    }
+
+    @Test
+    fun aStreamWithoutAnAddressIsMissedOnceItsLoadIsLeftUnanswered() {
+        val stream = LoadedStream("", LoadedStream(""))
+        stream.had = true
+        stream.onNamed(before)
+        assertFalse(stream.missed)
+        stream.unanswered = true
+        assertTrue(stream.missed)
+        // One with an address is told by what the receiver names.
+        val told = LoadedStream(film, LoadedStream(before))
+        told.unanswered = true
+        told.onNamed(film)
+        assertFalse(told.missed)
+    }
+
+    @Test
+    fun aStreamThatNeverGotThereIsNotToReplaceAnotherSendersSince() {
+        val earlier = LoadedStream(before)
+        earlier.onNamed(before)
+        val stream = LoadedStream(film, earlier)
+        stream.had = true
+        stream.onNamed(theirs)
+        assertFalse(stream.missed)
+        assertFalse(stream.reached)
+        // Nor is one picked after it, the first having never got there either.
+        val next = LoadedStream(last, LoadedStream(film, earlier))
+        next.had = true
+        next.onNamed(theirs)
+        assertFalse(next.missed)
+    }
+
+    @Test
+    fun aStreamThatNeverGotThereIsToReplaceWhatWasNamedBefore() {
+        // Another sender's, named before anything was loaded from here.
+        val nothing = LoadedStream("")
+        nothing.onNamed(theirs)
+        val stream = LoadedStream(film, nothing)
+        stream.had = true
+        stream.onNamed(theirs)
+        assertTrue(stream.taken)
+        assertTrue(stream.missed)
+        // Nothing named before the load: it may have come since.
+        val first = LoadedStream(film)
+        first.had = true
+        first.onNamed(theirs)
+        assertTrue(first.taken)
+        assertFalse(first.missed)
+    }
+
+    @Test
+    fun theSameStreamLoadedAgainIsMissedOnceItsLoadIsLeftUnanswered() {
+        val watched = LoadedStream(film)
+        watched.onNamed(film)
+        // From its beginning say: the receiver names the same address, whichever of the two loads it has.
+        val again = LoadedStream(film, watched)
+        assertTrue(again.reached)
+        again.unanswered = true
+        again.had = true
+        again.onNamed(film)
+        assertFalse(again.taken)
+        assertFalse(again.reached)
+        assertTrue(again.missed)
+        // Another sender's came over it since.
+        again.onNamed(theirs)
+        assertFalse(again.missed)
+    }
+
+    @Test
+    fun aRefusedStreamIsNotLoadedAgainLater() {
+        val stream = LoadedStream(film)
+        assertTrue(stream.missed)
+        stream.settle()
+        assertFalse(stream.missed)
+        stream.onNamed(theirs)
+        assertTrue(stream.taken)
+        assertFalse(stream.missed)
+        val untold = LoadedStream("").apply { unanswered = true }
+        untold.settle()
+        assertFalse(untold.missed)
+    }
+
+    @Test
+    fun aStreamPutBackHasBeenThere() {
+        val stream = LoadedStream(before, LoadedStream(film), had = true)
+        assertTrue(stream.reached)
+        assertFalse(stream.missed)
+    }
+
+    @Test
     fun aStreamWithoutAnAddressCannotBeTold() {
         val stream = LoadedStream("", had = true)
         stream.onNamed(theirs)
         assertFalse(stream.foreign)
         assertTrue(stream.ours(named = false))
         assertFalse(stream.taken)
+        assertFalse(stream.missed)
     }
 }

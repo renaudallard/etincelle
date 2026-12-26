@@ -143,6 +143,15 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
     /** As [own], or about an earlier item of this phone's that the receiver may still have. */
     val ours: Boolean get() = stream.ours(named)
 
+    /** The receiver has this phone's item as last loaded, and plays it or holds it in pause. */
+    val there: Boolean get() = hasItem && own && placed && !missed
+
+    /** The receiver has had this phone's item. */
+    val reached: Boolean get() = stream.reached
+
+    /** The receiver never had this phone's item, which is still to be loaded there. */
+    val missed: Boolean get() = stream.missed
+
     /** Another sender has loaded something over this phone's item: it is not this phone's to replace or to stop. */
     val taken: Boolean get() = stream.taken
 
@@ -200,25 +209,22 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         invalidateState()
     }
 
-    /** A MEDIA_STATUS entry from the receiver; an empty object when nothing is loaded. */
-    fun onStatus(status: JSONObject) {
+    /**
+     * A MEDIA_STATUS entry from the receiver; an empty object when nothing is loaded. True for the first to say, on
+     * a connection made again, where the item is there.
+     */
+    fun onStatus(status: JSONObject): Boolean {
         // Up to this status, which may be the first of something else.
         lastPlace = place()
         val media = status.optJSONObject("media")
-        val extended = status.optJSONObject("extendedStatus")
-        // What it loads over something else is named in the extended status, and nowhere else until it
-        // plays: never, should it fail to.
-        (extended?.optJSONObject("media") ?: media)?.let {
-            stream.onNamed(it.optString("contentId"))
-            named = true
-        }
+        if (stream.onStatus(status)) named = true
         if (media != null) {
             live = media.optString("streamType") == "LIVE"
             duration = media.optDouble("duration", 0.0).takeIf { it.isFinite() && it > 0 } ?: 0.0
         }
         // While it loads an item the receiver says IDLE (INTERRUPTED when another was playing) and
         // gives the loading away in its extended status only (seen on a Chromecast with Google TV).
-        val loading = extended?.optString("playerState") == "LOADING"
+        val loading = status.optJSONObject("extendedStatus")?.optString("playerState") == "LOADING"
         playerState = status.optString("playerState").let { if (it == "IDLE" && loading) "LOADING" else it }
         idleReason = status.optString("idleReason")
         var start = times.start
@@ -235,8 +241,9 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         // Loaded again, as the receiver does by itself after an error, it is to join its live point anew.
         if (loading) joined = false else if (own && live && times.windowMs > 0 && times.joinedLive) joined = true
         // Not on what another sender loaded, which is not to be moved.
-        val rewinds = pendingRewindMs > 0 && own && joined && playerState == "PLAYING"
-        if (reattached && own && placed && (joined || !live)) {
+        val rewinds = pendingRewindMs > 0 && there && joined && playerState == "PLAYING"
+        val found = reattached && there && (joined || !live)
+        if (found) {
             reattached = false
             askAgain()
         }
@@ -249,6 +256,7 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         tickIfLive()
         pollLater()
         invalidateState()
+        return found
     }
 
     override fun getState(): State {

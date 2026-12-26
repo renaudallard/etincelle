@@ -63,6 +63,9 @@ internal class DirectCastSession(
     @Volatile
     private var started = false
 
+    /** The receiver can be told something: neither before [start] has returned, nor once the session is over. */
+    val up: Boolean get() = started && !ended
+
     // The receiver app was asked to launch, and stop() came before its session id: start() stops it.
     @Volatile
     private var launchSent = false
@@ -137,8 +140,13 @@ internal class DirectCastSession(
         if (answer == "MEDIA_STATUS") return
         // A status says what the receiver has instead, another load that came over this one maybe, for the
         // caller to know whose that is before it acts on the refusal.
-        requestMedia(JSONObject().put("type", "GET_STATUS"), STATUS_TIMEOUT_MS)
+        status()
         throw IOException("load refused: $answer")
+    }
+
+    /** Has the receiver say what it plays, which [onMediaStatus] is told before this returns; throws when it does not. */
+    suspend fun status() {
+        requestMedia(JSONObject().put("type", "GET_STATUS"), STATUS_TIMEOUT_MS)
     }
 
     // Each calls [onAnswer] once the receiver has it, or has not said so in time: never when the connection is lost before.

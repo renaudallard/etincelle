@@ -174,8 +174,15 @@ As built (step 4), slightly simpler than first planned:
 - What is asked while the connection is down is done once it is made again. A PLAY, PAUSE or SEEK stands until the
   receiver has answered it, by the number of its request, or for 30 s on a connection that stays up: the last play
   or pause and the last seek left without an answer are sent again on the next connection, when the receiver has
-  named this phone's stream and says where it is. Over Play Services all this only holds once its session is lost
-  and taken over: what is asked while it is suspended is lost if it resumes.
+  named this phone's stream and says where it is. A load whose connection is lost is not a refusal: what was picked
+  stays, and is loaded where it was asked for if the receiver, asked on the next connection, has not had it, unless
+  it has another sender's stream that it did not name before. When the receiver cannot say so, the official one or
+  one that had the same stream already, it is loaded if that load had no answer. A pause or a seek asked for on a
+  programme so waiting is lost, as on one being loaded. What the phone was casting out and still plays is cast out
+  again from where it is, unless the receiver plays it: no answer to the first load is left to say that it failed.
+  After a load that got no answer five more are tried, each within a minute of the last. The phone says so when
+  what was picked is not played in the end. Over Play Services all this only holds once its session is lost and
+  taken over: what is asked while it is suspended is lost if it resumes.
 - A command the receiver refuses (INVALID_REQUEST, INVALID_PLAYER_STATE) is shown as taken until then: a status is
   asked for, which puts back what the receiver does.
 
