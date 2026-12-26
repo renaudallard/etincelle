@@ -1162,10 +1162,17 @@ class CastPlayerController(
 
     // Ends the Play Services session with its receiver. Suspended, it has no connection to tell that one by.
     private fun endSession() {
-        if (suspended && !castTaken) {
-            castContext.sessionManager.currentCastSession?.let(::deviceOf)?.let { closeLater(it, castStream) }
-        }
-        super.disconnect()
+        val session = castContext.sessionManager.currentCastSession
+        if (suspended && !castTaken) session?.let(::deviceOf)?.let { closeLater(it, castStream) }
+        // What was cast out is still to be sent there.
+        if (session != null && castStream == null && currentItem != null) endUnsent(session) else super.disconnect()
+    }
+
+    // Ends a Play Services session that was sent nothing: with its receiver if this phone opened it and no other
+    // sender has loaded something there since, and without it if it joined one.
+    private fun endUnsent(session: CastSession) {
+        val opened = session.applicationConnectionResult?.wasLaunched == true && session.remoteMediaClient?.mediaInfo == null
+        castContext.sessionManager.endCurrentSession(opened)
     }
 
     private fun deviceOf(session: CastSession): DirectCastDevice? = session.castDevice?.let { cast ->
@@ -1185,16 +1192,17 @@ class CastPlayerController(
     }
 
     // End the direct session, stopping the receiver unless [stopReceiver] is false, or it plays what another
-    // sender loaded over this phone's programme, which goes on; true when there was one.
+    // sender loaded there, over this phone's programme or before it was sent, which goes on; true when there was one.
     private fun stopDirect(stopReceiver: Boolean = true): Boolean {
         val session = directSession ?: return false
         rejoinJob?.cancel()
         directSession = null
         val stream = directPlayer.stream.takeIf { directPlayer.hasItem }
-        if (!stopReceiver || directPlayer.taken) {
-            session.close()
-        } else {
-            session.stop { closeLater(session.device, stream) }
+        when {
+            !stopReceiver || directPlayer.taken -> session.close()
+            // What was cast out is still to be sent there.
+            stream == null && currentItem != null -> session.leave()
+            else -> session.stop { closeLater(session.device, stream) }
         }
         leaveDirectPlayer()
         onSessionDisconnected()
@@ -1385,7 +1393,7 @@ class CastPlayerController(
     // mistake; true when there was one. It cannot be called off: the receiver was asked for already,
     // and ending the session now would leave it running on the TV with nobody to stop it. The phone
     // stops showing the connection at once, and the session is ended as it comes up, which closes the
-    // receiver (see onSessionConnected).
+    // receiver it opened (see onSessionConnected).
     private fun giveUpStarting(): Boolean {
         val session = castContext.sessionManager.currentCastSession
         val starting = session?.isConnecting == true || (session == null && state.value.connecting)
@@ -1651,11 +1659,11 @@ class CastPlayerController(
 
     override fun onSessionConnected(session: CastSession) {
         if (connectGivenUp) {
-            // Given up while it started: ended with its receiver once it is up, and never shown as
-            // connected. Coming back to the app gets here too, with the session still starting.
+            // Given up while it started: ended once it is up, and never shown as connected. Coming back
+            // to the app gets here too, with the session still starting.
             if (session.isConnected) {
                 connectGivenUp = false
-                castContext.sessionManager.endCurrentSession(true)
+                endUnsent(session)
             }
             return
         }
@@ -1888,14 +1896,15 @@ class CastPlayerController(
                         return@launch
                     }
                     // Out of attempts: cut the source kept alive for the hand-off so it stops decoding
-                    // behind a dead cast and its listener is not leaked, drop the item so a re-tap
-                    // reloads, surface the error, and END the session so the cast bar stops claiming an
-                    // active cast over a stream that never loaded (onSessionDisconnected clears the UI).
+                    // behind a dead cast and its listener is not leaked, surface the error, and END the
+                    // session so the cast bar stops claiming an active cast over a stream that never loaded
+                    // (onSessionDisconnected clears the UI). Then drop the item so a re-tap reloads: the end
+                    // of the session looks at it.
                     clearDeferredStop()
-                    currentItem = null
                     clearConnecting()
                     onError?.invoke(PLAYBACK_ERROR_MESSAGE)
                     disconnect()
+                    currentItem = null
                     return@launch
                 }
                 // Carry the live rewind (if any) onto the fresh source so the receiver's customData

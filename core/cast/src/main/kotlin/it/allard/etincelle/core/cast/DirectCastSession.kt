@@ -195,6 +195,12 @@ internal class DirectCastSession(
         }
     }
 
+    /**
+     * Ends a session that was sent nothing: stops the receiver app it opened, unless another sender has loaded
+     * something there since, and leaves one that it joined.
+     */
+    fun leave() = if (launchSent && mediaSessionId == null) stop() else close()
+
     /** Closes the connection; the receiver keeps playing whatever it plays. */
     fun close() {
         ended = true

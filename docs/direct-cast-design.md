@@ -191,6 +191,12 @@ As built (step 4), slightly simpler than first planned:
   replaced this phone's, where they can be told apart: "Cet appareil" then plays on the phone what was picked. Picked
   while another was on its way from the phone, and refused, it ends the cast: that one may come up on the TV all the
   same.
+- A cast ended before anything was sent (its fresh stream could not be had, "Cet appareil" or another device picked
+  meanwhile) leaves what the receiver plays, on both paths and with either receiver: it is only stopped if this phone
+  launched it, rather than joined it, and nothing has been loaded there since. Launched over a connection that was
+  lost before that, it is left too, empty, for its own idle timeout to close. This is about a programme that was to be
+  sent. Connected with none, as after the app was restarted under its own cast, what plays there is taken for this
+  phone's: "Cet appareil" and signing out stop it, and so does another device picked over the app's own connection.
 - Ending a cast ("Cet appareil", signing out, another device picked) while its connection is down cannot stop the
   receiver. Nor may a STOP it does not answer within 5 s, on a connection that died without showing it yet. If this
   phone has loaded something there, it is then stopped later over a connection of its own, tried every 3 s for two
