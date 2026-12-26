@@ -186,11 +186,14 @@ As built (step 4), slightly simpler than first planned:
   played in the end. The volume keys do nothing meanwhile: the level of the TV is not known. Over Play Services all
   this only holds once its session is lost and taken over: what is asked while it is suspended is lost if it resumes.
 - A programme picked on a connection that is up, or just made again, and that the receiver refuses, or has another
-  sender's instead of: what the receiver still had of this phone's goes on. Without any, the player is closed, as
-  nothing would play behind it, and the connection stays for the next pick. It is left open when another sender had
-  replaced this phone's, where they can be told apart: "Cet appareil" then plays on the phone what was picked. Picked
-  while another was on its way from the phone, and refused, it ends the cast: that one may come up on the TV all the
-  same.
+  sender's instead of: what the receiver still had of this phone's goes on, and is what the app plays again, for the
+  next episode, the resume point and "Cet appareil". Without any, or when that had ended or been stopped there, the
+  player is closed, as nothing would play behind it, and the connection stays for the next pick. It is left open when
+  another sender had replaced this phone's, where they can be told apart: "Cet appareil" then plays on the phone what
+  was picked. Picked while another was on its way from the phone, and refused, it ends the cast: that one may come up
+  on the TV all the same. One that the receiver takes over what it had, and fails on, is no refusal: what it replaced
+  is gone, and it is recovered from as any error. Over Play Services a refusal is not noticed: the app stays on what
+  was picked and, with the official receiver, times the next episode of that one by what plays.
 - A cast ended before anything was sent (its fresh stream could not be had, "Cet appareil" or another device picked
   meanwhile) leaves what the receiver plays, on both paths and with either receiver: it is only stopped if this phone
   launched it, rather than joined it, and nothing has been loaded there since. Launched over a connection that was

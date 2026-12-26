@@ -186,6 +186,7 @@ class MainActivity : ComponentActivity() {
                 reResolve = viewModel::reResolve,
                 onError = { msg -> Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() },
                 onPlaybackStopped = { viewModel.stopPlaying() },
+                onPlaybackKept = viewModel::playbackKept,
                 sessionProvider = { (application as EtincelleApp).container.repository.currentSession() },
                 remoteKey = { (application as EtincelleApp).container.repository.remoteKey() },
             )

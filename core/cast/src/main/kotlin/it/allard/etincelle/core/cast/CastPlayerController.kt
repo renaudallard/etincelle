@@ -121,6 +121,8 @@ private const val CLOSE_FOR_MS = 120_000L
  * @param onError surfaces an unrecoverable playback error message to the user.
  * @param onPlaybackStopped fires when a Cast session ended without an explicit return-to-this-phone,
  *   so the UI can drop its "playing" state instead of re-surfacing the local player over browsing.
+ * @param onPlaybackKept fires when the Chromecast refused what was picked and goes on with what this
+ *   phone had there before, so the UI goes back to that one.
  * @param remoteKey the account key that lets the phone drive an etincelle TV app (see core/remote).
  */
 @UnstableApi
@@ -131,6 +133,7 @@ class CastPlayerController(
     private val reResolve: (suspend (PlaybackSource) -> PlaybackSource?)? = null,
     private val onError: ((String) -> Unit)? = null,
     private val onPlaybackStopped: (() -> Unit)? = null,
+    private val onPlaybackKept: ((PlaybackSource) -> Unit)? = null,
     private val sessionProvider: () -> UserSession? = { null },
     private val remoteKey: (suspend () -> ByteArray?)? = null,
 ) : CastController(context, castContext) {
@@ -526,6 +529,9 @@ class CastPlayerController(
 
     /** Load + play [item] on whichever player is current (phone or cast). */
     fun play(item: MediaItem, startPositionMs: Long) {
+        val newSource = item.localConfiguration?.tag as? PlaybackSource
+        // What the TV goes on with, handed back by the UI (see settleRefused).
+        if (newSource != null && newSource === currentItem?.localConfiguration?.tag) return
         failedDurationMs = C.TIME_UNSET
         localSeekJob?.cancel()
         localLiveAtMs = null
@@ -543,7 +549,6 @@ class CastPlayerController(
         // alone instead of reloading and restarting it from the original position. A "depuis le début"
         // restart carries an explicit rewind, so it must reload even on the same channel, and so must a
         // stream that has ended there, or that another sender has loaded something over.
-        val newSource = item.localConfiguration?.tag as? PlaybackSource
         val remoteState = _currentPlayer.value.playbackState
         // On a TV app, only once it has started it: until then nothing says it ever will.
         if (((castingRemotely && !castTaken) || (tvConnected && tvStarted)) &&
@@ -570,7 +575,7 @@ class CastPlayerController(
                 // loadDirect makes it the current item, and puts back the one the TV kept if it fails: that one may
                 // still come up there when it was on its way.
                 if (loadDirect(direct, item, startPositionMs, resolve = false) != false) return@launch
-                if (onItsWay) leaveDirect() else closeIfNothingLeft()
+                if (onItsWay) leaveDirect() else settleRefused()
             }
             return
         }
@@ -900,7 +905,7 @@ class CastPlayerController(
 
     // Load [item] on the direct session, re-resolving a fresh stream first when [resolve]: true once
     // the receiver has accepted it, false when it failed, null when a newer load (a channel picked
-    // while the cast connected, a quick zap) or the end of the session overtook it. Its connection lost,
+    // while the cast connected, a quick zap, a recovery) or the end of the session overtook it. Its connection lost,
     // the item stays the one to play there: whether it got to the receiver is seen on the next (see rejoinDirect).
     private suspend fun loadDirect(
         session: DirectCastSession,
@@ -934,9 +939,9 @@ class CastPlayerController(
             return false
         }
         val freshItem = MediaItemFactory.create(fresh.copy(liveRewindOffsetMs = rewindMs))
-        // Not what was to be loaded before and never got there, nor what has ended.
+        // Not what was to be loaded before and never got there, nor what is over there.
         if (directPlayer.reached) {
-            directKept = currentItem?.takeIf { directPlayer.playbackState != Player.STATE_ENDED }?.let { it to directPlayer.place() }
+            directKept = currentItem?.takeIf { !directPlayer.over }?.let { it to directPlayer.place() }
         }
         currentItem = freshItem
         val rewind = if (fresh.isLive) rewindMs else 0L
@@ -959,6 +964,8 @@ class CastPlayerController(
             false
         }
         if (!current()) return null
+        // Taken over what the TV had, which is gone then, and failed there: it is being loaded again already.
+        if (!loaded && !recovering && _currentPlayer.value === directPlayer && reResolveJob?.isActive == true) return null
         if (loaded) {
             onDirectLoaded()
         } else {
@@ -1089,26 +1096,31 @@ class CastPlayerController(
                 directPlayer.stream.settle()
                 if (phoneStillPlays) return@launch failDirect()
                 onError?.invoke(PLAYBACK_ERROR_MESSAGE)
-                return@launch closeIfNothingLeft()
+                return@launch settleRefused()
             }
             if (!retriesLeft()) return@launch failDirect()
             castRetryCount++
             // What the phone still plays goes on until the TV has it, and starts where it is by then.
             if (localPlayer.currentMediaItem != null || !directPlayer.hasItem) return@launch castPhone(session)
             val loaded = loadDirect(session, item, place.positionMs, resolve = false, rewindMs = rewindFrom(place.liveAtMs))
-            if (loaded == false) closeIfNothingLeft()
+            if (loaded == false) settleRefused()
         }
     }
 
     // The TV has not taken what was picked, whose player would stay open on nothing: closes it, and leaves the
-    // connection for the next pick. Not when the TV goes on with what it had of this phone's, nor when another sender
-    // has replaced that: "Cet appareil" then plays here what was picked.
-    private fun closeIfNothingLeft() {
+    // connection for the next pick. Not when the TV goes on with what it had of this phone's, which the UI goes back
+    // to: the next episode and the resume point are that one's. Nor when another sender has replaced that: "Cet
+    // appareil" then plays here what was picked.
+    private fun settleRefused() {
         // What was cast out failed on the phone meanwhile, where it may still recover.
         if (localPlayer.currentMediaItem != null) return
         val left = if (directPlayer.taken) _currentPlayer.value === directPlayer else currentItem != null
         _currentPlayer.value = if (left) directPlayer else localPlayer
-        if (left) return
+        if (left) {
+            val kept = currentItem?.localConfiguration?.tag as? PlaybackSource
+            if (!directPlayer.taken && kept != null) onPlaybackKept?.invoke(kept)
+            return
+        }
         currentItem = null
         onPlaybackStopped?.invoke()
     }

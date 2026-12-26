@@ -155,6 +155,9 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
     /** Another sender has loaded something over this phone's item: it is not this phone's to replace or to stop. */
     val taken: Boolean get() = stream.taken
 
+    /** What the receiver had last is over there: played to its end, or stopped. */
+    val over: Boolean get() = playerState == "IDLE" && (idleReason == "FINISHED" || idleReason == "CANCELLED")
+
     /** It was given an item of this phone's, which may still be on its way to the receiver. */
     val hasItem: Boolean get() = item != null
 
@@ -188,7 +191,8 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         idleReason = ""
         live = false
         duration = 0.0
-        times = ReceiverTimes(0.0, 0.0, 0.0)
+        // Until the receiver says: 0 would read as the viewer going back from an episode's end (see UpNextSlateState).
+        times = ReceiverTimes(place.positionMs / 1000.0, 0.0, 0.0)
         updatedAt = SystemClock.elapsedRealtime()
         tickIfLive()
         pollLater()

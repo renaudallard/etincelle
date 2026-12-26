@@ -1317,6 +1317,14 @@ class MainViewModel(
         _state.update { if (it.playing == source) it.copy(playing = null, error = "Lecture impossible, réessayez") else it }
     }
 
+    /**
+     * The Chromecast did not take what was picked and goes on with [source]: that is what plays again, for the
+     * episode that follows and the resume point. A player closed meanwhile stays closed.
+     */
+    fun playbackKept(source: PlaybackSource) {
+        _state.update { if (it.playing != null) it.copy(playing = source) else it }
+    }
+
     // Where the player ends up is saved as the activity is destroyed, and by then a finishing
     // activity has already cancelled viewModelScope, so these short writes run in their own scope.
     private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

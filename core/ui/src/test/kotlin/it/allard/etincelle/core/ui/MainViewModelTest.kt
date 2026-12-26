@@ -191,6 +191,29 @@ class MainViewModelTest {
     }
 
     @Test
+    fun whatACastKeepsIsFollowedByItsOwnNextEpisode() {
+        val repo = FakeRepo()
+        repo.recording = { SOURCE.copy(resumeKey = it) }
+        val vm = viewModel(repo)
+        vm.watchRecording("REC_1")
+        val kept = vm.state.value.playing!!
+        vm.watchRecording("REC_2")
+
+        // The Chromecast refused the second and goes on with the first.
+        vm.playbackKept(kept)
+        assertTrue(vm.state.value.playing === kept)
+
+        vm.playUpNext()
+        assertEquals(NEXT, vm.state.value.playing)
+        assertTrue("save REC_1 $WATCHED_TO_END" in repo.saved)
+        assertFalse("save REC_2 $WATCHED_TO_END" in repo.saved)
+
+        vm.stopPlaying()
+        vm.playbackKept(kept)
+        assertNull(vm.state.value.playing)
+    }
+
+    @Test
     fun theNextEpisodeOfACastLeavesThePageBeingBrowsed() {
         val repo = FakeRepo()
         val vm = viewModel(repo)
