@@ -27,8 +27,9 @@ private val MOVING_LIVE = MOVING + RemoteMessages.DURATION + RemoteMessages.LIVE
  * The phone's remote control of this TV app, one for the process: the server a phone finds and connects
  * to (see [TvRemoteServer]) and the screen its commands drive. Once the app may display over other apps
  * it can come back to the front by itself, so the server is then kept at all times (see
- * RemoteKeepAliveService), in front or not, TV awake or asleep, as a Chromecast is: with no screen to
- * drive, a programme or a key sent by the phone opens the app. Main thread only.
+ * RemoteKeepAliveService) unless the settings say no, in front or not, TV awake or asleep, as a
+ * Chromecast is: with no screen to drive, a programme or a key sent by the phone opens the app. Main
+ * thread only.
  */
 class TvRemote(private val app: EtincelleTvApp) {
     /** What the activity does for the phone. */
@@ -48,7 +49,7 @@ class TvRemote(private val app: EtincelleTvApp) {
     private var asked: JSONObject? = null
 
     /** Whether the server is kept once the app is left. */
-    val always: Boolean get() = canComeBack(app)
+    val always: Boolean get() = keptAtAllTimes(app)
 
     fun start() {
         server.start()
@@ -148,3 +149,6 @@ class TvRemote(private val app: EtincelleTvApp) {
  * screensaver or another app, or with the TV asleep.
  */
 internal fun canComeBack(context: Context): Boolean = Settings.canDrawOverlays(context)
+
+/** The remote control is kept with nothing in front: the setting says so, and the app can come back by itself. */
+internal fun keptAtAllTimes(context: Context): Boolean = TvPrefs.alwaysReachable(context) && canComeBack(context)

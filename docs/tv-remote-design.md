@@ -28,7 +28,8 @@ as "<name> (Chromecast)": a TV and its Chromecast often share a name.
 
 The server belongs to the process (`TvRemote`), not to the activity, and `RemoteKeepAliveService`, a
 `connectedDevice` foreground service, keeps the process running with nothing in front. Once the app may
-display over other apps (`SYSTEM_ALERT_WINDOW`, granted by the user from the TV app's settings), the
+display over other apps (`SYSTEM_ALERT_WINDOW`, granted by the user from the TV app's settings), and
+unless "Joignable à tout moment" is turned off there (`TvPrefs.alwaysReachable`, on by default), the
 service never stops: it starts with the TV (`BOOT_COMPLETED`) and after an update of the app
 (`MY_PACKAGE_REPLACED`), both of which may start a foreground service from the background, and is sticky,
 so Android starts it again after ending the app to free memory (seen on Android 14; not tried on
@@ -60,11 +61,11 @@ change while it runs; sooner after a phone was refused, which is what a phone ho
 like, but then no more than every ten seconds. Signing out drops the key and the connected phone at once. The status keeps going to the phone, idle when there is no activity: its read
 timeout would otherwise drop a silent TV.
 
-Without the permission the server only runs while the activity is started or behind the screensaver:
-`onStop` waits 3 s for `ACTION_DREAMING_STARTED`, and stops the server without it (the app was left) or
-on `ACTION_SCREEN_OFF` (the TV went to sleep); an activity that is finishing, closed with Back, does not
-wait. A command arriving behind the screensaver is still taken,
-and plays once the TV is woken.
+Without the permission, or turned off, the server only runs while the activity is started or behind the
+screensaver: `onStop` waits 3 s for `ACTION_DREAMING_STARTED`, and stops the server without it (the app
+was left) or on `ACTION_SCREEN_OFF` (the TV went to sleep); an activity that is finishing, closed with
+Back, does not wait. A command arriving behind the screensaver is still taken, and plays once the TV is
+woken, which the app does itself when it has the permission.
 
 Left the same way with a programme on, the app only pauses it, to resume on return, and a paused
 player goes on loading: a live stream asks for its manifest every few seconds, and a decoder, a licence

@@ -613,7 +613,7 @@ durerait plus de vingt minutes.
 | Passer les publicités automatiquement | Passer les publicités automatiquement |
 | Icône monochrome (logo blanc) | |
 | Récepteur Cast Fubo officiel (expérimental, redémarrage requis) | |
-| Connecter une TV | Laisser le téléphone trouver et réveiller ce téléviseur à tout moment |
+| Connecter une TV | Joignable à tout moment, dès le démarrage du téléviseur |
 | Vérifier les mises à jour, Mises à jour automatiques | Mises à jour automatiques |
 | Politique de confidentialité | Politique de confidentialité |
 | Déconnexion (avec confirmation) | Déconnexion (avec confirmation) |
@@ -691,10 +691,11 @@ durerait plus de vingt minutes.
 - L'application TV peut rester **joignable à tout moment**, comme un Chromecast : ouverte ou non,
   derrière l'économiseur d'écran ou une autre application, téléviseur en veille s'il garde sa connexion
   au réseau, et cela dès le démarrage du téléviseur. Une lecture lancée depuis le téléphone, ou une
-  touche de sa télécommande, ouvre alors etincelle et réveille le téléviseur. Il faut l'y autoriser une
-  fois : **Paramètres > Laisser le téléphone trouver et réveiller ce téléviseur à tout moment**. Sans
-  cela, elle n'est joignable qu'à l'écran ou derrière l'économiseur d'écran, et la lecture demandée
-  démarre dès que l'on réveille le téléviseur.
+  touche de sa télécommande, ouvre alors etincelle et réveille le téléviseur. Cela s'active et se
+  désactive dans **Paramètres > Joignable à tout moment, dès le démarrage du téléviseur**, qui ouvre au
+  besoin la page du système où autoriser l'application à se superposer aux autres. Sur « non », elle
+  n'est joignable qu'à l'écran ou derrière l'économiseur d'écran ; sans cette autorisation, la lecture
+  demandée pendant l'économiseur ne démarre que lorsque l'on réveille le téléviseur.
 
 ### Sur le téléphone
 

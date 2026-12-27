@@ -27,6 +27,13 @@ class RemoteKeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val remote = (application as EtincelleTvApp).remote
+        // No intent: Android ended the app and starts this again, wanted only when kept at all times. Only
+        // this start is given up: the app may have come back and just asked for another.
+        if (intent == null && !remote.always) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         NotificationManagerCompat.from(this).createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_MIN).setName(getString(R.string.app_name)).build(),
         )
@@ -44,9 +51,8 @@ class RemoteKeepAliveService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val remote = (application as EtincelleTvApp).remote
         remote.start()
-        return if (remote.always) START_STICKY else START_NOT_STICKY
+        return START_STICKY
     }
 
     companion object {
@@ -67,6 +73,6 @@ class RemoteKeepAliveService : Service() {
 /** Starts the remote control with the TV, and again after an update of the app, when it is kept at all times. */
 class RemoteStarter : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (canComeBack(context)) RemoteKeepAliveService.start(context)
+        if (keptAtAllTimes(context)) RemoteKeepAliveService.start(context)
     }
 }

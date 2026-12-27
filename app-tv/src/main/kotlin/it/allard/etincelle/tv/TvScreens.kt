@@ -587,20 +587,20 @@ fun TvSettingsScreen(
             if (busy) CircularProgressIndicator(Modifier.size(24.dp))
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
-        // The phone finds this TV at all times and wakes it to play what it sends only once the app may
-        // display over other apps; the switch is in the system's settings. Checked again on coming back
-        // from there.
-        var canWake by remember { mutableStateOf(canComeBack(context)) }
-        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { canWake = canComeBack(context) }
-        if (canWake) {
-            Text(
-                "Le téléphone trouve ce téléviseur à tout moment et le réveille pour lancer une lecture.",
-                style = MaterialTheme.typography.titleMedium,
-            )
-        } else {
-            TvButton(onClick = { openOverlaySettings(context) }, highlighted = false) {
-                Text("Laisser le téléphone trouver et réveiller ce téléviseur à tout moment")
-            }
+        // The phone finds this TV with the app not in front too, from the start of the TV on, and wakes it
+        // to play what it sends. It takes "display over other apps", whose switch is in the system's
+        // settings: opened when it is missing, and looked at again on coming back from there.
+        var reachable by remember { mutableStateOf(keptAtAllTimes(context)) }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reachable = keptAtAllTimes(context) }
+        TvButton(
+            onClick = {
+                TvPrefs.setAlwaysReachable(context, !reachable)
+                if (!reachable && !canComeBack(context)) openOverlaySettings(context)
+                reachable = keptAtAllTimes(context)
+            },
+            highlighted = false,
+        ) {
+            Text("Joignable à tout moment, dès le démarrage du téléviseur : " + if (reachable) "oui" else "non")
         }
         // Installed once the app is left with nothing playing, since installing closes it.
         if (autoUpdate != null) {

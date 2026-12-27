@@ -12,6 +12,7 @@ import it.allard.etincelle.core.player.TrackChoices
 object TvPrefs {
     private const val PREFS = "etincelle"
     private const val GRID_COLUMNS = "grid_columns"
+    private const val ALWAYS_REACHABLE = "always_reachable"
     const val MIN_GRID_COLUMNS = 1
     const val MAX_GRID_COLUMNS = 5
     const val DEFAULT_GRID_COLUMNS = 5
@@ -20,6 +21,13 @@ object TvPrefs {
     fun skipAds(context: Context): SkipAds = SkipAds.read(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
 
     fun setSkipAds(context: Context, skip: SkipAds) = SkipAds.write(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE), skip)
+
+    /** Whether a phone is to find this TV at all times, from its start on, the app in front or not. */
+    fun alwaysReachable(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ALWAYS_REACHABLE, true)
+
+    fun setAlwaysReachable(context: Context, on: Boolean) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(ALWAYS_REACHABLE, on).apply()
 
     /** What keeps the subtitles and the audio track chosen on [player] from one stream to the next. */
     fun trackChoices(context: Context, player: Player) = TrackChoices(player, context.getSharedPreferences(PREFS, Context.MODE_PRIVATE))

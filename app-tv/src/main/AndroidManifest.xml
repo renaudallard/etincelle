@@ -9,7 +9,7 @@
     <!-- The phone's remote control stays reachable with the app not in front (RemoteKeepAliveService); a
          connected-device service needs one of the network permissions. Coming back to the front to play
          what the phone sent takes "display over other apps", granted by the user: the remote control is
-         then kept at all times, from the start of the TV on. -->
+         then kept at all times, from the start of the TV on, unless turned off in the settings. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
