@@ -117,6 +117,7 @@ import it.allard.etincelle.core.player.followLive
 import it.allard.etincelle.core.player.followRecording
 import it.allard.etincelle.core.player.followSeparators
 import it.allard.etincelle.core.player.keepScreenOnWhilePlaying
+import it.allard.etincelle.core.player.playingOrPaused
 import it.allard.etincelle.core.ui.installFetchedUpdate
 import it.allard.etincelle.core.ui.installUpdate
 import it.allard.etincelle.core.ui.AutoUpdate
@@ -310,7 +311,7 @@ class MainActivity : ComponentActivity() {
                     // Nor over what another sender has put on the same Chromecast since.
                     if (controller?.castPlaysOwn() == false) continue
                     val p = playerFlow.value
-                    if (upNextSlates.of(upNext).tick(upNext, p.currentPosition, p.duration)) viewModel.playUpNext()
+                    if (upNextSlates.of(upNext).tick(upNext, p.currentPosition, p.duration, p.playingOrPaused())) viewModel.playUpNext()
                 }
             }
         }
@@ -971,6 +972,7 @@ private fun UpNextOverlay(source: PlaybackSource, player: Player, onPlayNext: ()
         upNext,
         position = { player.currentPosition },
         duration = { player.duration },
+        playing = { player.playingOrPaused() },
         onPlayNext = onPlayNext,
         drive = false,
         button = { label, primary, onClick, mod ->

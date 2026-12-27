@@ -51,11 +51,17 @@ class UpNextSlateState {
     // The episode was seen before its slate: only then is the player known to be on it.
     private var armed = false
 
+    // It was playing when last heard of, not paused.
+    private var playing = true
+
     /**
      * Moves the countdown of [upNext] to [positionMs] of [durationMs]; true once, when it runs out and
-     * the next episode should start.
+     * the next episode should start. Not while paused, as after a seek to the last seconds: it waits
+     * until playback goes on. [playing] is null where the player does not say, as while it loads or once
+     * the episode is over: what it was before stands.
      */
-    fun tick(upNext: UpNext, positionMs: Long, durationMs: Long): Boolean {
+    fun tick(upNext: UpNext, positionMs: Long, durationMs: Long, playing: Boolean?): Boolean {
+        if (playing != null) this.playing = playing
         val now = upNext.secondsLeft(positionMs, durationMs)
         if (now == null) {
             hidden = false
@@ -73,7 +79,7 @@ class UpNextSlateState {
         }
         left = now
         // Watching the credits (a hidden slate) lets the episode end without going on.
-        if (now != 0L || fired || hidden) return false
+        if (now != 0L || fired || hidden || !this.playing) return false
         fired = true
         return true
     }
@@ -103,18 +109,19 @@ class UpNextSlates {
 /**
  * The slate offering the next episode near the end of the current one: its title, a countdown, then
  * [UpNext.playLabel] (play it now) and [UpNext.creditsLabel] (hide the slate and watch the end). When
- * the countdown reaches zero, [onPlayNext] runs once. The countdown follows [position] (pausing holds
- * it); a hidden slate comes back only after a seek before it. With [drive] false the countdown runs
- * elsewhere, through [UpNextSlateState.tick], and the slate only shows [state]; with it true, only
- * while the app is on screen, as the app pauses what plays when it is left. [button] draws a button
- * in the app's own style; with [takeFocus] (TV) the play button gets the focus when the slate appears,
- * and [onLeave] runs when the slate goes away, so the caller can hand the focus back.
+ * the countdown reaches zero, [onPlayNext] runs once. The countdown follows [position] and runs out
+ * only while [playing]; a hidden slate comes back only after a seek before it. With [drive] false the
+ * countdown runs elsewhere, through [UpNextSlateState.tick], and the slate only shows [state]; with it
+ * true, only while the app is on screen, as the app pauses what plays when it is left. [button] draws a
+ * button in the app's own style; with [takeFocus] (TV) the play button gets the focus when the slate
+ * appears, and [onLeave] runs when the slate goes away, so the caller can hand the focus back.
  */
 @Composable
 fun UpNextSlate(
     upNext: UpNext,
     position: () -> Long,
     duration: () -> Long,
+    playing: () -> Boolean?,
     onPlayNext: () -> Unit,
     button: @Composable RowScope.(label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier) -> Unit,
     modifier: Modifier = Modifier,
@@ -127,13 +134,14 @@ fun UpNextSlate(
     // The player can change under a running countdown (the cast moving to another device).
     val positionNow by rememberUpdatedState(position)
     val durationNow by rememberUpdatedState(duration)
+    val playingNow by rememberUpdatedState(playing)
     if (drive) {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         LaunchedEffect(upNext, state, lifecycle) {
             // Only while on screen: the app pauses what plays when it is left, and nothing counts down.
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
-                    if (state.tick(upNext, positionNow(), durationNow())) playNext()
+                    if (state.tick(upNext, positionNow(), durationNow(), playingNow())) playNext()
                     delay(TICK_MS)
                 }
             }

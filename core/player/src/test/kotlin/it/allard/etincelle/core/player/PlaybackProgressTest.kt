@@ -3,11 +3,13 @@
 
 package it.allard.etincelle.core.player
 
+import androidx.media3.common.Player
 import it.allard.etincelle.core.model.DrmSpec
 import it.allard.etincelle.core.model.PlaybackSource
 import it.allard.etincelle.core.model.UpNext
 import it.allard.etincelle.core.model.WATCHED_TO_END
 import it.allard.etincelle.core.model.withUpNext
+import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -59,5 +61,22 @@ class PlaybackProgressTest {
         assertEquals(0L, episode.copy(startPositionMs = 157_000).withUpNext(upNext).startPositionMs)
         assertEquals(0L, episode.copy(startPositionMs = 152_000).withUpNext(upNext).startPositionMs)
         assertEquals(151_999L, episode.copy(startPositionMs = 151_999).withUpNext(upNext).startPositionMs)
+    }
+
+    private fun player(state: Int, playWhenReady: Boolean) =
+        Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, _ ->
+            if (method.name == "getPlaybackState") state else if (method.name == "getPlayWhenReady") playWhenReady else null
+        } as Player
+
+    @Test
+    fun `a player loading, over or stopped does not always say whether it plays`() {
+        assertEquals(true, player(Player.STATE_READY, true).playingOrPaused())
+        assertEquals(false, player(Player.STATE_READY, false).playingOrPaused())
+        assertEquals(null, player(Player.STATE_BUFFERING, true).playingOrPaused())
+        assertEquals(false, player(Player.STATE_BUFFERING, false).playingOrPaused())
+        // Paused, then sought to the end: set to play there, it is to go on.
+        assertEquals(null, player(Player.STATE_ENDED, false).playingOrPaused())
+        assertEquals(true, player(Player.STATE_ENDED, true).playingOrPaused())
+        for (set in listOf(true, false)) assertEquals(null, player(Player.STATE_IDLE, set).playingOrPaused())
     }
 }

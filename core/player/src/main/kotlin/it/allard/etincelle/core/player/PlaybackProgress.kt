@@ -3,8 +3,21 @@
 
 package it.allard.etincelle.core.player
 
+import androidx.media3.common.Player
 import it.allard.etincelle.core.model.PlaybackSource
 import it.allard.etincelle.core.model.WATCHED_TO_END
+
+/**
+ * Whether this player plays (true) or is paused (false), or null where it does not say. A Chromecast that
+ * loads passes for playing though it was paused, and nothing tells once it is over or stopped. A player of
+ * this device's, paused and then moved to the very end, is set to play when it is to go on.
+ */
+fun Player.playingOrPaused(): Boolean? = when (playbackState) {
+    Player.STATE_READY -> playWhenReady
+    Player.STATE_BUFFERING -> if (playWhenReady) null else false
+    Player.STATE_ENDED -> if (playWhenReady) true else null
+    else -> null
+}
 
 /** Decides which playback position is worth remembering as a resume point. */
 object PlaybackProgress {

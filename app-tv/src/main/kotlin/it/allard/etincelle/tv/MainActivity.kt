@@ -107,6 +107,7 @@ import it.allard.etincelle.core.player.followLive
 import it.allard.etincelle.core.player.followRecording
 import it.allard.etincelle.core.player.followSeparators
 import it.allard.etincelle.core.player.keepScreenOnWhilePlaying
+import it.allard.etincelle.core.player.playingOrPaused
 import it.allard.etincelle.core.remote.RemoteMessages
 import it.allard.etincelle.core.ui.installFetchedUpdate
 import it.allard.etincelle.core.ui.installUpdate
@@ -1340,6 +1341,7 @@ private fun TvPlayerSurface(
                 upNext,
                 position = { player.currentPosition },
                 duration = { player.duration },
+                playing = { player.playingOrPaused() },
                 onPlayNext = onPlayNext,
                 button = { label, primary, onClick, mod -> TvButton(onClick = onClick, modifier = mod, highlighted = primary) { Text(label) } },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(48.dp),
