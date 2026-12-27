@@ -84,10 +84,11 @@ object RecordingBreaks {
     /**
      * What a recording's playback answer says of it that its search needs: its [sheets] of pictures
      * when its stream has none, whether its pictures [place] its breaks (see
-     * PlaybackSource.placedBreaks), and whether a black its segments' edges cut is joined across them,
-     * [edges] (see PlaybackSource.edgeJoined).
+     * PlaybackSource.placedBreaks), whether a black its segments' edges cut is joined across them,
+     * [edges] (see PlaybackSource.edgeJoined), and whether its adverts can have captions,
+     * [captioned] (see PlaybackSource.captionedAdverts).
      */
-    class Asked(val sheets: PictureSheets?, val place: Boolean, val edges: Boolean)
+    class Asked(val sheets: PictureSheets?, val place: Boolean, val edges: Boolean, val captioned: Boolean = false)
 
     // What its pictures and captions give: its guessed breaks, its pictures within it (see
     // [PlacedBreaks]), stepMs apart, whether its logo is the channel's, and strong, and those breaks
@@ -199,7 +200,11 @@ object RecordingBreaks {
         }
         val found = seen.await()
         val said = captions.await()
-        val guesses = BreakGuess.combine(said?.breaks, found?.guesses, said?.untilMs ?: Long.MAX_VALUE).filter { it.range.first > 0 && it.range.last < lengthMs }
+        val pictures = found?.pictures.orEmpty()
+        val guesses = BreakGuess.combine(said?.breaks, found?.guesses, said?.untilMs ?: Long.MAX_VALUE) { still ->
+            // A show's own logo leaves with the show: what follows without it can be another.
+            asked.captioned && found != null && found.channel && BreakGuess.bare(pictures.filter { it.atMs in still }, found.stepMs)
+        }.filter { it.range.first > 0 && it.range.last < lengthMs }
         found?.copy(guesses = guesses, begun = if (found.stepMs > STRIP_STEP_MS) BreakGuess.begun(guesses, said?.breaks) else guesses) ?: Found(guesses, null, 0L)
     }
 
@@ -404,7 +409,7 @@ private fun recordingOf(player: Player): String? =
 // What the source of the recording [player] plays asks of its search.
 private fun askedOf(player: Player): RecordingBreaks.Asked {
     val source = player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource
-    return RecordingBreaks.Asked(source?.recordingSheets, source?.placedBreaks == true, source?.edgeJoined == true)
+    return RecordingBreaks.Asked(source?.recordingSheets, source?.placedBreaks == true, source?.edgeJoined == true, source?.captionedAdverts == true)
 }
 
 // The manifest of the recording [key], once [player] has it. A cast player has none, and never will:

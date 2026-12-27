@@ -3,10 +3,13 @@
 
 package it.allard.etincelle.core.player
 
+import it.allard.etincelle.core.model.DrmSpec
+import it.allard.etincelle.core.model.PlaybackSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class BreakGuessTest {
@@ -81,6 +84,57 @@ class BreakGuessTest {
         // Seen by one and not by the other, which could tell: not kept.
         assertEquals(emptyList<Guess>(), BreakGuess.combine(captions, listOf(Guess(600_000L..900_000L))))
         assertEquals(emptyList<Guess>(), BreakGuess.combine(captions, emptyList()))
+    }
+
+    @Test
+    fun `captions back long before the logo end a break unless what follows is adverts`() {
+        // TF1, 21 September 2025: its adverts have captions from 2945 s on, the programme is back at 3085 s.
+        val captions = listOf(2_656_000L..2_945_000L)
+        val logo = listOf(Guess(2_649_000L..3_064_000L, sure = true))
+        val asked = mutableListOf<LongRange>()
+        assertEquals(listOf(Guess(2_649_000L..3_064_000L)), BreakGuess.combine(captions, logo) { asked += it; true })
+        assertEquals(listOf(2_945_000L..3_064_000L), asked)
+        assertEquals(listOf(Guess(2_649_000L..2_945_000L)), BreakGuess.combine(captions, logo) { false })
+        // Asked neither where they agree, nor where the captions come back after the logo.
+        BreakGuess.combine(listOf(2_656_000L..3_000_000L, 5_000_000L..5_600_000L), logo + Guess(5_000_000L..5_400_000L)) { fail("asked of $it"); true }
+    }
+
+    @Test
+    fun `only the recordings of the TF1 channels have adverts with captions`() {
+        fun recording(channel: String?) = PlaybackSource("https://x/m.mpd", DrmSpec.None, isLive = false, originRecordingAssetId = "LIVE_1", recordingChannelId = channel)
+        for (channel in listOf("600046", "600036", "600040", "600067")) assertTrue(recording(channel).captionedAdverts)
+        for (channel in listOf("600021", "600045", null)) assertFalse(recording(channel).captionedAdverts)
+        // A replay of theirs has none at all.
+        assertFalse(recording("600046").copy(originRecordingAssetId = null).captionedAdverts)
+    }
+
+    @Test
+    fun `a break made longer over captioned adverts still begins where the show stops`() {
+        // Captions that stop as the logo goes, are back over some adverts, and stop again.
+        val captions = listOf(995_000L..1_200_000L, 1_265_000L..1_430_000L)
+        val longer = BreakGuess.combine(captions, listOf(Guess(998_000L..1_413_000L))) { true }
+        // The second stop gives the same end: the first of the two is the one skipped.
+        assertEquals(listOf(1_006_000L..1_413_000L, 1_273_000L..1_413_000L), BreakGuess.begun(longer, captions).ranges())
+    }
+
+    @Test
+    fun `pictures are of adverts where the logo is not nearly there for a while`() {
+        fun row(stepMs: Long, vararg logo: Double?) = logo.mapIndexed { i, share -> Picture(i * stepMs, share, null, share != null && share < 0.5) }
+        // As TF1 showed after its captions were back, on 21 September 2025.
+        assertTrue(BreakGuess.bare(row(13_760, 0.07, 0.24, 0.05, 0.04, 0.12, 0.12, 0.04, 0.03, 0.33), 13_760))
+        // Like a film's bright scene on 4 December 2026: six pictures make 80 s, three of them faint.
+        assertFalse(BreakGuess.bare(row(13_760, 0.1, 0.0, 0.1, 0.46, 0.03, 0.17, 0.30, 0.38, 0.1), 13_760))
+        assertTrue(BreakGuess.bare(row(13_760, 0.1, 0.0, 0.1, 0.46, 0.03, 0.17, 0.30, 0.18, 0.1), 13_760))
+        // The channel's gone, but the show's own there.
+        assertFalse(BreakGuess.bare(List(8) { Picture(it * 13_760L, 0.0, if (it < 3) 0.9 else 0.4, true) }, 13_760))
+        assertTrue(BreakGuess.bare(List(8) { Picture(it * 13_760L, 0.0, 0.4, true) }, 13_760))
+        // One that could not be read is not known to be without it.
+        assertFalse(BreakGuess.bare(row(13_760, 0.1, null, 0.1, null, 0.03, null, 0.1), 13_760))
+        // Every 4 s, twenty make 80 s.
+        assertFalse(BreakGuess.bare(List(30) { Picture(it * 4_000L, if (it % 2 == 0) 0.25 else 0.0, null, true) }, 4_000))
+        assertTrue(BreakGuess.bare(List(30) { Picture(it * 4_000L, if (it % 2 == 0) 0.24 else 0.0, null, true) }, 4_000))
+        // None to tell by.
+        assertFalse(BreakGuess.bare(emptyList(), 4_000))
     }
 
     @Test

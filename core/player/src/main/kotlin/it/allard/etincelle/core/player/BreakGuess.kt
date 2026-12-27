@@ -56,6 +56,11 @@ internal object BreakGuess {
     // A recording's pictures show what airs up to about this long after their time (8.4 s on TF1).
     private const val SHOWN_LATE_MS = 8_000L
 
+    // The logo reads fainter than this over most adverts, and not over a scene that nearly hides it, in
+    // half of the pictures of such a stretch (see [bare]).
+    private const val FAINT = 0.25
+    private const val FAINT_MS = 80_000L
+
     private val OPENING = Regex("<p\\b[^<>]*>")
     private val TAG = Regex("<[^<>]*>")
 
@@ -509,9 +514,15 @@ internal object BreakGuess {
      * captions alone give is never sure, and one of the logo's stays so only where the captions do
      * not say otherwise of its edges. Captions that end at [captionsUntilMs], before the recording
      * does, tell nothing of a break of the logo's that runs past there: it is kept as the logo gives
-     * it, but never sure.
+     * it, but never sure. Where the captions are back long before the logo, [adverts] tells whether
+     * what airs in between is adverts still, captioned ones: the break then ends with the logo's.
      */
-    fun combine(captions: List<LongRange>?, logo: List<Guess>?, captionsUntilMs: Long = Long.MAX_VALUE): List<Guess> {
+    fun combine(
+        captions: List<LongRange>?,
+        logo: List<Guess>?,
+        captionsUntilMs: Long = Long.MAX_VALUE,
+        adverts: (LongRange) -> Boolean = { false },
+    ): List<Guess> {
         if (captions == null) return logo.orEmpty()
         if (logo == null) return captions.map { Guess(it) }
         val (beyond, within) = logo.partition { it.range.last > captionsUntilMs }
@@ -525,10 +536,25 @@ internal object BreakGuess {
                 val startAgrees = abs(spoken.first - shown.first) <= EDGE_MS
                 val endAgrees = abs(spoken.last - shown.last) <= EDGE_MS
                 val start = if (startAgrees) shown.first else late
-                val end = if (endAgrees) shown.last else early
+                val end = if (endAgrees || early < shown.last && adverts(early..shown.last)) shown.last else early
                 Guess(start..end, guess.sure && startAgrees && endAgrees)
             }
         } + beyond.map { Guess(it.range) }
+    }
+
+    /**
+     * Whether [pictures], [stepMs] apart, are of adverts all along: those of [FAINT_MS] in a row never
+     * have the logo, the channel's or the show's, be it faint, in half of them. A bright scene of the
+     * programme that hides the logo does. Of the 79 breaks of TF1, TMC, TFX and TF1 Séries Films in the
+     * first week of December 2026 whose captions were back over 90 s before the logo, adverts went on in
+     * 75, and it told 62 of them so at some spacing of the pictures from 4 to 20 s; it never did of the
+     * other four, the programme being back.
+     */
+    fun bare(pictures: List<Picture>, stepMs: Long): Boolean {
+        if (pictures.isEmpty() || stepMs <= 0) return false
+        val row = ((FAINT_MS + stepMs - 1) / stepMs).toInt()
+        val held = pictures.map { it.logo == null || it.logo >= FAINT || it.show != null && it.show >= GONE }
+        return held.windowed(minOf(row, held.size)).none { some -> some.count { it } * 2 >= row }
     }
 
     /**

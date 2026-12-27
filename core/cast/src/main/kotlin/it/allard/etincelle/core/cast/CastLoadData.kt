@@ -108,6 +108,8 @@ internal object CastLoadData {
             // sheets of its pictures where its stream has none, as this app does (RecordingBreaks).
             if (source?.breakRecordingId != null) {
                 put("recording", true)
+                // On a channel whose adverts can have captions, the logo may tell better where a break ends.
+                if (source.captionedAdverts) put("captioned_adverts", true)
                 source.recordingSheets?.let { sheets ->
                     put(
                         "sheets",

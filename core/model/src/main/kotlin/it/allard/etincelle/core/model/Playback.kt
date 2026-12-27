@@ -130,6 +130,13 @@ data class PlaybackSource(
         get() = if (isLive) separatedBreaks && originChannelId in LIVE_PLACED_CHANNELS else originRecordingAssetId != null && recordingChannelId in PLACED_CHANNELS
 
     /**
+     * Whether the adverts in this recording can have captions, on the channels that caption many of
+     * theirs: where its captions are back tells little there of where a break ends.
+     */
+    val captionedAdverts: Boolean
+        get() = originRecordingAssetId != null && recordingChannelId in CAPTIONED_CHANNELS
+
+    /**
      * Whether what this live channel airs again is looked for in and about its breaks by the logo,
      * set against what the channels whose breaks the pictures place ([placedBreaks]) kept of theirs:
      * many of the same adverts air on it, which has no blacks between its own, or too few in
@@ -205,6 +212,10 @@ private val EDGE_JOINED_CHANNELS = setOf("600045", "600058", "600021", "600006",
 // was right, by eye, on the cards before and after the adverts. Not TFX, whose programme comes back
 // without its logo for 12 to 20 s, nor the channels with too few recordings to tell.
 private val PLACED_CHANNELS = setOf("600021", "600045", "602425")
+
+// TF1, TMC, TFX and TF1 Séries Films: one break in twelve there has captions back, over adverts, a minute
+// and a half or more before its end (first week of December 2026).
+private val CAPTIONED_CHANNELS = setOf("600046", "600036", "600040", "600067")
 
 // Live, Paris Première, M6, Gulli, Canal J, TIJI, AB 1 and Automoto: every break of theirs the
 // pictures placed landed before the programme, by eye: over a morning on 1 December 2026 (6 and 5 on
