@@ -362,8 +362,8 @@ class MainViewModel(
     private var pairingJob: Job? = null
     private var confirmJob: Job? = null
 
-    // Run [block], returning null on a plain failure but rethrowing CancellationException so cancelling
-    // the pairing job actually stops the loop instead of being swallowed into another poll iteration.
+    // Run [block], returning null on a plain failure but rethrowing CancellationException, so that what was
+    // cancelled (the pairing loop, a title being looked for) stops there instead of going on without an answer.
     private suspend fun <T> orNull(block: suspend () -> T): T? =
         try { block() } catch (c: CancellationException) { throw c } catch (e: Exception) { null }
 
@@ -1375,7 +1375,7 @@ class MainViewModel(
     /** The on-screen programme's air-window for a live channel, for the player's programme-scoped seek
      * bar; best-effort, so a failed lookup just leaves the bar spanning the full window. */
     suspend fun liveProgramWindow(channelId: String, atMs: Long): ProgramWindow? =
-        runCatching { repo.liveProgramWindow(channelId, atMs) }.getOrNull()
+        orNull { repo.liveProgramWindow(channelId, atMs) }
 
     // Without the error of the page left: the settings screen shows what fails there.
     fun openSettings() = _state.update { it.copy(settings = true, updateStatus = null, error = null) }

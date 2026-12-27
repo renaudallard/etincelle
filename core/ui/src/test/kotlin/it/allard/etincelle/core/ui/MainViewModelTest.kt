@@ -17,6 +17,7 @@ import it.allard.etincelle.core.model.MfaChallenge
 import it.allard.etincelle.core.model.PlayKind
 import it.allard.etincelle.core.model.PlaybackSource
 import it.allard.etincelle.core.model.ProgramDetail
+import it.allard.etincelle.core.model.ProgramWindow
 import it.allard.etincelle.core.model.Profiles
 import it.allard.etincelle.core.model.RecordAction
 import it.allard.etincelle.core.model.UpNext
@@ -32,8 +33,12 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.TimeZone
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -176,6 +181,25 @@ class MainViewModelTest {
 
         assertNull(vm.state.value.error)
         assertFalse(vm.state.value.busy)
+    }
+
+    @Test
+    fun aProgrammeAskedForTheChannelLeftAnswersNothing() {
+        val repo = FakeRepo()
+        val vm = viewModel(repo)
+        repo.programme = { throw AppError.Network("offline") }
+        assertNull(runBlocking { vm.liveProgramWindow("1", 0L) })
+
+        // Left while the guide is asked: what waited for the answer does not go on as if there was none.
+        repo.programme = { awaitCancellation() }
+        var wentOn = false
+        val asking = CoroutineScope(Dispatchers.Main).launch {
+            vm.liveProgramWindow("1", 0L)
+            wentOn = true
+        }
+        asking.cancel()
+        assertTrue(asking.isCancelled)
+        assertFalse(wentOn)
     }
 
     @Test
@@ -893,6 +917,9 @@ class MainViewModelTest {
     }
 
     private class FakeRepo : MolotovRepository by UNEXPECTED {
+        var programme: suspend () -> ProgramWindow? = { null }
+        override suspend fun liveProgramWindow(channelId: String, atMs: Long?) = programme()
+
         var restore: suspend () -> Boolean = { true }
         var home: suspend () -> ContentPage = { HOME }
         var page: suspend (String) -> ContentPage = { url -> ContentPage("page", emptyList(), reloadUrl = url) }
