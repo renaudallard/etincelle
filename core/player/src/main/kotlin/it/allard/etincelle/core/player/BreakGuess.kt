@@ -53,6 +53,9 @@ internal object BreakGuess {
     private const val SHARED_MS = 60_000L
     private const val EDGE_MS = 90_000L
 
+    // A recording's pictures show what airs up to about this long after their time (8.4 s on TF1).
+    private const val SHOWN_LATE_MS = 8_000L
+
     private val OPENING = Regex("<p\\b[^<>]*>")
     private val TAG = Regex("<[^<>]*>")
 
@@ -526,6 +529,22 @@ internal object BreakGuess {
                 Guess(start..end, guess.sure && startAgrees && endAgrees)
             }
         } + beyond.map { Guess(it.range) }
+    }
+
+    /**
+     * The breaks [guesses] of a recording, by pictures too far apart to tell where the programme
+     * stops, from where it most likely has: [SHOWN_LATE_MS] after the first picture without the logo,
+     * and not before its [captions] stop. Over the marked breaks of TF1, TMC, TFX and TF1 Séries Films in
+     * the first week of December 2026, by pictures 13.8 s apart, 29 % then began over a second before
+     * the adverts, for 60 % from the picture itself, and 11 s more of the adverts were shown.
+     */
+    fun begun(guesses: List<Guess>, captions: List<LongRange>?): List<Guess> = guesses.mapNotNull { guess ->
+        val shown = guess.range
+        val from = shown.first + SHOWN_LATE_MS
+        // The first stop that lasts past there, not a later one in the same break.
+        val stopMs = captions.orEmpty().firstOrNull { it.last > from }?.first ?: from
+        val begun = maxOf(from, stopMs)
+        if (begun < shown.last) guess.copy(range = begun..shown.last) else null
     }
 }
 

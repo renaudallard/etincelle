@@ -90,8 +90,16 @@ object RecordingBreaks {
     class Asked(val sheets: PictureSheets?, val place: Boolean, val edges: Boolean)
 
     // What its pictures and captions give: its guessed breaks, its pictures within it (see
-    // [PlacedBreaks]), stepMs apart, and whether its logo is the channel's, and strong.
-    private data class Found(val guesses: List<Guess>, val pictures: List<Picture>?, val stepMs: Long, val channel: Boolean = false, val strong: Boolean = false)
+    // [PlacedBreaks]), stepMs apart, whether its logo is the channel's, and strong, and those breaks
+    // from where they are skipped (see BreakGuess.begun).
+    private data class Found(
+        val guesses: List<Guess>,
+        val pictures: List<Picture>?,
+        val stepMs: Long,
+        val channel: Boolean = false,
+        val strong: Boolean = false,
+        val begun: List<Guess> = guesses,
+    )
 
     // By the captions and pictures, and by the blacks between the adverts about what those give, and
     // where its pictures place its breaks, where they have the logo away.
@@ -112,7 +120,7 @@ object RecordingBreaks {
      * Empty when none is found; null when it could not be read, and is not to be asked again before
      * [RETRY_MS].
      */
-    suspend fun find(key: String, manifest: DashManifest, asked: Asked): List<Guess>? = guesses.find(key, manifest, asked)?.guesses
+    suspend fun find(key: String, manifest: DashManifest, asked: Asked): List<Guess>? = guesses.find(key, manifest, asked)?.begun
 
     /**
      * The breaks that the blacks between the adverts of the recording [key] give and that count, as
@@ -192,7 +200,7 @@ object RecordingBreaks {
         val found = seen.await()
         val said = captions.await()
         val guesses = BreakGuess.combine(said?.breaks, found?.guesses, said?.untilMs ?: Long.MAX_VALUE).filter { it.range.first > 0 && it.range.last < lengthMs }
-        found?.copy(guesses = guesses) ?: Found(guesses, null, 0L)
+        found?.copy(guesses = guesses, begun = if (found.stepMs > STRIP_STEP_MS) BreakGuess.begun(guesses, said?.breaks) else guesses) ?: Found(guesses, null, 0L)
     }
 
     // Counted: within what the player library counts, which reads no endNumber. Read: its bytes, when

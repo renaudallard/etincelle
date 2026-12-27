@@ -431,7 +431,8 @@ Les coupures sont trouvées de quatre façons :
 Au direct, il n'y a nulle part où sauter. Dans un **enregistrement**, les coupures sont cherchées à
 l'ouverture d'après ses vignettes (pour un enregistrement ancien qui n'en a pas dans son flux, d'après
 les planches de vignettes que le service en garde, plus espacées : une coupure qu'elles devinent
-s'arrête d'autant plus tôt) et ses sous-titres, et d'après les noirs entre les publicités sur les
+commence huit secondes après la première sans le logo, et pas avant que les sous-titres s'arrêtent, et
+finit d'autant plus tôt) et ses sous-titres, et d'après les noirs entre les publicités sur les
 chaînes qui en mettent : une coupure ainsi trouvée à l'intérieur d'une coupure des vignettes ou des
 sous-titres compte, mais n'est proposée que par le bouton (ou passée sans le demander avec
 **Toutes**), rien n'y vérifiant où elle finit ; si celle des vignettes est presque sûre, elle est

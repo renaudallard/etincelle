@@ -84,6 +84,22 @@ class BreakGuessTest {
     }
 
     @Test
+    fun `by pictures far apart a break begins once the programme has most likely stopped`() {
+        val guesses = listOf(Guess(998_000L..1_413_000L), Guess(2_649_000L..3_064_000L))
+        // TF1, 21 September 2025: the captions stop at 1001 and 2656 s, the pictures 8 s late.
+        assertEquals(listOf(1_006_000L..1_413_000L, 2_657_000L..3_064_000L), BreakGuess.begun(guesses, listOf(1_001_000L..1_430_000L, 2_656_000L..2_945_000L)).ranges())
+        // Captions that go on for longer, the first of two stops in the break: from there.
+        assertEquals(listOf(1_060_000L..1_413_000L), BreakGuess.begun(guesses.take(1), listOf(1_060_000L..1_240_000L, 1_300_000L..1_430_000L)).ranges())
+        // Captions that stop just before the logo goes: not at a later stop in the same break.
+        assertEquals(listOf(1_006_000L..1_413_000L), BreakGuess.begun(guesses.take(1), listOf(995_000L..1_200_000L, 1_265_000L..1_430_000L)).ranges())
+        // None stop in it, or there are none to go by.
+        assertEquals(listOf(1_006_000L..1_413_000L), BreakGuess.begun(guesses.take(1), listOf(990_000L..1_430_000L)).ranges())
+        assertEquals(listOf(1_006_000L..1_413_000L), BreakGuess.begun(guesses.take(1), null).ranges())
+        // Nothing left of one that ends by then.
+        assertEquals(emptyList<LongRange>(), BreakGuess.begun(listOf(Guess(998_000L..1_006_000L)), null).ranges())
+    }
+
+    @Test
     fun `a break of the logo past where the captions end is kept as the logo gives it, never sure`() {
         // An older recording whose captions end at 1370.88 s: a break the logo sees across that or
         // after it is one the captions could not tell.
