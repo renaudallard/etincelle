@@ -704,6 +704,13 @@ durerait plus de vingt minutes.
   lecture/pause, recul de 10 s et avance de 30 s. Elles pilotent aussi le Chromecast pendant une
   diffusion, direct compris. Toucher la notification ramène dans l'application, et le point de reprise
   est enregistré dès que l'on quitte l'application.
+- Sur un direct, leur titre est celui du **programme regardé** : il change à l'heure que donne le guide,
+  parfois seulement prévue, et revient au précédent quand on rembobine jusque-là, sur le téléphone comme
+  pendant une diffusion. Là où le guide ne sait plus ce qui passait, le dernier titre reste. Le guide est
+  donc demandé aussi application quittée, tant que le direct joue : à chaque changement de programme, et
+  au plus une fois par minute quand il n'a pas de réponse ou ne donne que l'heure prévue. Le Chromecast
+  lui-même, les autres téléphones qui le pilotent et l'application relancée pendant une diffusion gardent
+  le titre du lancement, comme le téléphone avec le récepteur Fubo officiel (expérimental).
 - Relancée pendant une diffusion passant par les services Google, l'application la retrouve, et la
   notification en reprend aussitôt le titre.
 - Un direct rembobiné retrouve sa place quand le flux doit être redemandé. Un lecteur que la reprise n'a
@@ -721,9 +728,9 @@ durerait plus de vingt minutes.
   et il est rechargé à sa place au retour. Quittée avec un programme en cours, l'application le met en
   pause et le reprend là où il en était, ou au direct si cela remonte plus loin que la fenêtre de
   rembobinage.
-- L'application signale au système ce qu'elle lit (titre, position) tant qu'elle est à l'écran : il peut
-  la mettre en pause, la reprendre ou s'y déplacer, par exemple à la voix avec l'Assistant, mais ni y
-  lancer autre chose, ni passer à un autre programme.
+- L'application signale au système ce qu'elle lit (titre, celui du programme regardé sur un direct, et
+  position) tant qu'elle est à l'écran : il peut la mettre en pause, la reprendre ou s'y déplacer, par
+  exemple à la voix avec l'Assistant, mais ni y lancer autre chose, ni passer à un autre programme.
 - etincelle publie une rangée **etincelle** de programmes recommandés sur l'écran d'accueil et place
   les programmes commencés dans **Continuer à regarder** (Watch Next), à partir des listes de Molotov.
   Elles se mettent à jour toutes les trois heures et chaque fois que l'on quitte l'application ; choisir

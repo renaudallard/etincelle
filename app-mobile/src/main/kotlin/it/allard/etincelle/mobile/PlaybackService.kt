@@ -11,7 +11,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
@@ -20,6 +19,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import it.allard.etincelle.core.player.TitledPlayer
 import java.util.UUID
 
 /**
@@ -55,8 +55,8 @@ class PlaybackService : MediaSessionService() {
     // cast: nothing starts the next episode or fetches a fresh stream. Keep the notification through
     // that gap; one lasting longer than ITEM_GAP_MS is not a change of item, so let media3 act on it.
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
-        val player = session.player
-        if (player !is ExoPlayer && player.currentTimeline.isEmpty) {
+        val player = session.player as TitledPlayer
+        if (!player.playsHere && player.currentTimeline.isEmpty) {
             if (gapEnd == null) {
                 gapEnd = Runnable {
                     gapEnd = null
@@ -106,7 +106,7 @@ class PlaybackService : MediaSessionService() {
         ).build()
 
         /** The session for [player]; tapping the notification brings the app back. */
-        fun createSession(context: Context, player: Player): MediaSession =
+        fun createSession(context: Context, player: TitledPlayer): MediaSession =
             MediaSession.Builder(context, player)
                 // One of its own for each activity: Android may create the next activity before it has
                 // destroyed the one being closed, whose session still exists, and two sessions under

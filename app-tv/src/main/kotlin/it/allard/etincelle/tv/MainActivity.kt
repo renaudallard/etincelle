@@ -101,6 +101,7 @@ import it.allard.etincelle.core.player.PlaybackRecovery
 import it.allard.etincelle.core.player.PlayedSeparators
 import it.allard.etincelle.core.player.RewindHold
 import it.allard.etincelle.core.player.ScreenBank
+import it.allard.etincelle.core.player.TitledPlayer
 import it.allard.etincelle.core.player.followAired
 import it.allard.etincelle.core.player.followLive
 import it.allard.etincelle.core.player.followRecording
@@ -177,6 +178,9 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
         MainViewModelFactory((application as EtincelleTvApp).container.repository, UpdateChecker(BuildConfig.VERSION_NAME, "tv"), AutoUpdate(this).takeIf { BuildConfig.SELF_UPDATE })
     }
     private var player: ExoPlayer? = null
+
+    // [player] under the title of the programme a live channel is at, for the media session and the phone.
+    private var titled: TitledPlayer? = null
     private var session: MediaSession? = null
     private var loadControl: AdaptiveLoadControl? = null
     // The separators in what the player downloads, which tell the ad break search where to read.
@@ -283,6 +287,7 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
             }
         })
         player = exo
+        titled = TitledPlayer(exo)
         remote.attach(this)
         // Opening the app turns the screen on (see the manifest), which older versions only take from here.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) turnScreenOn(true)
@@ -357,6 +362,7 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
                                 away = unloadedNow,
                                 returning = { reloadJob?.isActive == true },
                                 onAdBreak = { skipAdBreak = it },
+                                onTitle = { titled?.title = it },
                                 played = playedSeparators,
                             )
                         }
@@ -644,7 +650,7 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
             else -> if (unloaded) RemoteMessages.STATE_PAUSED else RemoteMessages.STATE_BUFFERING
         }
         status.put(RemoteMessages.STATE, playback)
-            .put(RemoteMessages.TITLE, source.title.orEmpty())
+            .put(RemoteMessages.TITLE, titled?.title ?: source.title.orEmpty())
             .put(RemoteMessages.POSITION, player.currentPosition)
             .put(RemoteMessages.DURATION, player.duration.takeIf { it != C.TIME_UNSET } ?: -1L)
             .put(RemoteMessages.LIVE, source.isLive)
@@ -714,8 +720,8 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
         // by voice, while the app is on screen. Nothing more: a stream is a single item, and no other
         // app is to load one. A new id each time: Android may start the next activity before it has
         // stopped this one, and two sessions under one id are refused with an exception.
-        player?.let { exo ->
-            session = MediaSession.Builder(this, exo)
+        titled?.let { shown ->
+            session = MediaSession.Builder(this, shown)
                 .setId(UUID.randomUUID().toString())
                 .setCallback(object : MediaSession.Callback {
                     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo) =
@@ -902,6 +908,7 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
         session = null
         player?.release()
         player = null
+        titled = null
         loadControl = null
         super.onDestroy()
     }
@@ -939,6 +946,8 @@ private fun TvPlayerSurface(
     returning: () -> Boolean = { false },
     // Told what skips the ad break on offer, for a phone to ask for it too, and null when there is none.
     onAdBreak: ((() -> Unit)?) -> Unit = {},
+    // Told the title of the programme a live channel is at, which is not for long the one it was started on.
+    onTitle: (String) -> Unit = {},
     // What the player finds in what it downloads, for the ad break search.
     played: PlayedSeparators? = null,
 ) {
@@ -1177,9 +1186,20 @@ private fun TvPlayerSurface(
     // The view below is made once, but the source can change under it (the next episode, a channel
     // the phone sends) along with its ad break and skipper: its keys go to this composition's handler.
     val keyHandler = rememberUpdatedState<(KeyEvent) -> Boolean> { remoteKey(it) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(source, lifecycle) {
+        if (!source.isLive) return@LaunchedEffect
+        val window = Timeline.Window()
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            programme.followTitle(
+                // Not while it still goes back to where it was handed over, or to where the app was left.
+                at = { if (pendingRewind || returning()) null else LivePlayback.playheadEpochMs(player, window) },
+                show = { it.title?.let(onTitle) },
+            )
+        }
+    }
     // Per source, not per kind: another live channel has its own programme, rewind and channel to ask.
     // Only while the app is on screen: it draws the bar, and asks the guide for the programme that follows.
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(source, lifecycle) {
         // VOD and recordings have no live edge, so do not poll: stay at "not behind" without a 1s loop.
         if (!source.isLive) {

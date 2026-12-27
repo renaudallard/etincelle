@@ -802,7 +802,7 @@ class FuboRepositoryTest {
                   {"program":{"title":"P"},"assets":[{"accessRights":{"startTime":"$began","endTime":"$end"}}]}]}}]}""",
             ),
         )
-        val window = ProgramWindow(rfc3339UtcToEpochMillis(began)!!, rfc3339UtcToEpochMillis(end)!!)
+        val window = ProgramWindow(rfc3339UtcToEpochMillis(began)!!, rfc3339UtcToEpochMillis(end)!!, "P")
 
         assertEquals(window, repo.resolveLiveChannel("600048").programWindow)
         assertEquals(window, repo.liveProgramWindow("600048"))
@@ -834,7 +834,7 @@ class FuboRepositoryTest {
 
         liveChannel(rfc3339Utc(now - 30 * 60_000), rfc3339Utc(now + 60 * 60_000), MockResponse().setBody(guide))
         assertEquals(
-            ProgramWindow(rfc3339UtcToEpochMillis(began)!!, rfc3339UtcToEpochMillis(ended)!!),
+            ProgramWindow(rfc3339UtcToEpochMillis(began)!!, rfc3339UtcToEpochMillis(ended)!!, "P"),
             repo.liveProgramWindow("600048", earlier),
         )
 

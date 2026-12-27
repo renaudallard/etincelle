@@ -202,8 +202,11 @@ private fun EpgProgramWithAssetsDto.toCard(
  */
 internal fun EpgResponse.onAirWindow(channelId: String, nowMs: Long): ProgramWindow? =
     response.orEmpty().firstOrNull { it.data?.channel?.id == channelId }?.data?.programsWithAssets.orEmpty()
-        .mapNotNull { it.assets?.firstOrNull()?.accessRights }
-        .mapNotNull { AccessRightsV2WindowDto(it.startTime, it.endTime).toProgramWindow() }
+        .mapNotNull { on ->
+            on.assets?.firstOrNull()?.accessRights
+                ?.let { AccessRightsV2WindowDto(it.startTime, it.endTime).toProgramWindow() }
+                ?.copy(title = on.program?.heading ?: on.program?.title)
+        }
         .firstOrNull { nowMs >= it.startMs && nowMs < it.endMs }
 
 /** The programmes of a home feed, each with its first playable asset. */

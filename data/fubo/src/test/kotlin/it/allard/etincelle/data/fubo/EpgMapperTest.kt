@@ -178,7 +178,7 @@ class EpgMapperTest {
     @Test
     fun `the programme on air is the one the guide has running on that channel`() {
         fun programme(start: String, end: String) =
-            EpgProgramWithAssetsDto(EpgProgramDto("P", null, null), listOf(EpgAssetDto(EpgAccessRightsDto(start, end))))
+            EpgProgramWithAssetsDto(EpgProgramDto("Episode at $start", "Show", null), listOf(EpgAssetDto(EpgAccessRightsDto(start, end))))
         val response = EpgResponse(
             response = listOf(
                 EpgEntryDto(EpgChannelDataDto(EpgChannelDto("1", "x", "X", null), listOf(programme("2026-11-17T00:00:00Z", "2026-11-17T06:00:00Z")))),
@@ -196,8 +196,9 @@ class EpgMapperTest {
         val start = rfc3339UtcToEpochMillis("2026-11-17T00:04:10Z")!!
         val end = rfc3339UtcToEpochMillis("2026-11-17T05:00:00Z")!!
 
-        assertEquals(ProgramWindow(start, end), response.onAirWindow("600048", start))
-        assertEquals(ProgramWindow(start, end), response.onAirWindow("600048", end - 1))
+        // Under the show's name, not its episode's, as a stream's own answer gives it.
+        assertEquals(ProgramWindow(start, end, "Show"), response.onAirWindow("600048", start))
+        assertEquals(ProgramWindow(start, end, "Show"), response.onAirWindow("600048", end - 1))
         // Past what the guide holds, and a channel it does not have.
         assertNull(response.onAirWindow("600048", end))
         assertNull(response.onAirWindow("2", start))

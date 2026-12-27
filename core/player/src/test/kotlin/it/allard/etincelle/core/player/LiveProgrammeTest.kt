@@ -3,10 +3,17 @@
 
 package it.allard.etincelle.core.player
 
+import it.allard.etincelle.core.model.DrmSpec
+import it.allard.etincelle.core.model.PlaybackSource
 import it.allard.etincelle.core.model.ProgramWindow
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -68,5 +75,60 @@ class LiveProgrammeTest {
         val programme = LiveProgramme(real) { asked++; null }
         assertEquals(real, programme.atPlayhead(744 * min, 744 * min))
         assertEquals(0, asked)
+    }
+
+    // The titles shown while playback is at each of [places] in turn, one look after the other.
+    private fun titles(programme: LiveProgramme, vararg places: Long?): List<String?> = runBlocking {
+        val shown = mutableListOf<String?>()
+        val left = places.toMutableList()
+        val following = launch(start = CoroutineStart.UNDISPATCHED) {
+            programme.followTitle(at = { left.removeFirst() }, tickMs = 1) { shown += it.title }
+        }
+        while (left.isNotEmpty()) yield()
+        following.cancelAndJoin()
+        shown
+    }
+
+    // Two shows known, no longer planned ones.
+    private val news = ProgramWindow(700 * min + 9_000L, 742 * min + 20_000L, "News")
+    private val film = ProgramWindow(742 * min + 20_000L, 875 * min, "Film")
+    private fun guide(at: Long) = listOf(news, film).firstOrNull { at >= it.startMs && at < it.endMs }
+
+    @Test
+    fun `the title follows playback into the next programme and back`() {
+        val programme = LiveProgramme(news, ::guide)
+        assertEquals(
+            listOf("News", "Film", "News"),
+            titles(programme, 741 * min, 741 * min, 743 * min, 743 * min, 730 * min, 730 * min),
+        )
+    }
+
+    @Test
+    fun `a title only passed by is not shown`() {
+        // Handed over behind the live point: the stream stands at that point first.
+        assertEquals(listOf("News"), titles(LiveProgramme(film, ::guide), 800 * min, 730 * min, 730 * min))
+    }
+
+    @Test
+    fun `an unknown place or programme leaves the title as it is`() {
+        val programme = LiveProgramme(news, ::guide)
+        assertEquals(listOf("News"), titles(programme, 741 * min, 741 * min, null, null, 100 * min, 100 * min))
+        // An unnamed one too.
+        assertEquals(emptyList<String>(), titles(LiveProgramme(real) { null }, 744 * min, 744 * min))
+        // And one just over, which the bar still shows: it was not at that place.
+        assertEquals(emptyList<String>(), titles(LiveProgramme(news) { null }, 743 * min, 743 * min))
+    }
+
+    @Test
+    fun `all that follow a channel share what the guide answered`() = runBlocking {
+        var asked = 0
+        val programmes = LiveProgrammes { id, at -> asked++; guide(at).takeIf { id == "1" } }
+        val source = PlaybackSource("https://cdn/l.mpd", DrmSpec.None, isLive = true, programWindow = news, originChannelId = "1")
+        assertEquals(film, programmes.of(source).atPlayhead(750 * min, 750 * min))
+        assertEquals(film, programmes.of(source.copy()).atPlayhead(750 * min, 750 * min))
+        assertEquals(1, asked)
+        // Another channel has its own.
+        assertNull(programmes.of(source.copy(originChannelId = "2", programWindow = null)).atPlayhead(750 * min, 750 * min))
+        assertEquals(2, asked)
     }
 }

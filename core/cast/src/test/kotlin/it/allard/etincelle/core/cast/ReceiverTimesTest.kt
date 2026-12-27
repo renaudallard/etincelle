@@ -98,6 +98,14 @@ class ReceiverTimesTest {
     }
 
     @Test
+    fun aLiveStreamIsAtATimeOfDayAtItsLivePointToo() {
+        assertEquals(NOW, live.copy(time = live.end).liveAtMs(NOW))
+        assertEquals(NOW - 5_000, live.copy(time = live.end - 5.0).liveAtMs(NOW))
+        // Without the live window nothing says so.
+        assertNull(ReceiverTimes(14385.0, 0.0, 0.0).liveAtMs(NOW))
+    }
+
+    @Test
     fun aRangeGivenTheWrongWayRoundSeeksToItsEnd() {
         // Only its start given, the end read as 0: nothing to clamp into.
         val odd = ReceiverTimes(0.0, 30.0, 0.0)

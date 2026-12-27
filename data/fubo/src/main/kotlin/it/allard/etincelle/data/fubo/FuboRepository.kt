@@ -782,9 +782,10 @@ class FuboRepository(
         coroutineScope {
             val onAir = if (programme) async { onAirWindow(channelId) } else null
             val resp = api.playbackAsset(channelId = channelId, type = "live")
-            resp.toPlaybackSource(ownHost).copy(
+            val source = resp.toPlaybackSource(ownHost)
+            source.copy(
                 originChannelId = channelId,
-                programWindow = onAir?.await() ?: resp.accessRightsV2?.live?.toProgramWindow(),
+                programWindow = onAir?.await() ?: resp.accessRightsV2?.live?.toProgramWindow()?.copy(title = source.title),
             )
         }
     }

@@ -104,13 +104,14 @@ import it.allard.etincelle.core.player.AdSkipper
 import it.allard.etincelle.core.player.AiredLibrary
 import it.allard.etincelle.core.player.LiveBarGeometry
 import it.allard.etincelle.core.player.LivePlayback
-import it.allard.etincelle.core.player.LiveProgramme
+import it.allard.etincelle.core.player.LiveProgrammes
 import it.allard.etincelle.core.player.LogoBank
 import it.allard.etincelle.core.player.MediaItemFactory
 import it.allard.etincelle.core.player.PlaybackProgress
 import it.allard.etincelle.core.player.PlaybackRecovery
 import it.allard.etincelle.core.player.PlayedSeparators
 import it.allard.etincelle.core.player.ScreenBank
+import it.allard.etincelle.core.player.TitledPlayer
 import it.allard.etincelle.core.player.followAired
 import it.allard.etincelle.core.player.followLive
 import it.allard.etincelle.core.player.followRecording
@@ -149,6 +150,7 @@ class MainActivity : ComponentActivity() {
     // The separators in what the player downloads, which tell the ad break search where to read.
     private val playedSeparators = PlayedSeparators()
     private var mediaSession: MediaSession? = null
+    private val programmes by lazy { LiveProgrammes(viewModel::liveProgramWindow) }
     // Stops what plays and saves its resume point; set in onCreate, run when the activity ends.
     private var endPlayback: () -> Unit = {}
 
@@ -251,10 +253,35 @@ class MainActivity : ComponentActivity() {
         // The media notification and lock screen control what plays: this phone, or the Chromecast
         // during a cast. The Cast framework posts no notification of its own here (its notification
         // service is not declared), so the session follows the cast player too.
-        val session = PlaybackService.createSession(this, exo)
+        val titled = mutableMapOf<Player, TitledPlayer>()
+        val shown = { titled.getOrPut(playerFlow.value) { TitledPlayer(playerFlow.value) } }
+        val session = PlaybackService.createSession(this, shown())
         mediaSession = session
         PlaybackService.session = session
-        lifecycleScope.launch { playerFlow.collect { session.player = it } }
+        lifecycleScope.launch { playerFlow.collect { session.player = shown() } }
+        // They name the programme a live channel is at, which is not for long the one it was started on. With
+        // the app away too, where they are what shows it, but not while paused: the title stands then.
+        lifecycleScope.launch {
+            val window = Timeline.Window()
+            viewModel.state.map { it.playing?.takeIf(PlaybackSource::isLive) }.distinctUntilChanged().collectLatest { source ->
+                if (source == null) return@collectLatest
+                var looked = shown()
+                programmes.of(source).followTitle(
+                    at = {
+                        looked = shown()
+                        when {
+                            !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !looked.isPlaying -> null
+                            controller != null -> controller.liveAtMs(source)
+                            else -> LivePlayback.playheadEpochMs(exo, window)
+                        }
+                    },
+                    show = {
+                        looked.title = it.title
+                        controller?.liveProgramme = it
+                    },
+                )
+            }
+        }
         // The phone's own store, which nothing writes during a cast, counts when it is further along
         // than what the service last heard, and most ends of a cast (stopped on the TV, TV off, receiver
         // giving up, its token run out) leave no position to read: keep it as it goes.
@@ -323,6 +350,7 @@ class MainActivity : ComponentActivity() {
                         currentPlayer = currentPlayer,
                         onLocalPlayer = currentPlayer === exo,
                         played = playedSeparators,
+                        programmes = programmes,
                         vm = viewModel,
                         upNextSlates = upNextSlates,
                         castState = castState,
@@ -525,6 +553,7 @@ private fun AppRoot(
     onLocalPlayer: Boolean,
     // What the phone's own player finds in what it downloads, for the ad break search.
     played: PlayedSeparators,
+    programmes: LiveProgrammes,
     vm: MainViewModel,
     upNextSlates: UpNextSlates,
     castState: CastUiState,
@@ -628,7 +657,7 @@ private fun AppRoot(
                             BackHandler { vm.stopPlaying() }
                             PlayerSurface(
                                 playing!!, currentPlayer, castState, onCastConnect, onCastDisconnect, onCastActiveScan,
-                                fetchProgramWindow = vm::liveProgramWindow,
+                                programmes,
                                 onPlayNext = vm::playUpNext,
                                 upNextSlate = upNextSlate,
                                 startOver = playing !== startedOver,
@@ -648,7 +677,7 @@ private fun AppRoot(
                             BackHandler { castControlsOpen = false }
                             PlayerSurface(
                                 playing!!, currentPlayer, castState, onCastConnect, onCastDisconnect, onCastActiveScan,
-                                fetchProgramWindow = vm::liveProgramWindow, secure = false,
+                                programmes, secure = false,
                                 onPlayNext = vm::playUpNext,
                                 upNextSlate = upNextSlate,
                             )
@@ -989,7 +1018,7 @@ private fun PlayerSurface(
     onCastConnect: (String) -> Unit,
     onCastDisconnect: (keepPlaying: Boolean) -> Unit,
     onCastActiveScan: (Boolean) -> Unit,
-    fetchProgramWindow: suspend (String, Long) -> ProgramWindow?,
+    programmes: LiveProgrammes,
     secure: Boolean = true,
     onPlayNext: () -> Unit = {},
     upNextSlate: UpNextSlateState? = null,
@@ -1024,9 +1053,7 @@ private fun PlayerSurface(
     // (which do report one) get the programme bar.
     val showBar = source.isLive && (secure || currentPlayer !is LiveSkipCastPlayer)
     var programWindow by remember(source) { mutableStateOf(source.programWindow) }
-    val programme = remember(source) {
-        LiveProgramme(source.programWindow) { at -> source.originChannelId?.let { fetchProgramWindow(it, at) } }
-    }
+    val programme = remember(source) { programmes.of(source) }
     var barGeometry by remember { mutableStateOf<LiveBarGeometry?>(null) }
     // Finds the ad break playback is in, or comes to in a recording, and skips it, asked to or not.
     val adSkipper = remember(currentPlayer, source) { AdSkipper(LocalPrefs.skipAds(view.context)) }

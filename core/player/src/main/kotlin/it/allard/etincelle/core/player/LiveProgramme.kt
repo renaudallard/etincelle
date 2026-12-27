@@ -5,7 +5,9 @@ package it.allard.etincelle.core.player
 
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import it.allard.etincelle.core.model.PlaybackSource
 import it.allard.etincelle.core.model.ProgramWindow
+import kotlinx.coroutines.delay
 
 // How often the guide is asked for the programme playback is in when none known is it, and how long
 // it is left alone after it had none to give: what was on an hour ago will not come later.
@@ -20,6 +22,20 @@ private const val LINGER_MS = 5 * 60_000L
 // guide gives two to four minutes into the programme: it is asked again, this often, for that long.
 private const val PLANNED_ASK_MS = 60_000L
 private const val PLANNED_FOR_MS = 15 * 60_000L
+
+// How often the title is looked at: longer than a stream stands at its live point on its way back.
+private const val TITLE_TICK_MS = 5_000L
+
+/** The [LiveProgramme] of the live channel being played, one for all that follow it: the guide is asked once. */
+class LiveProgrammes(private val ask: suspend (channelId: String, atMs: Long) -> ProgramWindow?) {
+    private var last: Pair<PlaybackSource, LiveProgramme>? = null
+
+    fun of(source: PlaybackSource): LiveProgramme {
+        last?.let { (of, programme) -> if (of == source) return programme }
+        return LiveProgramme(source.programWindow) { at -> source.originChannelId?.let { ask(it, at) } }
+            .also { last = source to it }
+    }
+}
 
 /**
  * The programme a live stream's bar is scaled to: the one playback is in, which is not the one on air
@@ -47,6 +63,24 @@ class LiveProgramme(first: ProgramWindow?, private val ask: suspend (Long) -> Pr
         // Not anchored to the clock yet, or not at all: what it was resolved with.
         val at = LivePlayback.playheadEpochMs(player, window) ?: return shown
         return atPlayhead(at, nowMs)
+    }
+
+    /**
+     * Gives [show] the programme playback is in, for its title, for as long as this runs. [at] is the time of
+     * day (epoch ms) playback is at, or null when not known: the title shown last then stands, as it does
+     * where the guide has none, whatever [current] still gives of a programme just over. A title is only
+     * shown once found twice in a row: a stream that starts behind its live point stands at that point for
+     * some seconds before it goes there.
+     */
+    suspend fun followTitle(at: () -> Long?, tickMs: Long = TITLE_TICK_MS, show: (ProgramWindow) -> Unit) {
+        var found: String? = null
+        while (true) {
+            val programme = at()?.let { place -> atPlayhead(place, System.currentTimeMillis())?.takeIf { it.holds(place) } }
+            val title = programme?.title
+            if (title != null && title == found) show(programme)
+            found = title
+            delay(tickMs)
+        }
     }
 
     /** As [current], for playback at [at] (epoch ms). */
@@ -82,12 +116,6 @@ class LiveProgramme(first: ProgramWindow?, private val ask: suspend (Long) -> Pr
     }
 
     internal companion object {
-        // A couple of seconds short of its start still counts as in it: a seek to the programme's
-        // beginning may land there.
-        private const val START_SLACK_MS = 2_000L
-
-        fun ProgramWindow.holds(atMs: Long) = atMs >= startMs - START_SLACK_MS && atMs < endMs
-
         /** Whether [window]'s start, on the minute, may be the planned one still, at [atMs]. */
         fun planned(window: ProgramWindow, atMs: Long) =
             window.startMs % 60_000L == 0L && atMs - window.startMs < PLANNED_FOR_MS

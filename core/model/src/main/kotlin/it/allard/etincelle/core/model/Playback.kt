@@ -18,8 +18,18 @@ sealed interface DrmSpec {
 }
 
 /** The air-window (epoch ms, UTC) of a live channel's currently-on-screen programme, used to scope
- * the live seek bar to the show. [startMs] is its scheduled start, [endMs] its scheduled end. */
-data class ProgramWindow(val startMs: Long, val endMs: Long)
+ * the live seek bar to the show. [startMs] is its scheduled start, [endMs] its scheduled end, and
+ * [title] the show's name, where known. */
+data class ProgramWindow(val startMs: Long, val endMs: Long, val title: String? = null) {
+    /** Playback at [atMs] (epoch ms) is in this programme. */
+    fun holds(atMs: Long): Boolean = atMs >= startMs - START_SLACK_MS && atMs < endMs
+
+    private companion object {
+        // A couple of seconds short of its start still counts as in it: a seek to the programme's
+        // beginning may land there.
+        const val START_SLACK_MS = 2_000L
+    }
+}
 
 /** What a phone asks the TV app to play when it controls it: a live channel, a catch-up programme or a
  * recording, each named by its id. */

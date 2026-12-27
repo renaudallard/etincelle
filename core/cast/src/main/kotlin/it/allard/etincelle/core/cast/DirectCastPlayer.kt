@@ -167,9 +167,16 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
      */
     fun place(): CastPlace = placeAt(SystemClock.elapsedRealtime()) ?: lastPlace
 
+    /** The time of day (epoch ms) this phone's live item is at on the receiver, or null when that does not say. */
+    fun liveAtMs(): Long? =
+        if (live && located) advanced(SystemClock.elapsedRealtime()).liveAtMs(System.currentTimeMillis()) else null
+
+    // The last status says where this phone's item is, a live one having joined and gone back as far as asked.
+    private val located: Boolean get() = own && placed && !(live && (!joined || pendingRewindMs > 0))
+
     // Where the last status puts the item at [now] (elapsedRealtime ms), or null when it does not say.
     private fun placeAt(now: Long): CastPlace? {
-        if (!own || !placed || (live && (!joined || pendingRewindMs > 0))) return null
+        if (!located) return null
         val clock = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - now)
         return advanced(now).place(live, playerState != "PAUSED", clock)
     }
@@ -448,10 +455,12 @@ internal data class ReceiverTimes(val time: Double, val start: Double, val end: 
      */
     fun place(live: Boolean, playing: Boolean, nowMs: Long): CastPlace? {
         if (!live) return if (time > 0) CastPlace((time * 1000).toLong(), playing = playing) else null
-        if (windowMs == 0L) return null
-        val behindMs = windowMs - livePositionMs
-        return CastPlace(liveAtMs = (nowMs - behindMs).takeIf { behindMs > LivePlayback.LIVE_REWIND_THRESHOLD_MS }, playing = playing)
+        val at = liveAtMs(nowMs) ?: return null
+        return CastPlace(liveAtMs = at.takeIf { nowMs - it > LivePlayback.LIVE_REWIND_THRESHOLD_MS }, playing = playing)
     }
+
+    /** The time of day (epoch ms) the playhead is at, by a clock at [nowMs], or null without the live window. */
+    fun liveAtMs(nowMs: Long): Long? = if (windowMs == 0L) null else nowMs - (windowMs - livePositionMs)
 
     /** These times [elapsed] seconds later: the playhead moves when [playing], the window when [moving]. */
     fun advance(elapsed: Double, playing: Boolean, moving: Boolean) = ReceiverTimes(

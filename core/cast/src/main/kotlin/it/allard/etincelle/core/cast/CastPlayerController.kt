@@ -21,6 +21,7 @@ import com.google.android.gms.cast.framework.CastSession
 import com.google.android.gms.cast.framework.media.MediaQueue
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import it.allard.etincelle.core.model.PlaybackSource
+import it.allard.etincelle.core.model.ProgramWindow
 import it.allard.etincelle.core.model.isSameProgramme
 import it.allard.etincelle.core.model.UserSession
 import it.allard.etincelle.core.player.LivePlayback
@@ -248,6 +249,9 @@ class CastPlayerController(
         .stateIn(scope, SharingStarted.Eagerly, localPlayer)
 
     private var currentItem: MediaItem? = null
+
+    /** The programme whose title was last shown for the live channel being played (see LiveProgramme.followTitle). */
+    var liveProgramme: ProgramWindow? = null
     private var endingPlace = CastPlace()
     // The Chromecast of the Play Services session now ending, and whether that end was asked for (see
     // takeBack).
@@ -532,6 +536,7 @@ class CastPlayerController(
         val newSource = item.localConfiguration?.tag as? PlaybackSource
         // What the TV goes on with, handed back by the UI (see settleRefused).
         if (newSource != null && newSource === currentItem?.localConfiguration?.tag) return
+        liveProgramme = null
         failedDurationMs = C.TIME_UNSET
         localSeekJob?.cancel()
         localLiveAtMs = null
@@ -704,6 +709,8 @@ class CastPlayerController(
         if ((item.localConfiguration?.tag as? PlaybackSource)?.fromStart == true && positionMs <= 0) message.put(RemoteMessages.FROM_START, true)
         message.put(RemoteMessages.REQUEST, ++tvRequests)
         currentItem = item
+        // The TV gives the title of what it plays by itself: this one would be long over by the next cast.
+        liveProgramme = null
         tvStarted = false
         tvPlayed = false
         tvSentMs = positionMs
@@ -938,7 +945,7 @@ class CastPlayerController(
             onError?.invoke(PLAYBACK_ERROR_MESSAGE)
             return false
         }
-        val freshItem = MediaItemFactory.create(fresh.copy(liveRewindOffsetMs = rewindMs))
+        val freshItem = itemOf(fresh, rewindMs)
         // Not what was to be loaded before and never got there, nor what is over there.
         if (directPlayer.reached) {
             directKept = currentItem?.takeIf { !directPlayer.over }?.let { it to directPlayer.place() }
@@ -1518,6 +1525,24 @@ class CastPlayerController(
     }
 
     /**
+     * The time of day (epoch ms) of what is played of the live channel [source], here or on a Chromecast, or
+     * null when not known, as on a Chromecast that does not name its stream: another sender's may be there.
+     * Nor is it said of the TV app, which gives the title of what it plays by itself.
+     */
+    fun liveAtMs(source: PlaybackSource): Long? {
+        val item = currentItem ?: return null
+        if ((item.localConfiguration?.tag as? PlaybackSource)?.isSameProgramme(source) != true) return null
+        val player = _currentPlayer.value
+        if (player !== localPlayer && streamAddress(item).isEmpty()) return null
+        return when (player) {
+            localPlayer -> LivePlayback.playheadEpochMs(localPlayer, liveWindow)
+            directPlayer -> directPlayer.liveAtMs()
+            castPlayer -> if (castSaysOwn()) System.currentTimeMillis() - receiverRewind.at(SystemClock.elapsedRealtime()) else null
+            else -> null
+        }
+    }
+
+    /**
      * What a Chromecast or the TV app plays for this phone, with its position and duration, so the
      * phone keeps a resume point meanwhile: most ends of a cast leave nothing to read it from. Null
      * when playing here, while loading, or when the TV plays something else than what this phone sent
@@ -1928,7 +1953,7 @@ class CastPlayerController(
                 // Carry the live rewind (if any) onto the fresh source so the receiver's customData
                 // tells it where to resume.
                 val freshItem = if (fresh != null) {
-                    MediaItemFactory.create(fresh.copy(liveRewindOffsetMs = rewindFrom(castLiveAtMs)))
+                    itemOf(fresh, rewindFrom(castLiveAtMs))
                 } else {
                     item
                 }
@@ -2000,6 +2025,13 @@ class CastPlayerController(
         deferStopSource = null
         deferStopTarget = null
         deferStopListener = null
+    }
+
+    // What to load for [source], [rewindMs] behind its live point: the programme there may not be the one on
+    // air, whose title a stream just asked for has.
+    private fun itemOf(source: PlaybackSource, rewindMs: Long): MediaItem {
+        val there = liveProgramme?.takeIf { rewindMs > 0 && it.holds(System.currentTimeMillis() - rewindMs) }
+        return MediaItemFactory.create(source.copy(liveRewindOffsetMs = rewindMs, title = there?.title ?: source.title))
     }
 
     private fun loadOn(player: Player, item: MediaItem, positionMs: Long) {
@@ -2134,7 +2166,7 @@ class CastPlayerController(
                 return@launch
             }
             val rewind = rewindFrom(liveAt)
-            val freshItem = MediaItemFactory.create(fresh.copy(liveRewindOffsetMs = rewind))
+            val freshItem = itemOf(fresh, rewind)
             val direct = directSession
             if (target === directPlayer && direct != null) {
                 // A load the receiver refuses is the same failure still: on to the next attempt, as
