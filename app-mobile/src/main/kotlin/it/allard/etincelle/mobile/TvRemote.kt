@@ -3,8 +3,11 @@
 
 package it.allard.etincelle.mobile
 
+import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,10 +15,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +44,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import it.allard.etincelle.core.cast.AdBreakOffer
+import it.allard.etincelle.core.designsystem.LiveProgramBar
 import it.allard.etincelle.core.designsystem.RaisedButton
 import it.allard.etincelle.core.designsystem.RaisedButtonDefaults
 import it.allard.etincelle.core.designsystem.SkipAdsButton
@@ -46,15 +53,16 @@ import it.allard.etincelle.core.model.PlaybackSource
 import it.allard.etincelle.core.model.ProgramWindow
 import it.allard.etincelle.core.player.LivePlayback
 import it.allard.etincelle.core.player.LiveProgramme
+import it.allard.etincelle.core.player.PlaybackBar
 import it.allard.etincelle.core.remote.RemoteMessages
 import kotlinx.coroutines.delay
 
 /**
  * The remote control of an etincelle TV app driven from this phone: what plays there with its play/pause,
- * skips, a way back to its start (on a live channel, the programme's, which [fetchProgramWindow] asks the
- * guide for) and one to the live point when behind it (through [player], which drives the TV), and the TV
- * remote's arrows, OK and Retour to move around the TV app ([onKey]). The phone's volume keys set the
- * TV's volume meanwhile.
+ * skips, a bar over all of it to go anywhere in, a way back to its start (on a live channel, the
+ * programme's, which [fetchProgramWindow] asks the guide for) and one to the live point when behind it
+ * (through [player], which drives the TV), and the TV remote's arrows, OK and Retour to move around the TV
+ * app ([onKey]). The phone's volume keys set the TV's volume meanwhile.
  */
 @Composable
 fun TvRemoteScreen(
@@ -78,6 +86,9 @@ fun TvRemoteScreen(
     var source by remember { mutableStateOf<PlaybackSource?>(null) }
     // The live programme the TV is in, whose start "Revenir au début" goes back to.
     var programWindow by remember { mutableStateOf<ProgramWindow?>(null) }
+    // All there is of what plays, and where in it a finger on its bar is.
+    var bar by remember { mutableStateOf<PlaybackBar?>(null) }
+    var scrub by remember { mutableStateOf<Float?>(null) }
     // Only while the app is on screen.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(player, lifecycle) {
@@ -92,6 +103,7 @@ fun TvRemoteScreen(
                 known = player.duration != C.TIME_UNSET
                 behindLive = LivePlayback.behindLiveEdgeMs(player, window) > LivePlayback.LIVE_REWIND_THRESHOLD_MS
                 source = player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource
+                bar = LivePlayback.playbackBar(player, window, programWindow)
                 delay(REFRESH_MS)
             }
         }
@@ -111,10 +123,7 @@ fun TvRemoteScreen(
             }
         }
     }
-    Column(
-        modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    ScreenColumn(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onClose) { Text("← Fermer") }
             Spacer(Modifier.weight(1f))
@@ -134,6 +143,27 @@ fun TvRemoteScreen(
                 PadButton("−10", onClick = { player.seekBack() })
                 PadButton(if (playing) "❚❚" else "▶", primary = true, onClick = { player.playWhenReady = !player.playWhenReady })
                 PadButton("+30", onClick = { player.seekForward() })
+            }
+            bar?.takeIf { known }?.let { all ->
+                Spacer(Modifier.height(12.dp))
+                val atMs = all.atMs(scrub ?: all.geometry.playedFraction)
+                Text(
+                    if (all.live) LivePlayback.clockLabel(atMs) else "${lengthLabel(atMs)} / ${lengthLabel(all.endMs)}",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                LiveProgramBar(
+                    playedFraction = all.geometry.playedFraction,
+                    liveFraction = all.geometry.liveFraction.takeIf { all.live },
+                    seekFloorFraction = all.geometry.seekFloorFraction,
+                    onSeekToFraction = {
+                        val window = Timeline.Window()
+                        LivePlayback.seekToBarFraction(player, window, it, programWindow)
+                        bar = LivePlayback.playbackBar(player, window, programWindow)
+                    },
+                    startLabel = if (all.live) LivePlayback.clockLabel(all.startMs) else null,
+                    endLabel = if (all.live) LivePlayback.clockLabel(all.endMs) else null,
+                    onScrub = { scrub = it },
+                )
             }
             // A live channel goes back to the start of its programme, when known.
             val toStart = known && (!live || programWindow != null)
@@ -172,6 +202,20 @@ fun TvRemoteScreen(
         Spacer(Modifier.weight(1f))
     }
 }
+
+/** A column as tall as the screen, scrolled on one too short for all of it. */
+@Composable
+private fun ScreenColumn(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content,
+        )
+    }
+}
+
+private fun lengthLabel(ms: Long): String = DateUtils.formatElapsedTime(ms / 1000)
 
 @Composable
 private fun PadButton(label: String, primary: Boolean = false, onClick: () -> Unit) {

@@ -991,7 +991,7 @@ private fun LiveBarOverlay(
     geometry: () -> LiveBarGeometry?,
     programWindow: ProgramWindow?,
     onSeekToFraction: (Float) -> Unit,
-    onScrubbing: (Boolean) -> Unit,
+    onScrub: (Float?) -> Unit,
     modifier: Modifier,
 ) {
     val bar = geometry() ?: return
@@ -1006,7 +1006,7 @@ private fun LiveBarOverlay(
         modifier = modifier,
         startLabel = startLabel,
         endLabel = endLabel,
-        onScrubbing = onScrubbing,
+        onScrub = onScrub,
     )
 }
 
@@ -1245,7 +1245,7 @@ private fun PlayerSurface(
                 geometry = { barGeometry },
                 programWindow = programWindow,
                 onSeekToFraction = { LivePlayback.seekToFraction(currentPlayer, liveWindow, it, programWindow) },
-                onScrubbing = { scrubbing = it },
+                onScrub = { scrubbing = it != null },
                 modifier = Modifier.align(Alignment.BottomCenter)
                     .padding(start = 16.dp, end = 16.dp, bottom = LiveProgramBarBottomOffset),
             )

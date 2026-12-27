@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,56 +51,57 @@ val LiveProgramBarBottomOffset = 62.dp
  * it). [playedFraction]/[liveFraction]/[seekFloorFraction] are fractions [0,1] of the programme (see
  * LivePlayback.liveBarGeometry).
  *
+ * Without a [liveFraction] it is that of a recording, there from end to end.
+ *
  * [onSeekToFraction] makes the bar draggable (phone, touch); pass null for a position-only indicator
- * (TV, where the remote scrubs with the rewind/forward buttons), and [onScrubbing] tells when a drag
- * starts and ends. [startLabel]/[endLabel], when given, are drawn at either end of the bar: the
- * programme's start and end times.
+ * (TV, where the remote scrubs with the rewind/forward buttons), and [onScrub] tells where a drag is,
+ * and null once it is over. [startLabel]/[endLabel], when given, are drawn at either end of the bar:
+ * the programme's start and end times.
  */
 @Composable
 fun LiveProgramBar(
     playedFraction: Float,
-    liveFraction: Float,
+    liveFraction: Float?,
     seekFloorFraction: Float,
     modifier: Modifier = Modifier,
     onSeekToFraction: ((Float) -> Unit)? = null,
     startLabel: String? = null,
     endLabel: String? = null,
-    onScrubbing: (Boolean) -> Unit = {},
+    onScrub: (Float?) -> Unit = {},
 ) {
     // While dragging, follow the finger locally and commit the seek on release, so the thumb tracks
     // smoothly instead of fighting the 1s position poll. Read only as the bar is drawn: a move of the
-    // finger draws it again, without composing it.
+    // finger draws it again, without composing it, unless [onScrub] has the caller do so.
     var scrub by remember { mutableStateOf<Float?>(null) }
     // The gestures outlive a recomposition: they call what the bar was last given.
     val seekTo by rememberUpdatedState(onSeekToFraction)
-    val scrubbing by rememberUpdatedState(onScrubbing)
+    val scrubbed by rememberUpdatedState(onScrub)
     // A bar taken off screen under a finger gets no end of drag: say it is over, or it would count as
     // dragged for good.
-    DisposableEffect(Unit) { onDispose { scrubbing(false) } }
+    DisposableEffect(Unit) { onDispose { scrubbed(null) } }
 
     val gestures = if (onSeekToFraction == null) {
         Modifier
     } else {
         Modifier
+            // A drag from an end of the bar near the edge of the screen is not the system's Back.
+            .systemGestureExclusion()
             .pointerInput(Unit) {
+                fun drag(to: Float?) {
+                    scrub = to
+                    scrubbed(to)
+                }
                 detectHorizontalDragGestures(
-                    onDragStart = {
-                        scrub = (it.x / size.width).coerceIn(0f, 1f)
-                        scrubbing(true)
-                    },
+                    onDragStart = { drag((it.x / size.width).coerceIn(0f, 1f)) },
                     onHorizontalDrag = { change, _ ->
-                        scrub = (change.position.x / size.width).coerceIn(0f, 1f)
+                        drag((change.position.x / size.width).coerceIn(0f, 1f))
                         change.consume()
                     },
                     onDragEnd = {
                         scrub?.let { seekTo?.invoke(it) }
-                        scrub = null
-                        scrubbing(false)
+                        drag(null)
                     },
-                    onDragCancel = {
-                        scrub = null
-                        scrubbing(false)
-                    },
+                    onDragCancel = { drag(null) },
                 )
             }
             .pointerInput(Unit) {
@@ -120,7 +122,7 @@ fun LiveProgramBar(
     }
 }
 
-private fun DrawScope.drawLiveBar(played: Float, live: Float, seekFloor: Float) {
+private fun DrawScope.drawLiveBar(played: Float, live: Float?, seekFloor: Float) {
     val trackH = 4.dp.toPx()
     val thumbR = 7.dp.toPx()
     val tickH = 12.dp.toPx()
@@ -137,12 +139,12 @@ private fun DrawScope.drawLiveBar(played: Float, live: Float, seekFloor: Float) 
 
     // The aired part of the show is the base track up to the live edge; the not-yet-aired tail past it
     // is dimmer; the stretch too old to rewind to gets its own colour; the watched part is yellow.
-    segment(seekFloor, live, ShowTrack)
-    segment(live, 1f, Upcoming)
+    segment(seekFloor, live ?: 1f, ShowTrack)
+    if (live != null) segment(live, 1f, Upcoming)
     segment(0f, seekFloor, Earlier)
     segment(seekFloor.coerceAtMost(played), played, Played)
 
     // Live edge marker, then the thumb on top.
-    drawLine(LiveTick, Offset(x(live), y - tickH / 2f), Offset(x(live), y + tickH / 2f), 2.dp.toPx())
+    if (live != null) drawLine(LiveTick, Offset(x(live), y - tickH / 2f), Offset(x(live), y + tickH / 2f), 2.dp.toPx())
     drawCircle(Thumb, thumbR, Offset(x(played), y))
 }

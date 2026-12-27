@@ -4,13 +4,17 @@
 package it.allard.etincelle.core.player
 
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import it.allard.etincelle.core.model.ProgramWindow
+import java.lang.reflect.Proxy
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.TimeZone
 
 /** Covers the pure live-bar geometry: the bar is scaled to the current programme, not the DVR window. */
 class LivePlaybackTest {
@@ -208,4 +212,88 @@ class LivePlaybackTest {
             TimeZone.setDefault(saved)
         }
     }
+
+    // A player [positionMs] into something [durationMs] long, live when [windowStartMs] says when that began.
+    private fun player(positionMs: Long, durationMs: Long, windowStartMs: Long? = null, sought: MutableList<Long> = mutableListOf()) =
+        Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, args ->
+            when (method.name) {
+                "isCurrentMediaItemLive" -> windowStartMs != null
+                "getDuration" -> durationMs
+                "getCurrentPosition" -> positionMs
+                "getCurrentMediaItemIndex" -> 0
+                "getCurrentTimeline" -> if (windowStartMs != null) LiveWindow(durationMs, windowStartMs) else Timeline.EMPTY
+                "seekTo" -> null.also { sought += args[0] as Long }
+                else -> null
+            }
+        } as Player
+
+    private class LiveWindow(private val lengthMs: Long, private val startMs: Long) : Timeline() {
+        override fun getWindowCount() = 1
+        override fun getPeriodCount() = 1
+        override fun getIndexOfPeriod(uid: Any) = 0
+        override fun getUidOfPeriod(periodIndex: Int): Any = 0
+        override fun getPeriod(periodIndex: Int, period: Period, setIds: Boolean): Period = period.set(null, 0, 0, lengthMs * 1000, 0)
+        override fun getWindow(windowIndex: Int, window: Window, defaultPositionProjectionUs: Long): Window = window.set(
+            0, MediaItem.EMPTY, null, C.TIME_UNSET, startMs, C.TIME_UNSET, true, true, MediaItem.LiveConfiguration.UNSET, lengthMs * 1000, lengthMs * 1000, 0, 0, 0,
+        )
+    }
+
+    @Test
+    fun `the bar of a recording is there from end to end`() {
+        val sought = mutableListOf<Long>()
+        val player = player(positionMs = 600_000L, durationMs = 2_400_000L, sought = sought)
+        val bar = LivePlayback.playbackBar(player, Timeline.Window(), null)!!
+        assertFalse(bar.live)
+        assertEquals(0.25f, bar.geometry.playedFraction, 0.0001f)
+        assertEquals(600_000L, bar.atMs())
+        assertEquals(2_400_000L, bar.atMs(1f))
+        LivePlayback.seekToBarFraction(player, Timeline.Window(), 0.5f, null)
+        assertEquals(listOf(1_200_000L), sought)
+        // Of no length yet, or of none told.
+        assertNull(LivePlayback.playbackBar(player(0L, C.TIME_UNSET), Timeline.Window(), null))
+        LivePlayback.seekToBarFraction(player(0L, C.TIME_UNSET, sought = sought), Timeline.Window(), 0.5f, null)
+        assertEquals(1, sought.size)
+    }
+
+    @Test
+    fun `the bar of a live channel goes as far back as it can be rewound and to the live point`() {
+        // Four hours to rewind in, the programme begun half an hour before them and on for an hour more.
+        val start = 100 * hour
+        val show = ProgramWindow(start - hour / 2, start + 5 * hour)
+        val sought = mutableListOf<Long>()
+        val player = player(positionMs = 2 * hour, durationMs = 4 * hour, windowStartMs = start, sought = sought)
+        val bar = LivePlayback.playbackBar(player, Timeline.Window(), show)!!
+        assertTrue(bar.live)
+        assertEquals(show.startMs to show.endMs, bar.startMs to bar.endMs)
+        assertEquals(start + 2 * hour, bar.atMs(), 2_000L)
+        assertEquals(start, bar.atMs(0f), 2_000L)
+        assertEquals(start + 4 * hour, bar.atMs(1f), 2_000L)
+        LivePlayback.seekToBarFraction(player, Timeline.Window(), 0f, show)
+        LivePlayback.seekToBarFraction(player, Timeline.Window(), 1f, show)
+        assertEquals(listOf(0L, 4 * hour), sought)
+        // A programme that is not known: all that can be rewound to.
+        val whole = LivePlayback.playbackBar(player, Timeline.Window(), null)!!
+        assertEquals(start to start + 4 * hour, whole.startMs to whole.endMs)
+        assertEquals(start + 2 * hour, whole.atMs(), 2_000L)
+    }
+
+    @Test
+    fun `the bar of a programme just over goes on to the live point`() {
+        val start = 100 * hour
+        val live = start + 4 * hour
+        val minute = 60_000L
+        val show = ProgramWindow(live - hour, live - 3 * minute)
+        val sought = mutableListOf<Long>()
+        val player = player(positionMs = 4 * hour - minute, durationMs = 4 * hour, windowStartMs = start, sought = sought)
+        val bar = LivePlayback.playbackBar(player, Timeline.Window(), show)!!
+        assertEquals(show.startMs to live, bar.startMs to bar.endMs)
+        assertEquals(live - minute, bar.atMs(), 2_000L)
+        LivePlayback.seekToBarFraction(player, Timeline.Window(), 1f, show)
+        assertEquals(listOf(4 * hour), sought)
+        // Watched to its end only: the bar ends with it.
+        val behind = player(positionMs = 4 * hour - 4 * minute, durationMs = 4 * hour, windowStartMs = start)
+        assertEquals(show.endMs, LivePlayback.playbackBar(behind, Timeline.Window(), show)!!.endMs)
+    }
+
+    private fun assertEquals(want: Long, got: Long, within: Long) = assertTrue("$got, not $want", got in want - within..want + within)
 }

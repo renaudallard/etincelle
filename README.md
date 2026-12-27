@@ -677,10 +677,14 @@ durerait plus de vingt minutes.
   elle en était. La barre de diffusion indique « Lecture sur » le téléviseur quand il lit, et
   « Connecté à » quand rien n'y passe.
 - Toucher la barre ouvre une **télécommande** : ce qui passe, lecture/pause, recul de 10 s, avance de
-  30 s, **Revenir au début** de l'émission en cours, **Revenir au direct** quand le téléviseur est en
-  retard, **Passer la pub** quand il propose de passer une coupure, et les flèches, OK et Retour pour
-  naviguer. Tant qu'on le pilote, le téléviseur ne lance pas son économiseur d'écran, et OK ou Retour
-  répondent à sa proposition de mise à jour, jamais affichée par-dessus un programme.
+  30 s, une **barre de lecture** à faire glisser ou à toucher pour aller n'importe où (tout un
+  enregistrement ou un replay ; sur un direct, l'émission en cours, jusqu'où l'on peut rembobiner et
+  jusqu'au direct, ou tout ce que la chaîne permet de rembobiner quand le téléphone ne sait pas ce qui
+  passe, comme pour une chaîne lancée sur le téléviseur), avec l'heure ou la durée visée au-dessus, **Revenir au début** de l'émission en cours,
+  **Revenir au direct** quand le téléviseur est en retard, **Passer la pub** quand il propose de passer
+  une coupure, et les flèches, OK et Retour pour naviguer. Tant qu'on le pilote, le téléviseur ne lance
+  pas son économiseur d'écran, et OK ou Retour répondent à sa proposition de mise à jour, jamais
+  affichée par-dessus un programme.
 - Seul un téléphone connecté au **même compte** Molotov peut piloter le téléviseur, et réciproquement :
   chacun le prouve à l'autre à partir du compte, sans envoyer le moindre identifiant sur le réseau
   local, et leurs échanges sont chiffrés. Mettez à jour les deux applications ensemble, qui doivent

@@ -28,6 +28,19 @@ data class LiveBarGeometry(
     val hasProgramBand: Boolean,
 )
 
+/**
+ * A bar over all there is of what plays: a recording from its start to its end, or a live channel's
+ * programme, or as much of the channel as can be rewound to when that is not known. [startMs] and
+ * [endMs] are its ends, times of day (epoch ms) when [live].
+ */
+data class PlaybackBar(val geometry: LiveBarGeometry, val startMs: Long, val endMs: Long, val live: Boolean) {
+    /** The time at [fraction] of it, or as near as a seek there goes: what can be rewound to, or the live point. */
+    fun atMs(fraction: Float = geometry.playedFraction): Long {
+        val there = if (live) fraction.coerceIn(geometry.seekFloorFraction, maxOf(geometry.seekFloorFraction, geometry.liveFraction)) else fraction
+        return startMs + ((endMs - startMs) * there.toDouble()).toLong()
+    }
+}
+
 /** Live DVR helpers and tuning shared by the phone player, the TV player, and the cast controller. */
 object LivePlayback {
 
@@ -115,6 +128,40 @@ object LivePlayback {
         return liveBarGeometry(
             positionMs, window.defaultPositionMs, window.durationMs, window.windowStartTimeMs, programWindow,
         )
+    }
+
+    /**
+     * The [PlaybackBar] of what [player] plays, in [programWindow] when live, or null while the player
+     * cannot tell how long that is. [window] is a caller-owned scratch instance to fill.
+     */
+    fun playbackBar(player: Player, window: Timeline.Window, programWindow: ProgramWindow?): PlaybackBar? {
+        if (!player.isCurrentMediaItemLive) {
+            val lengthMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return null
+            val played = (player.currentPosition.toFloat() / lengthMs).coerceIn(0f, 1f)
+            return PlaybackBar(LiveBarGeometry(played, 1f, 0f, hasProgramBand = false), 0L, lengthMs, live = false)
+        }
+        val programme = lasting(player, window, programWindow)
+        val geometry = liveBarGeometry(player, window, programme) ?: return null
+        if (geometry.hasProgramBand && programme != null) return PlaybackBar(geometry, programme.startMs, programme.endMs, live = true)
+        val fromMs = window.windowStartTimeMs.takeIf { it != C.TIME_UNSET } ?: return null
+        return PlaybackBar(geometry, fromMs, fromMs + window.durationMs, live = true)
+    }
+
+    /** Seeks [player] to [fraction] of its [playbackBar]. */
+    fun seekToBarFraction(player: Player, window: Timeline.Window, fraction: Float, programWindow: ProgramWindow?) {
+        if (player.isCurrentMediaItemLive) {
+            seekToFraction(player, window, fraction, lasting(player, window, programWindow))
+        } else if (player.duration != C.TIME_UNSET) {
+            player.seekTo((player.duration * fraction.toDouble()).toLong())
+        }
+    }
+
+    // [programWindow], going on to the live point once playback is past its end: what follows it is not known
+    // yet (see LiveProgramme), and a bar that ended with it would tell the wrong time and stop short of live.
+    private fun lasting(player: Player, window: Timeline.Window, programWindow: ProgramWindow?): ProgramWindow? {
+        val at = playheadEpochMs(player, window) ?: return programWindow
+        if (programWindow == null || at < programWindow.endMs) return programWindow
+        return programWindow.copy(endMs = maxOf(at, window.windowStartTimeMs + window.defaultPositionMs))
     }
 
     /** The pure geometry behind [liveBarGeometry], split out so it can be unit-tested without a player. */
