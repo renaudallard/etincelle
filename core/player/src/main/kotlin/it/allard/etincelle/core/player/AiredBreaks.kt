@@ -169,11 +169,14 @@ internal class AiredReader(private val library: AiredLibrary) {
     private val read = TreeMap<Long, Frames>()
     private val missed = HashMap<Long, SeparatorBreaks.Miss>()
 
-    // The hits of each window asked about, by where it begins, as [library] stood at [hitsOf], and
-    // the stretches of it each was not set against, by their start (see around).
-    private val hits = TreeMap<Long, List<AiredBefore.Hit>>()
-    private val apart = HashMap<Long, List<Long>>()
-    private var hitsOf = -1
+    // What a window asked about hit, with the stretches of the library it was not set against, by
+    // their start (see around), and what led to it, null when set against all the others (see
+    // AiredBefore.hits).
+    private class Told(val hits: List<AiredBefore.Hit>, val apart: List<Long>, val led: List<AiredBefore.Hit>?)
+
+    // That of each window, by where it begins, as [library] stood at [toldOf].
+    private val told = TreeMap<Long, Told>()
+    private var toldOf = -1
 
     // Where what was learnt of each break ends, by where it begins.
     private val learnt = HashMap<Long, Long>()
@@ -231,8 +234,7 @@ internal class AiredReader(private val library: AiredLibrary) {
         }
         read.headMap(atMs - KEPT_MS).clear()
         missed.keys.removeAll { it < atMs - KEPT_MS }
-        hits.headMap(atMs - KEPT_MS).clear()
-        apart.keys.retainAll(hits.keys)
+        told.headMap(atMs - KEPT_MS).clear()
         val pieces = pieces()
         for (range in toLearn) {
             // Only once read whole: a piece that holds it all, to the last frames of its last
@@ -241,17 +243,15 @@ internal class AiredReader(private val library: AiredLibrary) {
             library.learn(AiredBefore.cut(piece, range))
             learnt[range.first] = range.last
         }
-        if (library.version != hitsOf) {
-            hits.clear()
-            apart.clear()
-            hitsOf = library.version
+        if (library.version != toldOf) {
+            told.clear()
+            toldOf = library.version
         }
         val known = library.all()
         if (known.isEmpty() || asked.isEmpty()) return@withLock emptyList()
         // Only what is asked about now counts: what was found in a break since placed surely is
         // that break's.
-        hits.keys.removeAll { whenMs -> asked.none { whenMs in it } }
-        apart.keys.retainAll(hits.keys)
+        told.keys.removeAll { whenMs -> asked.none { whenMs in it } }
         // What is asked about a break is not set against what is kept of that break itself,
         // whatever the pictures make of it by now, placed or not: only against what aired at
         // another time. A window's hits are kept with the stretches it was not set against, and it
@@ -262,27 +262,42 @@ internal class AiredReader(private val library: AiredLibrary) {
             val itself = own.filter { whenMs in it.first }.map { it.second }
             return leftOutBy.getOrPut(itself) { known.filter { k -> itself.any { k.startMs < it.last && k.endMs > it.first } }.map { it.startMs } }
         }
-        // The windows not asked about yet, those from the playhead on first: what is behind it is
-        // of use only once gone back to.
         class Window(val piece: AiredBefore.Stretch, val at: Int, val whenMs: Long)
-        val todo = pieces.filter { piece -> asked.any { it.first < piece.endMs && it.last > piece.startMs } }.flatMap { piece ->
-            AiredBefore.starts(piece).map { Window(piece, it, AiredBefore.timeOf(piece, it)) }.filter { w ->
-                asked.any { w.whenMs in it } && (w.whenMs !in hits || apart[w.whenMs] != leftOut(w.whenMs))
-            }
-        }.sortedWith(compareBy({ it.whenMs < atMs - AiredBefore.WINDOW_MS }, { it.whenMs }))
+        val windows = pieces.filter { piece -> asked.any { it.first < piece.endMs && it.last > piece.startMs } }.flatMap { piece ->
+            AiredBefore.starts(piece).map { Window(piece, it, AiredBefore.timeOf(piece, it)) }.filter { w -> asked.any { w.whenMs in it } }
+        }
+        // The windows set against the whole library on either side of each of the others, one that
+        // is not asked about being in no run; none for those themselves (see AiredBefore.leads).
+        val byTime = windows.associateBy { it.whenMs }
+        fun leads(w: Window): List<Window>? = AiredBefore.leads(w.piece, w.at).takeIf { it.singleOrNull() != w.at }
+            ?.mapNotNull { byTime[AiredBefore.timeOf(w.piece, it)] }
+        fun settled(w: Window): Boolean {
+            val it = told[w.whenMs] ?: return false
+            val leads = leads(w)
+            return it.apart == leftOut(w.whenMs) && (leads == null || leads.all(::settled) && it.led == leads.flatMap { lead -> told.getValue(lead.whenMs).hits })
+        }
+        fun tell(w: Window) {
+            val leads = leads(w)
+            leads?.filterNot(::settled)?.forEach(::tell)
+            if (settled(w)) return
+            val out = leftOut(w.whenMs)
+            val led = leads?.flatMap { told.getValue(it.whenMs).hits }
+            told[w.whenMs] = Told(AiredBefore.hits(w.piece, w.at, if (out.isEmpty()) known else known.filter { it.startMs !in out }, led), out, led)
+        }
+        // Those not asked about yet, from the playhead on first: what is behind it is of use only
+        // once gone back to.
+        val todo = windows.filterNot(::settled).sortedWith(compareBy({ it.whenMs < atMs - AiredBefore.WINDOW_MS }, { it.whenMs }))
         var done = 0
         val began = SystemClock.elapsedRealtime()
         for (window in todo) {
             coroutineContext.ensureActive()
-            val out = leftOut(window.whenMs)
-            hits[window.whenMs] = AiredBefore.hits(window.piece, window.at, if (out.isEmpty()) known else known.filter { it.startMs !in out })
-            apart[window.whenMs] = out
+            tell(window)
             done++
             if (SystemClock.elapsedRealtime() - began > BUDGET_MS) break
         }
         ahead = todo.getOrNull(done)?.let { it.whenMs >= atMs - AiredBefore.WINDOW_MS } == true
         val frameMs = pieces.firstOrNull()?.frameMs ?: return@withLock emptyList()
-        AiredBefore.runs(hits, frameMs).filter { AiredBefore.same(it, pieces, known) }.map { it.span }
+        AiredBefore.runs(told.mapValuesTo(TreeMap()) { it.value.hits }, frameMs).filter { AiredBefore.same(it, pieces, known) }.map { it.span }
     }
 
     // The segments read, those in a row joined as one stretch each.

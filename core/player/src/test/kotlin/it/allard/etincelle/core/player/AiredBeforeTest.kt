@@ -133,8 +133,80 @@ class AiredBeforeTest {
         for (least in doubleArrayOf(-1.0, 0.0, 0.5, 0.999)) {
             for (other in library) assertEquals(whole(other, window)?.takeIf { it.second >= least }, other.best(window, least))
         }
+        // However long the window is, a frame rate or another: not always so many times four.
+        var compared = 0
+        for (length in intArrayOf(5, 95, 97, 98, 101, 120, 240)) {
+            for (at in 0..900 step 60) {
+                val other = query.window(at, length) ?: continue
+                compared++
+                for (stretch in library) for (least in doubleArrayOf(-1.0, AiredBefore.ALIKE)) {
+                    assertEquals(whole(stretch, other)?.takeIf { it.second >= least }, stretch.best(other, least))
+                }
+            }
+        }
+        assertTrue(compared > 7 * 14)
         // Shorter than the window: nowhere.
         assertEquals(null, stretch(0, frames(7, 60, 1)).best(window, AiredBefore.ALIKE))
+    }
+
+    // The runs of `query` by every window set against the whole library, then by one in RUN and the
+    // others led by those, over the windows of it within `asked`.
+    private fun both(query: AiredBefore.Stretch, library: List<AiredBefore.Stretch>, asked: LongRange): Pair<List<AiredBefore.Run>, List<AiredBefore.Run>> {
+        val all = TreeMap<Long, List<AiredBefore.Hit>>()
+        val led = TreeMap<Long, List<AiredBefore.Hit>>()
+        val windows = AiredBefore.starts(query).filter { AiredBefore.timeOf(query, it) in asked }
+        val (first, others) = windows.partition { AiredBefore.leads(query, it) == listOf(it) }
+        for (at in windows) all[AiredBefore.timeOf(query, at)] = AiredBefore.hits(query, at, library)
+        for (at in first) led[AiredBefore.timeOf(query, at)] = AiredBefore.hits(query, at, library)
+        val known = TreeMap(led)
+        for (at in others) {
+            val by = AiredBefore.leads(query, at).flatMap { known[AiredBefore.timeOf(query, it)].orEmpty() }
+            led[AiredBefore.timeOf(query, at)] = AiredBefore.hits(query, at, library, by)
+        }
+        return AiredBefore.runs(all, query.frameMs) to AiredBefore.runs(led, query.frameMs)
+    }
+
+    @Test
+    fun `one window in a run set against all of the library finds what every one does`() {
+        fun told(runs: List<AiredBefore.Run>) = runs.map { Triple(it.span, it.stretch, it.shiftMs) }.toSet()
+        var found = 0
+        for (seed in 0L until 12) {
+            // Adverts of 7 to 30 s, some aired twice in the same earlier break, in other pictures.
+            val random = Random(seed)
+            val count = IntArray(5) { 175 + random.nextInt(575) }
+            fun advert(k: Int, encoding: Long) = frames(100 * seed + k, count[k], encoding)
+            fun other(k: Int) = frames(100 * seed + 50 + k, 200 + random.nextInt(700), 1)
+            val library = listOf(
+                stretch(0, other(0) + advert(0, 2) + advert(1, 2) + other(1) + advert(0, 3)),
+                stretch(4_000_000, advert(2, 2) + other(2) + advert(3, 2) + advert(2, 3)),
+                stretch(8_000_000, other(3) + other(4) + advert(1, 3)),
+            )
+            val query = stretch(20_000_000L + 40 * random.nextInt(500), other(5) + advert(0, 1) + advert(1, 1) + other(6) + advert(2, 1) + advert(3, 1) + advert(4, 1) + other(7))
+            // Asked about whole, or from and to anywhere in it.
+            val from = query.startMs + random.nextInt(40_000)
+            for (asked in listOf(query.startMs..query.endMs, from..from + 20_000 + random.nextInt(60_000))) {
+                val (all, led) = both(query, library, asked)
+                assertEquals(told(all), told(led))
+                found += all.size
+            }
+        }
+        assertTrue("$found runs", found > 60)
+    }
+
+    @Test
+    fun `the windows that lead are the same ones however far the stretch was read`() {
+        val sizes = frames(9, 96 * 20, 1)
+        val whole = stretch(1_000_000_003_840L, sizes)
+        val later = stretch(1_000_000_003_840L + 3_840, sizes.copyOfRange(96, sizes.size))
+        fun leading(s: AiredBefore.Stretch) = AiredBefore.starts(s).filter { AiredBefore.leads(s, it) == listOf(it) }.map { AiredBefore.timeOf(s, it) }
+        val times = leading(whole)
+        assertTrue(times.size >= 10 && times.zipWithNext().all { (a, b) -> b - a == 6_000L })
+        assertEquals(times.filter { it >= later.startMs }, leading(later))
+        // Every other one has one on each side of it, a run's length apart.
+        for (at in AiredBefore.starts(whole)) {
+            val leads = AiredBefore.leads(whole, at)
+            if (leads != listOf(at)) assertTrue(leads.size == 2 && at in leads[0]..leads[1] && leads[1] - leads[0] == 150)
+        }
     }
 
     @Test
