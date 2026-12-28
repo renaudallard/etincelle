@@ -1033,10 +1033,10 @@ class CastPlayerController(
         directFailed = failed
     }
 
-    private fun newDirectSession(device: DirectCastDevice): DirectCastSession {
+    private fun newDirectSession(device: DirectCastDevice, network: Network? = wifiNetwork()): DirectCastSession {
         lateinit var session: DirectCastSession
         session = DirectCastSession(
-            device, receiverAppId, wifiNetwork(),
+            device, receiverAppId, network,
             onMediaStatus = { status -> if (directSession === session) onDirectMediaStatus(status) },
             onEnded = { error -> if (directSession === session) onDirectEnded(error) },
         )
@@ -1069,7 +1069,7 @@ class CastPlayerController(
                 // Over a Wi-Fi network that has come back since the last try at once, beside the tries that wait.
                 val came = newWifiWithin(REJOIN_DELAYS_MS[waited], tried.toSet())
                 if (came != null) tried += came else waited++
-                val fresh = newDirectSession(device)
+                val fresh = newDirectSession(device, came ?: wifiNetwork())
                 fresh.network?.let(tried::add)
                 directSession = fresh
                 val joined = runCatching { fresh.start(joinOnly = true) }
