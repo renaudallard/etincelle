@@ -422,19 +422,19 @@ open class CastController(
             !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
     }
 
-    /** Waits [ms], or less when there is a Wi-Fi network other than [known] or one comes up: true then. */
-    protected suspend fun newWifiWithin(ms: Long, known: Network?): Boolean {
-        val came = CompletableDeferred<Unit>()
+    /** Waits [ms], or less when there is a Wi-Fi network not in [known] or one comes up: that network then, else null. */
+    protected suspend fun newWifiWithin(ms: Long, known: Set<Network>): Network? {
+        val came = CompletableDeferred<Network>()
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                if (network != known) came.complete(Unit)
+                if (network !in known) came.complete(network)
             }
         }
         val wifi = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
         // The system refuses an app that listens too often: the wait then goes on to its end.
         val listening = runCatching { connectivity?.registerNetworkCallback(wifi, callback) }.isSuccess
         try {
-            return withTimeoutOrNull(ms) { came.await() } != null
+            return withTimeoutOrNull(ms) { came.await() }
         } finally {
             if (listening) connectivity?.unregisterNetworkCallback(callback)
         }

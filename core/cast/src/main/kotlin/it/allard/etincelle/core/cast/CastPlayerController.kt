@@ -4,6 +4,7 @@
 package it.allard.etincelle.core.cast
 
 import android.content.Context
+import android.net.Network
 import android.net.Uri
 import android.os.SystemClock
 import androidx.media3.cast.CastPlayer
@@ -1048,16 +1049,19 @@ class CastPlayerController(
     // (ending the cast) after a few tries or when the receiver is no longer running.
     private fun rejoinDirect(device: DirectCastDevice) {
         rejoinJob?.cancel()
-        var tried = directSession?.network ?: wifiNetwork()
+        // Each network makes for one try at most beside those that wait: a phone may be on two at once.
+        val tried = mutableSetOf<Network>()
+        (directSession?.network ?: wifiNetwork())?.let(tried::add)
         // During the first wait too there is one to leave, or to pick a programme for.
         directSession = newDirectSession(device)
         rejoinJob = scope.launch {
             var waited = 0
             while (waited < REJOIN_DELAYS_MS.size) {
                 // Over a Wi-Fi network that has come back since the last try at once, beside the tries that wait.
-                if (!newWifiWithin(REJOIN_DELAYS_MS[waited], tried)) waited++
+                val came = newWifiWithin(REJOIN_DELAYS_MS[waited], tried.toSet())
+                if (came != null) tried += came else waited++
                 val fresh = newDirectSession(device)
-                tried = fresh.network
+                fresh.network?.let(tried::add)
                 directSession = fresh
                 val joined = runCatching { fresh.start(joinOnly = true) }
                 // runCatching also catches a cancellation (Cet appareil meanwhile): stop there.
