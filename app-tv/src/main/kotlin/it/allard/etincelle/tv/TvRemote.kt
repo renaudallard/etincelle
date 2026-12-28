@@ -48,9 +48,6 @@ class TvRemote(private val app: EtincelleTvApp) {
     // The programme a phone asked for with no screen to play it: the one its asking opens plays it.
     private var asked: JSONObject? = null
 
-    // The user whose key the server was last given.
-    private var keyOf: String? = null
-
     /** Whether the server is kept once the app is left. */
     val always: Boolean get() = keptAtAllTimes(app)
 
@@ -82,11 +79,7 @@ class TvRemote(private val app: EtincelleTvApp) {
     }
 
     /** An account signed in here: its phones may drive this TV from now on, and those of one before it no more. */
-    fun signedIn() {
-        // Its end may have gone unseen: a session that dies with no screen opened is only missed at the next one.
-        if (keyOf != null && keyOf != app.container.repository.currentSession()?.userId) server.forgetAccount()
-        server.accountChanged()
-    }
+    fun signedIn() = server.accountChanged(app.container.repository.currentSession()?.userId)
 
     /** The account was signed out here: the phones it let in no longer drive this TV. */
     fun signedOut() {
@@ -110,11 +103,11 @@ class TvRemote(private val app: EtincelleTvApp) {
     fun takeAsked(): JSONObject? = asked.also { asked = null }?.takeIf { server.connected }
 
     // With no screen opened since the app started, nothing has read the saved sign-in yet.
-    private suspend fun accountKey(): ByteArray? {
+    private suspend fun accountKey(): TvRemoteServer.AccountKey? {
         val repository = app.container.repository
         if (repository.currentSession() == null) repository.restoreSession()
-        val user = repository.currentSession()?.userId
-        return repository.remoteKey().also { keyOf = user }
+        val user = repository.currentSession()?.userId ?: return null
+        return repository.remoteKey()?.let { TvRemoteServer.AccountKey(user, it) }
     }
 
     // Sends [status] to the phone when it is worth it (see StatusPacer).

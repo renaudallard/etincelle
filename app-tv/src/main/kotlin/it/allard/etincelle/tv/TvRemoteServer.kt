@@ -47,9 +47,12 @@ import org.json.JSONObject
  */
 class TvRemoteServer(
     private val context: Context,
-    private val accountKey: suspend () -> ByteArray?,
+    private val accountKey: suspend () -> AccountKey?,
     private val onCommand: (JSONObject) -> Unit,
 ) {
+    /** The [key] a phone proves, and the [user] whose account it is made from. */
+    class AccountKey(val user: String, val key: ByteArray)
+
     private var scope: CoroutineScope? = null
     private var server: ServerSocket? = null
     private var discovery: DatagramSocket? = null
@@ -72,6 +75,9 @@ class TvRemoteServer(
     private var key: ByteArray? = null
     private var keyUntil = 0L
     private var keyAt = 0L
+
+    // The user whose key was last in hand, and whose phones are those let in (main thread).
+    private var keyOf: String? = null
 
     // A phone failed to prove the key since it was worked out (main thread).
     private var refused = false
@@ -138,6 +144,7 @@ class TvRemoteServer(
         scope = null
         key = null
         keyUntil = 0
+        keyOf = null
         writer?.shutdown()
         writer = null
     }
@@ -152,11 +159,20 @@ class TvRemoteServer(
         dropPhones()
         key = null
         keyUntil = 0
+        keyOf = null
     }
 
-    /** An account signed in: its key is worked out as its first phone connects, not after a wait left from before. */
-    fun accountChanged() {
+    /** The account of [user] signed in: its key is worked out as its first phone connects, not after a wait left from before. */
+    fun accountChanged(user: String?) {
+        user?.let(::belongsTo)
         keyUntil = 0
+    }
+
+    // This TV is [user]'s from now on. The end of another's session may have gone unseen, as when it dies with no
+    // screen open: that account is forgotten now.
+    private fun belongsTo(user: String) {
+        if (keyOf != null && keyOf != user) forgetAccount()
+        keyOf = user
     }
 
     private fun dropPhones() {
@@ -289,7 +305,8 @@ class TvRemoteServer(
         currentCoroutineContext().ensureActive()
         if (account != accounts) return
         asked.onSuccess {
-            key = it
+            it?.user?.let(::belongsTo)
+            key = it?.key
             refused = false
         }
         keyAt = SystemClock.elapsedRealtime()
