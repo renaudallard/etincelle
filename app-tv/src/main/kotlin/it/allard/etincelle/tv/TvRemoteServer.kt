@@ -21,6 +21,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,8 +31,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
@@ -80,7 +79,9 @@ class TvRemoteServer(
     // Counts the accounts signed out, so what was started for one (a key being worked out, a phone
     // proving it) is not kept once that account has left.
     private var accounts = 0
-    private val keyLock = Mutex()
+
+    // The key being worked out, one at a time (main thread): the connections made meanwhile wait for that one.
+    private var refreshing: Job? = null
 
     // The addresses with a handshake in progress (main thread): each holds a thread, so a few at a time
     // is all phones need, and one per address, so a single device cannot keep them all busy.
@@ -114,7 +115,7 @@ class TvRemoteServer(
         writer = Executors.newFixedThreadPool(2)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope = it }
         // Ready before the first phone connects.
-        scope.launch { refreshKey() }
+        refreshKey()
         discovery?.let { socket -> scope.launch(Dispatchers.IO) { answerDiscovery(socket, server.localPort) } }
         scope.launch {
             // A connection that fails as it comes in must not be the last one taken.
@@ -147,6 +148,7 @@ class TvRemoteServer(
      */
     fun forgetAccount() {
         accounts++
+        refreshing = null
         dropPhones()
         key = null
         keyUntil = 0
@@ -240,7 +242,7 @@ class TvRemoteServer(
             // The key in hand serves at once, and the newer one the next connection. That is waited for,
             // no longer than a phone does, when there is none, or one that a phone was refused with: it
             // may hold a newer one, and tries again.
-            val refresh = scope?.launch { refreshKey() }
+            val refresh = refreshKey()
             if (key == null || refused) withTimeoutOrNull(KEY_WAIT_MS) { refresh?.join() }
             val key = key
             val account = accounts
@@ -273,14 +275,19 @@ class TvRemoteServer(
     }
 
     // Works the account key out again once it is no longer current.
-    private suspend fun refreshKey() = keyLock.withLock {
-        if (SystemClock.elapsedRealtime() < keyUntil) return@withLock
+    private fun refreshKey(): Job? {
+        refreshing?.takeIf { it.isActive }?.let { return it }
+        return scope?.launch { workOutKey() }.also { refreshing = it }
+    }
+
+    private suspend fun workOutKey() {
+        if (SystemClock.elapsedRealtime() < keyUntil) return
         // A call that fails (no network yet) keeps the key in hand; signed out, there is none.
         val account = accounts
         val asked = runCatching { accountKey() }
         // Stopped or signed out meanwhile: the key was dropped, and is not to come back.
         currentCoroutineContext().ensureActive()
-        if (account != accounts) return@withLock
+        if (account != accounts) return
         asked.onSuccess {
             key = it
             refused = false
