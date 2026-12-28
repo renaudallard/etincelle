@@ -8,6 +8,8 @@ import coil.ImageLoader
 import coil.intercept.Interceptor
 import coil.request.ImageResult
 import coil.size.Dimension
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
 
 /**
  * The service's artwork is served whole, up to 1920 pixels wide and a couple of megabytes, for cards
@@ -41,6 +43,13 @@ internal fun sizedArtworkUrl(url: String, width: Int?): String? {
     return if (step != null) "$url${separator}fm=webp&w=$step" else "$url${separator}fm=webp"
 }
 
+// How many images are asked of one host at once, all on one connection. OkHttp's own five leave a page
+// of posters waiting for their turn; from sixteen on it opens a second connection.
+private const val IMAGES_AT_ONCE = 10
+
 /** The image loader of both apps: Coil's own, with the artwork asked for at the size it is drawn. */
 fun artworkImageLoader(context: Context): ImageLoader =
-    ImageLoader.Builder(context).components { add(SizedArtwork()) }.build()
+    ImageLoader.Builder(context)
+        .components { add(SizedArtwork()) }
+        .okHttpClient { OkHttpClient.Builder().dispatcher(Dispatcher().apply { maxRequestsPerHost = IMAGES_AT_ONCE }).build() }
+        .build()
