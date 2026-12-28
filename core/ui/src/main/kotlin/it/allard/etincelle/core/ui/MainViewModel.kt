@@ -26,6 +26,8 @@ import it.allard.etincelle.core.model.UpNext
 import it.allard.etincelle.core.model.UserSession
 import it.allard.etincelle.core.model.WATCHED_TO_END
 import it.allard.etincelle.core.model.withUpNext
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
@@ -219,6 +221,9 @@ class MainViewModel(
     private val updates: UpdateChecker,
     private val auto: AutoUpdateStore? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    // Where the first page is asked for from: off the main thread, which is still at work on the screen
+    // then, and would hold the request back until it is done.
+    private val starting: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(UiState())
@@ -249,9 +254,11 @@ class MainViewModel(
             }
         }
         viewModelScope.launch {
-            val restored = runCatching { repo.restoreSession() }.getOrDefault(false)
-            if (restored) {
-                runCatchingNav { repo.loadHome() }
+            val home = withContext(starting) {
+                if (runCatching { repo.restoreSession() }.getOrDefault(false)) runCatchingNav { repo.loadHome() } else null
+            }
+            if (home != null) {
+                home
                     .onSuccess { page ->
                         _state.update { it.copy(checking = false, loggedIn = true, tab = Tab.HOME, backStack = listOf(page)) }
                         consumeDeepLink()
@@ -1592,5 +1599,5 @@ class MainViewModelFactory(
     private val auto: AutoUpdateStore? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T = MainViewModel(repo, updates, auto) as T
+    override fun <T : ViewModel> create(modelClass: Class<T>): T = MainViewModel(repo, updates, auto, starting = Dispatchers.Default) as T
 }

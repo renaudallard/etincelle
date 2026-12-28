@@ -32,6 +32,8 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -170,48 +172,101 @@ class FuboRepositoryTest {
         assertEquals("AT", session.accessToken)
     }
 
+    // Any page that takes one request.
+    private val films = "papi/v1/page/films"
+
     @Test
     fun `a 401 triggers a refresh and retries the call`() = runTest {
         session.session = UserSession("OLD", "RT", "u1", "p1")
-        server.enqueue(MockResponse().setResponseCode(401)) // loadHome
+        server.enqueue(MockResponse().setResponseCode(401))
         server.enqueue(MockResponse().setBody("""{"access_token":"NEW","refresh_token":"RT2"}""")) // refresh
-        server.enqueue(MockResponse().setBody("""{"title":{"text":"Accueil"},"content":{"template":"catalog","sections":[]}}""")) // retry
-        server.enqueue(MockResponse().setBody("""{"content":{"sections":[]}}""")) // loadHome also fetches the channels page (apps)
+        server.enqueue(MockResponse().setBody("""{"title":{"text":"Films"},"content":{"template":"catalog","sections":[]}}""")) // retry
 
-        repo.loadHome()
+        repo.loadPage(films)
 
         assertEquals("NEW", session.accessToken)
         assertEquals("NEW", store.saved?.accessToken)
-        assertEquals(4, server.requestCount)
-        server.takeRequest() // the 401'd home
+        assertEquals(3, server.requestCount)
+        server.takeRequest() // the 401'd page
         val refresh = server.takeRequest()
         assertEquals("/refresh", refresh.path)
         assertEquals("Bearer RT", refresh.getHeader("Authorization"))
     }
 
+    // Answers the home page and the channels page, each after the other has been asked for when
+    // [together], and refuses both to a token other than [good].
+    private inner class HomeDispatcher(private val good: String?, private val together: Boolean, private val channels: Int = 200) : Dispatcher() {
+        val asked = CopyOnWriteArrayList<String>()
+        private val both = CountDownLatch(2)
+
+        override fun dispatch(request: RecordedRequest): MockResponse {
+            val path = request.path.orEmpty()
+            asked += path
+            if (path == "/refresh") return MockResponse().setBody("""{"access_token":"NEW","refresh_token":"RT2"}""")
+            if (session.accessToken != good) return MockResponse().setResponseCode(401)
+            both.countDown()
+            if (together && !both.await(5, TimeUnit.SECONDS)) return MockResponse().setResponseCode(400)
+            return when {
+                path.startsWith("/papi/v1/page/home") ->
+                    MockResponse().setBody("""{"title":{"text":"Accueil"},"content":{"template":"catalog","sections":[]}}""")
+                path.startsWith("/papi/v1/page/channels") -> MockResponse().setResponseCode(channels).setBody(
+                    """{"content":{"sections":[{"title":{"text":"Apps"},"component_type":"channel","components":[
+                      {"id":"app1","title":{"text":"MyTF1"}}]}]}}""",
+                )
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+    }
+
     @Test
-    fun `the home loads with the channels page and nothing else`() = runTest {
+    fun `the home loads with the channels page beside it and nothing else`() = runTest {
         session.session = UserSession("AT", "RT", "u1", "p1")
-        server.enqueue(MockResponse().setBody("""{"title":{"text":"Accueil"},"content":{"template":"catalog","sections":[]}}"""))
-        server.enqueue(MockResponse().setBody("""{"content":{"sections":[]}}""")) // channels page (apps)
+        val dispatcher = HomeDispatcher("AT", together = true)
+        server.dispatcher = dispatcher
 
         val home = repo.loadHome()
 
         assertEquals("Accueil", home.title)
-        assertEquals(2, server.requestCount)
+        assertEquals(1, home.rails.size)
+        assertEquals(2, dispatcher.asked.size)
+        // The channels page is kept for a while: the home alone next.
+        assertEquals(home, repo.loadHome())
+        assertEquals(3, dispatcher.asked.size)
+    }
+
+    @Test
+    fun `a home refused with its channels page renews the session once and has both`() = runTest {
+        session.session = UserSession("OLD", "RT", "u1", "p1")
+        val dispatcher = HomeDispatcher("NEW", together = true)
+        server.dispatcher = dispatcher
+
+        assertEquals(1, repo.loadHome().rails.size)
+        assertEquals("NEW", store.saved?.accessToken)
+        assertEquals(1, dispatcher.asked.count { it == "/refresh" })
+    }
+
+    @Test
+    fun `a home without its channels page shows all the same`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        server.dispatcher = HomeDispatcher("AT", together = true, channels = 500)
+
+        val home = repo.loadHome()
+
+        assertEquals("Accueil", home.title)
+        assertTrue(home.rails.isEmpty())
     }
 
     @Test
     fun `a refresh under way is seen through when its caller is cancelled`() = runBlocking {
         session.session = UserSession("OLD", "RT", "u1", "p1")
         store.saved = session.session
-        server.enqueue(MockResponse().setResponseCode(401)) // loadHome
+        server.enqueue(MockResponse().setResponseCode(401))
         server.enqueue(
             MockResponse().setBody("""{"access_token":"NEW","refresh_token":"RT2"}""").setBodyDelay(300, TimeUnit.MILLISECONDS),
         ) // refresh
 
-        val call = launch(Dispatchers.Default) { runCatching { repo.loadHome() } }
-        server.takeRequest() // the 401'd home
+        val call = launch(Dispatchers.Default) { runCatching { repo.loadPage(films) } }
+        server.takeRequest() // the 401'd page
         server.takeRequest() // the refresh has reached the server
         call.cancelAndJoin()
 
@@ -389,7 +444,7 @@ class FuboRepositoryTest {
         progress.positions["p1/vod"] = 60_000L
         server.enqueue(MockResponse().setResponseCode(401))
 
-        val error = runCatching { repo.loadHome() }.exceptionOrNull()
+        val error = runCatching { repo.loadPage(films) }.exceptionOrNull()
 
         assertTrue(error is AppError.Unauthorized)
         assertEquals("AT", store.saved?.accessToken)
@@ -408,7 +463,7 @@ class FuboRepositoryTest {
         store.saved = session.session
         server.enqueue(MockResponse().setResponseCode(401))
 
-        val error = runCatching { guarded.loadHome() }.exceptionOrNull()
+        val error = runCatching { guarded.loadPage(films) }.exceptionOrNull()
 
         assertTrue(error is AppError)
         assertEquals("AT", repo.currentSession()?.accessToken)
@@ -434,7 +489,7 @@ class FuboRepositoryTest {
             elsewhere.enqueue(MockResponse().setResponseCode(302).setHeader("Location", own.toString()))
             server.enqueue(MockResponse().setResponseCode(401))
 
-            val error = runCatching { guarded.loadHome() }.exceptionOrNull()
+            val error = runCatching { guarded.loadPage(films) }.exceptionOrNull()
 
             assertTrue(error is AppError)
             assertEquals("AT", repo.currentSession()?.accessToken)
@@ -462,7 +517,7 @@ class FuboRepositoryTest {
             server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", other.toString()))
             elsewhere.enqueue(MockResponse().setResponseCode(401))
 
-            val error = runCatching { guarded.loadHome() }.exceptionOrNull()
+            val error = runCatching { guarded.loadPage(films) }.exceptionOrNull()
 
             assertTrue(error is AppError)
             assertEquals("AT", repo.currentSession()?.accessToken)
@@ -478,10 +533,10 @@ class FuboRepositoryTest {
         session.session = UserSession("OLD", "RT", "u1", "p1")
         store.saved = session.session
         progress.positions["p1/vod"] = 60_000L
-        server.enqueue(MockResponse().setResponseCode(401)) // loadHome
+        server.enqueue(MockResponse().setResponseCode(401))
         server.enqueue(MockResponse().setResponseCode(401)) // refresh
 
-        val error = runCatching { repo.loadHome() }.exceptionOrNull()
+        val error = runCatching { repo.loadPage(films) }.exceptionOrNull()
 
         assertTrue(error is AppError.Unauthorized)
         assertNull(repo.currentSession())
@@ -498,10 +553,10 @@ class FuboRepositoryTest {
     fun `a refresh that fails for another reason keeps the session`() = runTest {
         session.session = UserSession("OLD", "RT", "u1", "p1")
         store.saved = session.session
-        server.enqueue(MockResponse().setResponseCode(401)) // loadHome
+        server.enqueue(MockResponse().setResponseCode(401))
         server.enqueue(MockResponse().setResponseCode(503)) // refresh
 
-        val error = runCatching { repo.loadHome() }.exceptionOrNull()
+        val error = runCatching { repo.loadPage(films) }.exceptionOrNull()
 
         assertTrue(error is AppError.Network)
         assertEquals("OLD", repo.currentSession()?.accessToken)
@@ -512,11 +567,11 @@ class FuboRepositoryTest {
     fun `a call refused again with the renewed session signs out`() = runTest {
         session.session = UserSession("OLD", "RT", "u1", "p1")
         store.saved = session.session
-        server.enqueue(MockResponse().setResponseCode(401)) // loadHome
+        server.enqueue(MockResponse().setResponseCode(401))
         server.enqueue(MockResponse().setBody("""{"access_token":"NEW","refresh_token":"RT2"}""")) // refresh
         server.enqueue(MockResponse().setResponseCode(401)) // retry
 
-        val error = runCatching { repo.loadHome() }.exceptionOrNull()
+        val error = runCatching { repo.loadPage(films) }.exceptionOrNull()
 
         assertTrue(error is AppError.Unauthorized)
         assertNull(repo.currentSession())
@@ -1026,7 +1081,7 @@ class FuboRepositoryTest {
         session.session = UserSession("AT", "RT", "u1", "p1")
         server.enqueue(MockResponse().setResponseCode(500))
 
-        val error = runCatching { repo.loadHome() }.exceptionOrNull()
+        val error = runCatching { repo.loadPage(films) }.exceptionOrNull()
 
         assertTrue(error is AppError.Network)
         assertEquals("Service indisponible, réessayez", error?.message)
@@ -1038,7 +1093,7 @@ class FuboRepositoryTest {
         // A title sent as a plain string where an object is expected.
         server.enqueue(MockResponse().setBody("""{"title":"Accueil","content":{"template":"catalog","sections":[]}}"""))
 
-        val error = runCatching { repo.loadHome() }.exceptionOrNull()
+        val error = runCatching { repo.loadPage(films) }.exceptionOrNull()
 
         assertTrue(error is AppError.Unspecified)
         assertEquals("Chargement impossible, réessayez", error?.message)
@@ -1087,7 +1142,7 @@ class FuboRepositoryTest {
                 .setBody("""{"error":{"code":"VPN_NETWORK","message":"vpn"}}""")
         )
 
-        val vpn = runCatching { repo.loadHome() }.exceptionOrNull()
+        val vpn = runCatching { repo.loadPage(films) }.exceptionOrNull()
 
         assertEquals("Désactivez votre VPN pour accéder au service", vpn?.message)
     }

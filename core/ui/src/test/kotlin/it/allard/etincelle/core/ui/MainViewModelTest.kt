@@ -41,6 +41,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -611,6 +613,21 @@ class MainViewModelTest {
         // The player reports where it was left only as it closes.
         vm.reportProgress(SOURCE, 600_000, 3_000_000)
         assertEquals("Reprendre S16 E46", vm.state.value.detail?.episodeButton?.label)
+    }
+
+    @Test
+    fun theFirstPageIsAskedForAwayFromTheMainThread() {
+        val away = StandardTestDispatcher(TestCoroutineScheduler())
+        val repo = FakeRepo()
+        var asked = 0
+        repo.home = { HOME.also { asked++ } }
+        val vm = MainViewModel(repo, CHECKER, starting = away)
+        assertEquals(0, asked)
+        assertTrue(vm.state.value.checking)
+        away.scheduler.runCurrent()
+        assertEquals(1, asked)
+        assertTrue(vm.state.value.loggedIn)
+        assertEquals(listOf(HOME), vm.state.value.backStack)
     }
 
     @Test

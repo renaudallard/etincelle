@@ -426,10 +426,13 @@ class FuboRepository(
     }
 
     override suspend fun loadHome(): ContentPage = withRefresh {
-        val page = api.homePage().page()
-        // The backend's home already has its "Vos enregistrements" row; add the broadcaster apps.
-        val apps = appsRail() ?: return@withRefresh page
-        page.copy(rails = listOf(apps) + page.rails)
+        coroutineScope {
+            // The backend's home already has its "Vos enregistrements" row; add the broadcaster apps,
+            // which are on another page, as large, asked for beside it.
+            val apps = async { appsRail() }
+            val page = api.homePage().page()
+            page.copy(rails = listOfNotNull(apps.await()) + page.rails)
+        }
     }
 
     override suspend fun loadPage(url: String): ContentPage = withRefresh {
