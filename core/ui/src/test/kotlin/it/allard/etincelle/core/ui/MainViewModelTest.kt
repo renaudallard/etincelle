@@ -11,7 +11,9 @@ import it.allard.etincelle.core.model.ContentCard
 import it.allard.etincelle.core.model.EpisodeButton
 import it.allard.etincelle.core.model.ContentPage
 import it.allard.etincelle.core.model.ContentRail
+import it.allard.etincelle.core.model.DetailLists
 import it.allard.etincelle.core.model.DrmSpec
+import it.allard.etincelle.core.model.ListsOf
 import it.allard.etincelle.core.model.LoginResult
 import it.allard.etincelle.core.model.MfaChallenge
 import it.allard.etincelle.core.model.PlayKind
@@ -612,6 +614,86 @@ class MainViewModelTest {
     }
 
     @Test
+    fun aPageShowsBeforeItsListsWhichFillInWhereverItIsByThen() {
+        val repo = FakeRepo()
+        val lists = CompletableDeferred<DetailLists>()
+        repo.detail = { id, _ -> if (id == "VOD_1") DETAIL.copy(listsOf = OF) else DETAIL.copy(vodId = id) }
+        repo.lists = { of ->
+            assertEquals(OF, of)
+            lists.await()
+        }
+        val vm = viewModel(repo)
+        vm.onCardClick(CARD)
+        assertEquals("VOD_1", vm.state.value.detail?.vodId)
+        assertFalse(vm.state.value.busy)
+
+        // Another page opens over it, and the first gets its lists there.
+        vm.onCardClick(CARD.copy(id = "c2", vodId = "VOD_9"))
+        assertEquals(listOf("VOD_1", "VOD_9"), vm.state.value.detailStack.map { it.id })
+        lists.complete(DetailLists(listOf(EPISODE), emptyList(), emptyList()))
+        assertEquals(listOf(listOf(EPISODE), emptyList()), vm.state.value.detailStack.map { it.detail.episodes })
+        vm.closeDetail()
+        assertEquals(listOf(EPISODE), vm.state.value.detail?.episodes)
+        assertNull(vm.state.value.detail?.listsOf)
+    }
+
+    @Test
+    fun aPageThatIsNotAiredYetWaitsForItsLists() {
+        val repo = FakeRepo()
+        val lists = CompletableDeferred<DetailLists>()
+        repo.detail = { _, _ -> DETAIL.copy(listsOf = OF, upcomingMessage = "Dans 4 jours") }
+        repo.lists = { lists.await() }
+        val vm = viewModel(repo)
+        vm.onCardClick(CARD)
+        assertTrue(vm.state.value.busy)
+        assertTrue(vm.state.value.detailStack.isEmpty())
+        lists.complete(DetailLists(listOf(EPISODE), emptyList(), emptyList()))
+        assertEquals(listOf(EPISODE), vm.state.value.detail?.episodes)
+        assertFalse(vm.state.value.busy)
+    }
+
+    @Test
+    fun aRecordActionAndTheListsOfItsPageDoNotGetInEachOthersWay() {
+        val repo = FakeRepo()
+        val lists = CompletableDeferred<DetailLists>()
+        val action = RecordAction("Enregistrer", "url", emptyMap())
+        repo.detail = { _, _ -> DETAIL.copy(listsOf = OF, recordActions = listOf(action)) }
+        repo.lists = { lists.await() }
+        val done = CompletableDeferred<Unit>()
+        repo.recordWith = { done.await() }
+        val vm = viewModel(repo)
+        vm.onCardClick(CARD)
+
+        // The lists come while the action is under way: it still says so once done.
+        vm.recordDetail(action)
+        lists.complete(DetailLists(listOf(EPISODE), emptyList(), emptyList()))
+        assertEquals(listOf(EPISODE), vm.state.value.detail?.episodes)
+        assertTrue(vm.state.value.busy)
+        repo.detail = { _, _ -> DETAIL.copy(listsOf = OF) }
+        done.complete(Unit)
+        assertFalse(vm.state.value.busy)
+        assertEquals("Enregistrement programmé", vm.state.value.info)
+        assertEquals(emptyList<RecordAction>(), vm.state.value.detail?.recordActions)
+        assertEquals(listOf(EPISODE), vm.state.value.detail?.episodes)
+    }
+
+    @Test
+    fun whatPlaysDoesNotWaitForTheListsOfItsPage() {
+        val repo = FakeRepo()
+        val lists = CompletableDeferred<DetailLists>()
+        repo.detail = { id, _ -> DETAIL.copy(vodId = id, listsOf = OF) }
+        repo.lists = { lists.await() }
+        repo.vod = { id -> NEXT.copy(originVodId = id) }
+        val vm = viewModel(repo)
+        vm.playFromRemote(PlayKind.VOD, "VOD_7", 0, 0)
+        assertEquals("VOD_7", vm.state.value.playing?.originVodId)
+        assertEquals(emptyList<ContentCard>(), vm.state.value.detail?.episodes)
+        lists.complete(DetailLists(listOf(EPISODE), emptyList(), emptyList()))
+        assertEquals(listOf(EPISODE), vm.state.value.detail?.episodes)
+        assertEquals("VOD_7", vm.state.value.playing?.originVodId)
+    }
+
+    @Test
     fun aRecordActionUnderWayIsNotOvertakenByTheSeriesButton() {
         val series = DETAIL.copy(vodId = "100001", isSeries = true, episodeButton = EpisodeButton("Commencez à regarder S16 E46", "VOD_46"))
         val repo = FakeRepo()
@@ -942,6 +1024,8 @@ class MainViewModelTest {
         override suspend fun loadHome() = home()
         override suspend fun loadPage(url: String) = page(url)
         override suspend fun fetchProgramDetail(id: String, kind: DetailKind) = detail(id, kind)
+        var lists: suspend (ListsOf) -> DetailLists = { throw UnsupportedOperationException("detailLists") }
+        override suspend fun detailLists(of: ListsOf) = lists(of)
         var button: suspend (String) -> EpisodeButton? = { throw UnsupportedOperationException("episodeButton") }
         override suspend fun episodeButton(seriesId: String) = button(seriesId)
         var recordWith: suspend (RecordAction) -> Unit = {}
@@ -987,6 +1071,8 @@ class MainViewModelTest {
             listOf(ContentRail("live", "En direct", listOf(ContentCard("l1", "Journal", null, false, "12", null, null, null, tag = CardTag("DIRECT", null))))),
         )
         val CARD = ContentCard("c1", "Show", null, false, null, "VOD_1", null, null)
+        val OF = ListsOf("100001", "1_1", null)
+        val EPISODE = ContentCard("e1", "S1 E1", null, false, null, "VOD_5", null, null)
         val DETAIL = ProgramDetail(
             title = "Show", subtitle = null, synopsis = null, posterUrl = null, genre = null, year = null,
             classification = null, credits = null, tags = emptyList(), channelId = null, vodId = "VOD_1",

@@ -12,10 +12,12 @@ import it.allard.etincelle.core.model.AppError
 import it.allard.etincelle.core.model.ContentCard
 import it.allard.etincelle.core.model.ContentPage
 import it.allard.etincelle.core.model.ContentRail
+import it.allard.etincelle.core.model.DetailLists
 import it.allard.etincelle.core.model.DrmSpec
 import it.allard.etincelle.core.model.EpisodeButton
 import it.allard.etincelle.core.model.FavoriteOrder
 import it.allard.etincelle.core.model.HomeProgram
+import it.allard.etincelle.core.model.ListsOf
 import it.allard.etincelle.core.model.LiveChannel
 import it.allard.etincelle.core.model.LiveThumbnails
 import it.allard.etincelle.core.model.LoginResult
@@ -563,105 +565,107 @@ class FuboRepository(
     }
 
     override suspend fun fetchProgramDetail(id: String, kind: DetailKind): ProgramDetail = withRefresh {
-        // The requests that do not need each other's answer go out together.
-        coroutineScope {
-            var episodes = emptyList<ContentCard>()
-            var upcoming = emptyList<ContentCard>()
-            var matches = emptyList<Recording>()
-            val detail = when (kind) {
-                DetailKind.PROGRAM -> {
-                    // An airing (LIVE_) may be a recording, which has no catch-up stream: only the page's
-                    // default tab says so, through its player. Best-effort, beside the about tab.
-                    val recording = if (id.startsWith("LIVE_")) async { recordingOf(id) } else null
-                    // A show opens on one episode/airing; follow its "Détails du programme" series link to
-                    // list the series' available episodes so the viewer can pick another.
-                    val resp = api.programDetail(id)
-                    // The show an airing belongs to, whose recordings folder lists the recorded episodes.
-                    val seriesId = resp.seriesLink()
-                    val detail = resp.toProgramDetail(channelId = null, vodId = id, isLive = false)
-                    val programId = detail.programId
-                    val recorded = if (seriesId != null && programId != null) {
-                        async { recordingsOf(seriesId).filter { it.programId == programId } }
-                    } else {
-                        null
-                    }
-                    episodes = seriesId?.let { seriesEpisodes(it) }.orEmpty()
-                    matches = recorded?.await().orEmpty()
-                    detail.copy(recordingAssetId = detail.recordingAssetId ?: recording?.await())
-                }
-                DetailKind.SERIES -> {
-                    val asked = seriesForgotten
-                    val recorded = async { recordingsOf(id) }
-                    val watchNow = tabOf(id, "id-tab-watch-now")
-                    val toCome = tabOf(id, "id-tab-upcoming")
-                    val resp = api.seriesDetail(id)
-                    // Series with catch-up expose their episodes on a separate "Regarder maintenant" tab.
-                    if (resp.hasWatchNowTab()) episodes = watchNow.await().getOrThrow().episodes() else watchNow.cancel()
-                    // An episode opened from the page lists them too (see seriesEpisodes). The page itself
-                    // is asked for afresh each time it is opened.
-                    keep(episodesKept, id, episodes, asked)
-                    // Their airings to come are on another, "À venir": a supplement, none when it cannot be had.
-                    // Nor is the page held up for them longer than UPCOMING_WAIT_MS.
-                    if (resp.hasUpcomingTab()) {
-                        upcoming = withTimeoutOrNull(UPCOMING_WAIT_MS) { toCome.await() }?.getOrNull()?.episodes().orEmpty()
-                    }
-                    toCome.cancel()
-                    matches = recorded.await()
-                    resp.toProgramDetail(channelId = null, vodId = id, isLive = false)
-                }
-                DetailKind.CHANNEL -> {
-                    // The default (about) tab carries the live header; the "see also" tab carries the channel's
-                    // replay / most-viewed / live-and-upcoming carousels. Best-effort and title-filtered (the
-                    // tab bar is a title-less section), with the see-all dropped (it would navigate out of the
-                    // open detail). Empty on failure, leaving the plain live detail.
-                    val sections = async {
-                        try {
-                            api.channelDetail(id, "id-tab-see-also").toRails()
-                                .filter { it.title != null }
-                                .map { it.copy(seeAllUrl = null) }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            emptyList()
-                        }
-                    }
-                    val resp = api.channelDetail(id)
-                    episodes = resp.seriesLink()?.let { seriesEpisodes(it) }.orEmpty()
-                    resp.toProgramDetail(channelId = id, vodId = null, isLive = true).copy(sections = sections.await())
-                }
+        when (kind) {
+            DetailKind.PROGRAM -> coroutineScope {
+                // An airing (LIVE_) may be a recording, which has no catch-up stream: only the page's
+                // default tab says so, through its player. Best-effort, beside the about tab.
+                val recording = if (id.startsWith("LIVE_")) async { recordingOf(id) } else null
+                val resp = api.programDetail(id)
+                val detail = resp.toProgramDetail(channelId = null, vodId = id, isLive = false)
+                // A show opens on one episode/airing; its "Détails du programme" series link leads to the
+                // series' available episodes, so the viewer can pick another, and to the recordings
+                // folder of the show, which lists the recorded ones.
+                detail.copy(recordingAssetId = detail.recordingAssetId ?: recording?.await(), episodeButton = null)
+                    .toList(resp.seriesLink()?.let { ListsOf(it, detail.programId, channelId = null) })
             }
-            // Only a series page's own button is one (see ProgramDetail.episodeButton).
-            detail.withRecordings(kind, episodes, matches)
-                .copy(upcoming = upcoming, episodeButton = detail.episodeButton?.takeIf { kind == DetailKind.SERIES })
+            DetailKind.SERIES -> seriesDetail(id)
+            DetailKind.CHANNEL -> {
+                val resp = api.channelDetail(id)
+                resp.toProgramDetail(channelId = id, vodId = null, isLive = true).copy(episodeButton = null)
+                    .toList(ListsOf(resp.seriesLink(), programId = null, channelId = id))
+            }
         }
+    }
+
+    // This page with its lists to come, those [of], but the episodes and the recordings when they are kept.
+    private fun ProgramDetail.toList(of: ListsOf?): ProgramDetail {
+        if (of == null) return this
+        val recordings = if (of.programId == null) emptyList() else of.seriesId?.let { kept(recordingsKept, it) }
+        val episodes = of.seriesId?.let { kept(episodesKept, it) }
+        if (recordings == null || episodes == null) return copy(listsOf = of)
+        return with(lists(of, episodes, recordings)).copy(listsOf = of.takeIf { it.channelId != null })
+    }
+
+    override suspend fun detailLists(of: ListsOf): DetailLists = coroutineScope {
+        // Side by side: they do not need each other's answer.
+        val recorded = of.seriesId?.takeIf { of.programId != null }?.let { async { recordingsOf(it) } }
+        val sections = of.channelId?.let { async { sectionsOf(it) } }
+        val episodes = of.seriesId?.let { seriesEpisodes(it) }.orEmpty()
+        lists(of, episodes, recorded?.await().orEmpty(), sections?.await().orEmpty())
+    }
+
+    // Of [episodes] and of the recordings of the show, [recorded], what a page lists that is no
+    // series' (see seriesDetail): the recordings of that very programme, its "Vos enregistrements",
+    // and the episodes without them. A recorded episode's card carries the recording's LIVE_ asset id
+    // as its vodId, and its catch-up VOD returns a 5xx for recorded content: it is played from the DVR.
+    private fun lists(of: ListsOf, episodes: List<ContentCard>, recorded: List<Recording>, sections: List<ContentRail> = emptyList()): DetailLists {
+        val matches = recorded.filter { of.programId != null && it.programId == of.programId }
+        val ids = matches.mapTo(HashSet()) { it.assetId }
+        return DetailLists(episodes.filterNot { it.vodId in ids }, matches, sections)
+    }
+
+    // A channel's replay, most-viewed and live-and-upcoming carousels, from the "see also" tab of its
+    // page. Best-effort and title-filtered (the tab bar is a title-less section), with the see-all
+    // dropped (it would navigate out of the open detail). Empty on failure, leaving the plain live
+    // detail.
+    private suspend fun sectionsOf(channelId: String): List<ContentRail> = try {
+        api.channelDetail(channelId, "id-tab-see-also").toRails().filter { it.title != null }.map { it.copy(seeAllUrl = null) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    // A series' page, whole: what it opens on may be in its lists. Each recording stays among the
+    // episodes, in its season and where the service lists it, as the official app shows them, those it
+    // does not list after the rest of their season.
+    private suspend fun seriesDetail(id: String): ProgramDetail = coroutineScope {
+        // The requests that do not need each other's answer go out together.
+        val asked = seriesForgotten
+        val recorded = async { recordingsOf(id) }
+        val watchNow = tabOf(id, "id-tab-watch-now")
+        val toCome = tabOf(id, "id-tab-upcoming")
+        val resp = api.seriesDetail(id)
+        // Series with catch-up expose their episodes on a separate "Regarder maintenant" tab.
+        val episodes = if (resp.hasWatchNowTab()) watchNow.await().getOrThrow().episodes() else emptyList()
+        watchNow.cancel()
+        // An episode opened from the page lists them too (see seriesEpisodes). The page itself
+        // is asked for afresh each time it is opened.
+        keep(episodesKept, id, episodes, asked)
+        // Their airings to come are on another, "À venir": a supplement, none when it cannot be had.
+        // Nor is the page held up for them longer than UPCOMING_WAIT_MS.
+        val upcoming = if (resp.hasUpcomingTab()) {
+            withTimeoutOrNull(UPCOMING_WAIT_MS) { toCome.await() }?.getOrNull()?.episodes().orEmpty()
+        } else {
+            emptyList()
+        }
+        toCome.cancel()
+        val matches = recorded.await()
+        val recordings = matches.associateBy { it.assetId }
+        val listed = episodes.mapNotNullTo(HashSet()) { it.vodId }
+        val detail = resp.toProgramDetail(channelId = null, vodId = id, isLive = false)
+        detail.copy(
+            episodes = episodes.map { ep -> ep.vodId?.let { recordings[it] }?.let { ep.copy(recordingAssetId = it.assetId, tag = ep.tag ?: it.card.tag) } ?: ep } +
+                matches.filter { it.assetId !in listed }.map { it.card.copy(recordingAssetId = it.assetId) },
+            upcoming = upcoming,
+            // When the show has no real poster, fall back to a recording's own image (a real thumbnail).
+            posterUrl = detail.posterUrl ?: matches.firstOrNull()?.imageUrl,
+            isSeries = true,
+        )
     }
 
     override suspend fun episodeButton(seriesId: String): EpisodeButton? = withRefresh {
         api.seriesDetail(seriesId).toProgramDetail(channelId = null, vodId = seriesId, isLive = false).episodeButton
-    }
-
-    // This detail with its recordings, [matches], and its [episodes]. A recorded episode's card carries
-    // the recording's LIVE_ asset id as its vodId, and its catch-up VOD returns a 5xx for recorded
-    // content: it is played from the DVR. On a series page each recording stays among the episodes,
-    // in its season and where the service lists it, as the official app shows them, those it does not
-    // list after the rest of their season; on another page, the recordings of that very programme are
-    // its "Vos enregistrements" and the episodes go without them.
-    private fun ProgramDetail.withRecordings(kind: DetailKind, episodes: List<ContentCard>, matches: List<Recording>): ProgramDetail {
-        val series = kind == DetailKind.SERIES
-        val recorded = matches.associateBy { it.assetId }
-        return copy(
-            recordings = if (series) emptyList() else matches,
-            episodes = if (series) {
-                val listed = episodes.mapNotNullTo(HashSet()) { it.vodId }
-                episodes.map { ep -> ep.vodId?.let { recorded[it] }?.let { ep.copy(recordingAssetId = it.assetId, tag = ep.tag ?: it.card.tag) } ?: ep } +
-                    matches.filter { it.assetId !in listed }.map { it.card.copy(recordingAssetId = it.assetId) }
-            } else {
-                episodes.filterNot { ep -> ep.vodId in recorded }
-            },
-            // When the show has no real poster, fall back to a recording's own image (a real thumbnail).
-            posterUrl = posterUrl ?: matches.firstOrNull()?.imageUrl,
-            isSeries = series,
-        )
     }
 
     // The recording an airing's page plays, or null when it is none or the page cannot be had.

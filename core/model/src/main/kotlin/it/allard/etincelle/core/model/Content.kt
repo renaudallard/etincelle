@@ -188,6 +188,15 @@ data class RecordAction(
 data class EpisodeButton(val label: String, val vodId: String)
 
 /**
+ * What the lists of a detail page are asked for by: the series its show belongs to, the programme it
+ * is, whose recordings it lists, and the channel it is on air on, each null when it has none.
+ */
+data class ListsOf(val seriesId: String?, val programId: String?, val channelId: String?)
+
+/** What a detail page lists under its header (see the lists of [ProgramDetail]). */
+data class DetailLists(val episodes: List<ContentCard>, val recordings: List<Recording>, val sections: List<ContentRail>)
+
+/**
  * A show's detail page (Molotov-4.x style): the program metadata plus how to watch it. Shown when a
  * show card is tapped, instead of playing immediately. The play target is carried in
  * [channelId]/[vodId] (whichever the tapped card had), so watching reuses the normal resolve path.
@@ -248,7 +257,19 @@ data class ProgramDetail(
     val recordingAssetId: String? = null,
     /** A series page's own button to watch its episode of the moment; null elsewhere or without one. */
     val episodeButton: EpisodeButton? = null,
+    /** What the lists of the page, still to come, are asked for by; null once it has them, or has none. */
+    val listsOf: ListsOf? = null,
 ) {
+    /** This page with its [lists], those of its [listsOf]. */
+    fun with(lists: DetailLists): ProgramDetail = copy(
+        recordings = lists.recordings,
+        episodes = lists.episodes,
+        sections = lists.sections,
+        // When the show has no real poster, fall back to a recording's own image (a real thumbnail).
+        posterUrl = posterUrl ?: lists.recordings.firstOrNull()?.imageUrl,
+        listsOf = null,
+    )
+
     /**
      * The on-demand copy of the programme now on air, when the series it belongs to offers one: the
      * episode of [episodes] that goes by the same name as the programme, which is its episode ("S26 E16

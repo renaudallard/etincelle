@@ -8,6 +8,7 @@ import it.allard.etincelle.core.domain.DetailKind
 import it.allard.etincelle.core.model.AppError
 import it.allard.etincelle.core.model.DrmSpec
 import it.allard.etincelle.core.model.EpisodeButton
+import it.allard.etincelle.core.model.ListsOf
 import it.allard.etincelle.core.model.LoginResult
 import it.allard.etincelle.core.model.PlaybackSource
 import it.allard.etincelle.core.model.ProgramWindow
@@ -634,7 +635,7 @@ class FuboRepositoryTest {
         repo.fetchProgramDetail("100001", DetailKind.SERIES)
         assertEquals(1, asked())
         runCatching { repo.record(RecordAction("Enregistrer", "papi/v1/record", emptyMap())) }
-        repo.fetchProgramDetail("LIVE_2", DetailKind.PROGRAM)
+        repo.detailLists(repo.fetchProgramDetail("LIVE_2", DetailKind.PROGRAM).listsOf!!)
         assertEquals(1, asked())
     }
 
@@ -643,13 +644,56 @@ class FuboRepositoryTest {
         session.session = UserSession("AT", "RT", "u1", "p1")
         server.dispatcher = seriesWithRecordings()
 
-        val detail = repo.fetchProgramDetail("LIVE_2", DetailKind.PROGRAM)
+        // Its page comes first, its lists apart.
+        val own = repo.fetchProgramDetail("LIVE_2", DetailKind.PROGRAM)
+        assertEquals(ListsOf("100001", "12008536_2", null), own.listsOf)
+        assertTrue(own.recordings.isEmpty() && own.episodes.isEmpty())
+        val detail = own.with(repo.detailLists(own.listsOf!!))
 
+        assertNull(detail.listsOf)
         assertEquals(listOf("LIVE_2"), detail.recordings.map { it.assetId })
         assertEquals(listOf("VOD_3", "VOD_1"), detail.episodes.map { it.vodId })
         assertTrue(detail.episodes.all { it.recordingAssetId == null })
         // Only a series page's own button is one.
         assertNull(detail.episodeButton)
+        // Opened again, it has them from the start.
+        assertEquals(detail, repo.fetchProgramDetail("LIVE_2", DetailKind.PROGRAM))
+    }
+
+    @Test
+    fun `a channel's page comes before the episodes of what is on and its carousels`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        val series = seriesWithRecordings()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                "/papi/v1/program-details/channel/12?tabID=id-tab-about" -> MockResponse().setBody(
+                    """{"content":{"metadata":{"id":"id-metadata-12","ctas":[{"action_items":[
+                      {"actions":{"on_click":[{"type":"navigation","endpoint":{"url":"program-details/series/100001"}}]}}]}]}}}""",
+                )
+                "/papi/v1/program-details/channel/12?tabID=id-tab-see-also" -> MockResponse().setBody(
+                    """{"content":{"sections":[{"component_type":"list-item-wide","title":{"text":"Replay"},"components":[
+                      {"id":"VOD_8","title":{"text":"Autre"},"actions":{"on_click":[{"type":"navigation",
+                        "endpoint":{"url":"program-details/program/VOD_8"}}]}}]}]}}""",
+                )
+                else -> series.dispatch(request)
+            }
+        }
+
+        val own = repo.fetchProgramDetail("12", DetailKind.CHANNEL)
+
+        assertEquals(ListsOf("100001", null, "12"), own.listsOf)
+        assertTrue(own.isLive && own.episodes.isEmpty() && own.sections.isEmpty())
+        val whole = own.with(repo.detailLists(own.listsOf!!))
+        // No recording of its own is told apart there: the series' list as it is.
+        assertEquals(listOf("VOD_3", "LIVE_2", "VOD_1"), whole.episodes.map { it.vodId })
+        assertTrue(whole.recordings.isEmpty())
+        assertEquals(listOf("Replay"), whole.sections.map { it.title })
+        // Opened again, the episodes are there from the start, for the replay among them, and the
+        // carousels to come as before.
+        val again = repo.fetchProgramDetail("12", DetailKind.CHANNEL)
+        assertEquals(whole.episodes, again.episodes)
+        assertEquals(own.listsOf, again.listsOf)
+        assertEquals(whole, again.with(repo.detailLists(again.listsOf!!)))
     }
 
     // Waits for the tab in real time, as the two guide tests below do.

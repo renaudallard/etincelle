@@ -4,9 +4,11 @@
 package it.allard.etincelle.core.domain
 
 import it.allard.etincelle.core.model.ContentPage
+import it.allard.etincelle.core.model.DetailLists
 import it.allard.etincelle.core.model.EpisodeButton
 import it.allard.etincelle.core.model.FavoriteOrder
 import it.allard.etincelle.core.model.HomeProgram
+import it.allard.etincelle.core.model.ListsOf
 import it.allard.etincelle.core.model.LiveChannel
 import it.allard.etincelle.core.model.LoginResult
 import it.allard.etincelle.core.model.MfaChallenge
@@ -66,8 +68,12 @@ interface MolotovRepository {
     /**
      * A show's detail page (info, cast, year, …) shown before playing, keyed by an id and its [kind]
      * (program, series, or channel). A channel detail is marked live so the watch button plays it directly.
+     * Its lists may be still to come: they are then those of its [ProgramDetail.listsOf].
      */
     suspend fun fetchProgramDetail(id: String, kind: DetailKind): ProgramDetail
+
+    /** The lists of a detail page, by its [ProgramDetail.listsOf]; empty where they cannot be had. */
+    suspend fun detailLists(of: ListsOf): DetailLists
 
     /** A series page's own button as it stands now ([ProgramDetail.episodeButton]): null without one. */
     suspend fun episodeButton(seriesId: String): EpisodeButton?

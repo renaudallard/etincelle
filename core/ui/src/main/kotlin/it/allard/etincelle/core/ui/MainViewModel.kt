@@ -526,8 +526,11 @@ class MainViewModel(
             it.copy(busy = true, error = null, info = null, detailStack = emptyList(), playing = null, settings = false)
         }
         navLaunch {
-            runCatchingNav { repo.fetchProgramDetail(id, kind) }
-                .onSuccess { d -> _state.update { it.copy(busy = false, detailStack = listOf(DetailEntry(d, null, id, kind))) } }
+            runCatchingNav { opening(repo.fetchProgramDetail(id, kind)) }
+                .onSuccess { d ->
+                    _state.update { it.copy(busy = false, detailStack = listOf(DetailEntry(d, null, id, kind))) }
+                    fillLists(d)
+                }
                 .onFailure { e -> applyFailure(e, "Contenu introuvable") }
         }
     }
@@ -823,12 +826,15 @@ class MainViewModel(
         }
         _state.update { it.copy(busy = true, error = null, info = null) }
         navLaunch {
-            runCatchingNav { repo.fetchProgramDetail(id, kind) }
+            runCatchingNav {
+                val d = repo.fetchProgramDetail(id, kind)
+                // A FAST channel's detail has no programme poster, so fall back to the channel's own
+                // logo (the card the user tapped) to give the page a header instead of leaving it bare.
+                opening(if (kind == DetailKind.CHANNEL) d.copy(channelLogoUrl = card.imageUrl) else d.notStarted(card.startsAtMs))
+            }
                 .onSuccess { d ->
-                    // A FAST channel's detail has no programme poster, so fall back to the channel's own
-                    // logo (the card the user tapped) to give the page a header instead of leaving it bare.
-                    val detail = if (kind == DetailKind.CHANNEL) d.copy(channelLogoUrl = card.imageUrl) else d.notStarted(card.startsAtMs)
-                    _state.update { it.copy(busy = false, detailStack = it.detailStack + DetailEntry(detail, null, id, kind, card.startsAtMs)) }
+                    _state.update { it.copy(busy = false, detailStack = it.detailStack + DetailEntry(d, null, id, kind, card.startsAtMs)) }
+                    fillLists(d)
                 }
                 .onFailure { e -> applyFailure(e, "Détail indisponible") }
         }
@@ -841,9 +847,31 @@ class MainViewModel(
     private fun showRecordingDetail(card: ContentCard, id: String, kind: DetailKind, assetId: String) {
         _state.update { it.copy(busy = true, error = null, info = null) }
         navLaunch {
-            runCatchingNav { repo.fetchProgramDetail(id, kind) }
-                .onSuccess { d -> _state.update { it.copy(busy = false, detailStack = it.detailStack + DetailEntry(d, assetId, id, kind)) } }
+            runCatchingNav { opening(repo.fetchProgramDetail(id, kind)) }
+                .onSuccess { d ->
+                    _state.update { it.copy(busy = false, detailStack = it.detailStack + DetailEntry(d, assetId, id, kind)) }
+                    fillLists(d)
+                }
                 .onFailure { watchRecording(assetId) }
+        }
+    }
+
+    // A detail page as it opens: without its lists when they are still to come, as they fill in under
+    // Regarder (see fillLists). One not aired yet has no Regarder, and a TV opens it on what it lists:
+    // it waits for that.
+    private suspend fun opening(detail: ProgramDetail): ProgramDetail = if (detail.upcomingMessage == null) detail else whole(detail)
+
+    private suspend fun whole(detail: ProgramDetail): ProgramDetail = detail.listsOf?.let { detail.with(repo.detailLists(it)) } ?: detail
+
+    // Brings the page [shown] its lists, when they are still to come, wherever it is by then: under an
+    // episode opened from it, under the player. Not one that has them since, as after a record action.
+    private fun fillLists(shown: ProgramDetail) {
+        val of = shown.listsOf ?: return
+        viewModelScope.launch {
+            val lists = runCatchingNav { repo.detailLists(of) }.getOrNull() ?: return@launch
+            _state.update { st ->
+                st.copy(detailStack = st.detailStack.map { if (it.detail.listsOf == of) it.copy(detail = it.detail.with(lists)) else it })
+            }
         }
     }
 
@@ -907,6 +935,7 @@ class MainViewModel(
                     val stack = if (onEpisodePage(st)) st.detailStack.dropLast(1) + entry else st.detailStack
                     st.copy(busy = if (busy) false else st.busy, playing = src, detailStack = stack)
                 }
+                fillLists(detail)
                 // Left in its credits, the episode before is watched: it starts over next time. On a
                 // cast the phone has only sampled where it was now and then, and the service may have
                 // last heard of it a little before the credits, which withUpNext takes as reached.
@@ -956,6 +985,7 @@ class MainViewModel(
                 _state.update { st ->
                     st.copy(busy = false, playing = src, detailStack = if (entry != null) listOf(entry) else st.detailStack)
                 }
+                entry?.let { fillLists(it.detail) }
             }.onFailure { e -> applyFailure(e, "Échec de lecture") }
         }
     }
@@ -988,13 +1018,14 @@ class MainViewModel(
         _state.update { it.copy(busy = true, error = null, info = null) }
         navLaunch {
             runCatchingNav {
-                val detail = repo.fetchProgramDetail(vodId, DetailKind.PROGRAM)
+                val detail = opening(repo.fetchProgramDetail(vodId, DetailKind.PROGRAM))
                 val entry = DetailEntry(detail, null, vodId, DetailKind.PROGRAM)
                 if (detail.upcomingMessage != null) return@runCatchingNav entry to null
                 val resolved = resolveProgramme(vodId, detail)
                 entry to (if (fromStart) resolved.copy(startPositionMs = 0L, fromStart = true) else resolved).withUpNext(detail.upNext)
             }.onSuccess { (entry, src) ->
                 _state.update { it.copy(busy = false, playing = src ?: it.playing, detailStack = it.detailStack + entry) }
+                fillLists(entry.detail)
             }.onFailure { e -> applyFailure(e, "Échec de lecture") }
         }
     }
@@ -1049,6 +1080,8 @@ class MainViewModel(
     fun recordDetail(action: RecordAction) {
         val entry = _state.value.detailStack.lastOrNull() ?: return
         val stopping = (action.payload["action_name"] as? String)?.contains("stop", ignoreCase = true) == true
+        // Known by its address: its lists may fill in while the action is under way.
+        fun UiState.stillOn() = detailStack.lastOrNull()?.let { it.id == entry.id && it.kind == entry.kind } == true
         _state.update { it.copy(busy = true, error = null, info = null) }
         viewModelScope.launch {
             // What the kept pages show may have changed with it, kept before it or while it was on its way.
@@ -1057,14 +1090,14 @@ class MainViewModel(
             keptTabs.clear()
             // Only reflect the outcome if still on the detail that started it; a slow action completing
             // after the user navigated away must not stamp busy/banner onto an unrelated screen.
-            if (_state.value.detailStack.lastOrNull() !== entry) return@launch
+            if (!_state.value.stillOn()) return@launch
             result
                 .onSuccess {
                     // Refetch so the record CTA flips (Enregistrer <-> Arrêter d'enregistrer); best-effort,
                     // as the banner already confirms the action succeeded.
-                    val refreshed = runCatching { repo.fetchProgramDetail(entry.id, entry.kind) }.getOrNull()
+                    val refreshed = runCatching { whole(repo.fetchProgramDetail(entry.id, entry.kind)) }.getOrNull()
                     _state.update { st ->
-                        if (st.detailStack.lastOrNull() !== entry) return@update st
+                        if (!st.stillOn()) return@update st
                         val stack = if (refreshed == null) st.detailStack else {
                             // fetchProgramDetail does not re-inject the channel logo showDetail added for a
                             // CHANNEL detail, so carry it over or a poster-less channel loses its header image.

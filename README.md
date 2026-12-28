@@ -493,7 +493,8 @@ durerait plus de vingt minutes.
 ### Fiches, séries et épisodes
 
 - Cliquer sur un programme ouvre d'abord sa **fiche détaillée** (synopsis, casting, année,
-  classification) plutôt que de le lire aussitôt. Elle regroupe ses autres diffusions disponibles.
+  classification) plutôt que de le lire aussitôt. Elle regroupe ses autres diffusions disponibles,
+  qui s'y ajoutent dès qu'elles arrivent, sans retarder la fiche ni la lecture.
 - Comme dans l'application officielle, la fiche indique au-dessus du titre quand le programme a été
   **diffusé** (« Diffusé: 12 févr. ») ou jusqu'à quand il reste disponible (« Expire dans 6j »), et
   chaque épisode sa date de diffusion et sa durée (« 07 juin à 13h25 • 32m »). Sur le téléviseur, l'image du programme
