@@ -92,8 +92,9 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         override fun run() {
             val session = session ?: return
             session.requestStatus()
-            // The last one went unanswered, the connection lost or being made again: the window goes on by the clock.
-            if (live && SystemClock.elapsedRealtime() - updatedAt >= pollMs()) invalidateState()
+            // Without an answer to move it, the connection being made again or lost without it showing yet, the
+            // window goes on by the clock.
+            if (live && (!session.up || SystemClock.elapsedRealtime() - updatedAt > pollMs() * 3 / 2)) invalidateState()
             handler.postDelayed(this, pollMs())
         }
     }
