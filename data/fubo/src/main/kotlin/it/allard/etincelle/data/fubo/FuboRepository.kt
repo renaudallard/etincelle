@@ -295,7 +295,8 @@ class FuboRepository(
     override suspend fun continueWatching(): List<HomeProgram> = withRefresh { api.continueWatching().toHomePrograms() }
 
     // The profiles as last asked, for the moments a start asks for them twice (the TV's remote key, then
-    // who is watching). Dropped by whatever changes them from here.
+    // who is watching), and for a connection to the TV app at any time, which says when they changed.
+    // Dropped by whatever changes them from here.
     private var profilesKept: Profiles? = null
     private var profilesAt = 0L
     private var profilesOf: String? = null
@@ -321,10 +322,11 @@ class FuboRepository(
         return fresh
     }
 
-    override suspend fun remoteKey(): ByteArray? {
+    override suspend fun remoteKey(asLastKnown: Boolean): ByteArray? {
         // A sign-in under way has a session before it has its user.
         val userId = session.session?.userId?.takeIf { it.isNotEmpty() } ?: return null
-        return RemoteProtocol.accountKey(userId, profiles().profiles.map { it.id })
+        val list = profilesKept?.takeIf { asLastKnown && profilesOf == userId } ?: profiles()
+        return RemoteProtocol.accountKey(userId, list.profiles.map { it.id })
     }
 
     override suspend fun profilesToPick(): Profiles? {

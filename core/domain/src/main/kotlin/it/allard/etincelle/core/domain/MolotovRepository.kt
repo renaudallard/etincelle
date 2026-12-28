@@ -94,8 +94,9 @@ interface MolotovRepository {
     suspend fun profiles(): Profiles
 
     /** The key the phone and the TV app of this account share to control one another on the local
-     * network, derived from the account (see core/remote); null when signed out. */
-    suspend fun remoteKey(): ByteArray?
+     * network, derived from the account (see core/remote); null when signed out. It changes with the
+     * account's profiles: [asLastKnown], they are not asked for again when they are known. */
+    suspend fun remoteKey(asLastKnown: Boolean = false): ByteArray?
 
     /**
      * The profiles when the viewer should say who is watching, as the official app asks: with several

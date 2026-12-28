@@ -74,6 +74,9 @@ class TvRemoteServer(
     private var keyUntil = 0L
     private var keyAt = 0L
 
+    // A phone failed to prove the key since it was worked out (main thread).
+    private var refused = false
+
     // Counts the accounts signed out, so what was started for one (a key being worked out, a phone
     // proving it) is not kept once that account has left.
     private var accounts = 0
@@ -234,10 +237,11 @@ class TvRemoteServer(
             return null
         }
         try {
-            // The phone waits a few seconds for the greeting: past a short wait for a newer key, the one
-            // in hand serves, and the newer one the next connection.
+            // The key in hand serves at once, and the newer one the next connection. That is waited for,
+            // no longer than a phone does, when there is none, or one that a phone was refused with: it
+            // may hold a newer one, and tries again.
             val refresh = scope?.launch { refreshKey() }
-            withTimeoutOrNull(KEY_WAIT_MS) { refresh?.join() }
+            if (key == null || refused) withTimeoutOrNull(KEY_WAIT_MS) { refresh?.join() }
             val key = key
             val account = accounts
             if (key == null) {
@@ -277,7 +281,10 @@ class TvRemoteServer(
         // Stopped or signed out meanwhile: the key was dropped, and is not to come back.
         currentCoroutineContext().ensureActive()
         if (account != accounts) return@withLock
-        asked.onSuccess { key = it }
+        asked.onSuccess {
+            key = it
+            refused = false
+        }
         keyAt = SystemClock.elapsedRealtime()
         keyUntil = keyAt + if (asked.isSuccess && key != null) KEY_CURRENT_MS else KEY_RETRY_MS
     }
@@ -286,6 +293,7 @@ class TvRemoteServer(
     // removed since this one was worked out: the next connection works it out again, yet a stranger
     // failing on purpose costs a call no more often than a failed one is retried.
     private fun keyRefused() {
+        refused = true
         keyUntil = minOf(keyUntil, keyAt + KEY_RETRY_MS)
     }
 

@@ -58,7 +58,10 @@ the phone it plays on instead.
 With no activity nothing has read the saved sign-in, so the server reads it itself before working out the
 account key, which it works out again every five minutes at most, as the profiles it is made of may
 change while it runs; sooner after a phone was refused, which is what a phone holding a newer key looks
-like, but then no more than every ten seconds. Signing out drops the key and the connected phone at once. The status keeps going to the phone, idle when there is no activity: its read
+like, but then no more than every ten seconds. The greeting only waits for that when the TV has no key
+yet, or a phone was refused with the one it has: otherwise the key in hand serves at once, and the newer
+one the next connection. The phone, too, connects with the key as it last knew it, and once more with a
+new one when it is refused. Signing out drops the key and the connected phone at once. The status keeps going to the phone, idle when there is no activity: its read
 timeout would otherwise drop a silent TV.
 
 Without the permission, or turned off, the server only runs while the activity is started or behind the

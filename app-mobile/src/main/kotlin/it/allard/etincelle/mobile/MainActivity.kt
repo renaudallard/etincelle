@@ -191,7 +191,7 @@ class MainActivity : ComponentActivity() {
                 onPlaybackStopped = { viewModel.stopPlaying() },
                 onPlaybackKept = viewModel::playbackKept,
                 sessionProvider = { (application as EtincelleApp).container.repository.currentSession() },
-                remoteKey = { (application as EtincelleApp).container.repository.remoteKey() },
+                remoteKey = { asLastKnown -> (application as EtincelleApp).container.repository.remoteKey(asLastKnown) },
             )
         }
         castController = controller

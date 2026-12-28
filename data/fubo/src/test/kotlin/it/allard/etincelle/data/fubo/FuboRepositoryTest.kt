@@ -20,6 +20,7 @@ import it.allard.etincelle.core.network.ProfilePick
 import it.allard.etincelle.core.network.ProgressStore
 import it.allard.etincelle.core.network.SessionManager
 import it.allard.etincelle.core.network.SessionStore
+import it.allard.etincelle.core.remote.RemoteProtocol
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -62,8 +64,11 @@ class FuboRepositoryTest {
             .addConverterFactory(MoshiConverterFactory.create(Moshi.Builder().build()))
             .build()
             .create(FuboApi::class.java)
-        repo = FuboRepository(api, session, store, progress)
+        repo = FuboRepository(api, session, store, progress, clock = { System.currentTimeMillis() + later })
     }
+
+    // How far ahead of the real time the repository's clock is.
+    private var later = 0L
 
     @After
     fun tearDown() = server.shutdown()
@@ -446,6 +451,35 @@ class FuboRepositoryTest {
         server.enqueue(MockResponse().setBody("""{"profiles":[{"id":"p1","name":"a"},{"id":"p3","name":"c"}]}"""))
 
         assertEquals("p3", repo.createProfile("c", null).id)
+    }
+
+    @Test
+    fun `the remote key as last known asks for nothing until what it is made of changes here`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        fun profiles(vararg ids: String) =
+            server.enqueue(MockResponse().setBody(ids.joinToString(",", """{"profiles":[""", "]}") { """{"id":"$it","name":"$it"}""" }))
+        profiles("p1", "p2")
+        val key = repo.remoteKey(asLastKnown = true)
+        assertArrayEquals(RemoteProtocol.accountKey("u1", listOf("p1", "p2")), key)
+        assertEquals(1, server.requestCount)
+        later = 24 * 3_600_000L
+        assertArrayEquals(key, repo.remoteKey(asLastKnown = true))
+        assertEquals(1, server.requestCount)
+
+        // A profile was added elsewhere: seen once asked for again.
+        profiles("p1", "p2", "p3")
+        val newer = repo.remoteKey()
+        assertArrayEquals(RemoteProtocol.accountKey("u1", listOf("p1", "p2", "p3")), newer)
+        assertArrayEquals(newer, repo.remoteKey(asLastKnown = true))
+        assertEquals(2, server.requestCount)
+
+        // Another account's are not known, nor any once signed out.
+        session.session = UserSession("AT", "RT", "u2", "q1")
+        profiles("q1")
+        assertArrayEquals(RemoteProtocol.accountKey("u2", listOf("q1")), repo.remoteKey(asLastKnown = true))
+        repo.logout()
+        assertNull(repo.remoteKey(asLastKnown = true))
+        assertEquals(3, server.requestCount)
     }
 
     @Test

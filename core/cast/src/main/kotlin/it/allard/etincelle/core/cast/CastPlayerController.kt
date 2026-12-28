@@ -126,7 +126,8 @@ private const val CLOSE_FOR_MS = 120_000L
  *   so the UI can drop its "playing" state instead of re-surfacing the local player over browsing.
  * @param onPlaybackKept fires when the Chromecast refused what was picked and goes on with what this
  *   phone had there before, so the UI goes back to that one.
- * @param remoteKey the account key that lets the phone drive an etincelle TV app (see core/remote).
+ * @param remoteKey the account key that lets the phone drive an etincelle TV app (see core/remote), as last
+ *   known when told so, else worked out again.
  */
 @UnstableApi
 class CastPlayerController(
@@ -138,7 +139,7 @@ class CastPlayerController(
     private val onPlaybackStopped: (() -> Unit)? = null,
     private val onPlaybackKept: ((PlaybackSource) -> Unit)? = null,
     private val sessionProvider: () -> UserSession? = { null },
-    private val remoteKey: (suspend () -> ByteArray?)? = null,
+    private val remoteKey: (suspend (asLastKnown: Boolean) -> ByteArray?)? = null,
 ) : CastController(context, castContext) {
 
     private val appContext = context.applicationContext
@@ -662,7 +663,15 @@ class CastPlayerController(
         )
         tvSession = session
         scope.launch {
-            val started = runCatching { session.start(key() ?: throw RemoteAuthException("signed out")) }
+            // With the key as last known, which asks the service for nothing. A TV that refuses it may have
+            // a newer one, or be working one out itself: once more then, with a new one.
+            val started = runCatching {
+                try {
+                    session.start(key(true) ?: throw RemoteAuthException("signed out"))
+                } catch (e: RemoteAuthException) {
+                    session.start(key(false) ?: throw e)
+                }
+            }
             if (tvSession !== session) {
                 session.close()
                 return@launch
