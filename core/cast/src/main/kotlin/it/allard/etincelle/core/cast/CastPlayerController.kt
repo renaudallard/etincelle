@@ -669,7 +669,9 @@ class CastPlayerController(
                 try {
                     session.start(key(true) ?: throw RemoteAuthException("signed out"))
                 } catch (e: RemoteAuthException) {
-                    session.start(key(false) ?: throw e)
+                    val newer = key(false)
+                    if (newer == null || tvSession !== session) throw e
+                    session.start(newer)
                 }
             }
             if (tvSession !== session) {
