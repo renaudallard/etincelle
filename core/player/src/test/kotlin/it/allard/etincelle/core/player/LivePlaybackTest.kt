@@ -10,6 +10,10 @@ import androidx.media3.common.Timeline
 import it.allard.etincelle.core.model.ProgramWindow
 import java.lang.reflect.Proxy
 import java.util.TimeZone
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -199,6 +203,39 @@ class LivePlaybackTest {
             programWindow = oneHourShow,
         )
         assertEquals(2 * hour, target)
+    }
+
+    @Test
+    fun `what waits for the live window is done as it is read, once`() = runBlocking {
+        val listeners = mutableListOf<Player.Listener>()
+        val player = Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, args ->
+            when (method.name) {
+                "addListener" -> null.also { listeners += args[0] as Player.Listener }
+                "removeListener" -> null.also { listeners -= args[0] as Player.Listener }
+                else -> null
+            }
+        } as Player
+        fun changed() = listeners.toList().forEach { it.onTimelineChanged(Timeline.EMPTY, Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE) }
+        var asked = 0
+        var ready = false
+        val waiting = launch(start = CoroutineStart.UNDISPATCHED) { LivePlayback.whenTimeline(player) { asked++; ready } }
+        changed()
+        assertEquals(2, asked)
+        assertTrue(waiting.isActive)
+        ready = true
+        changed()
+        yield()
+        assertTrue(waiting.isCompleted)
+        assertTrue(listeners.isEmpty())
+        assertEquals(3, asked)
+
+        // Read already: no wait. Given up on: nothing left behind.
+        LivePlayback.whenTimeline(player) { true }
+        val left = launch(start = CoroutineStart.UNDISPATCHED) { LivePlayback.whenTimeline(player) { false } }
+        assertEquals(1, listeners.size)
+        left.cancel()
+        yield()
+        assertTrue(listeners.isEmpty())
     }
 
     @Test

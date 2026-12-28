@@ -27,9 +27,6 @@ private const val RETRY_BACKOFF_MS = 2_000L
 // Playback that held this long before failing again is a new incident, with all its attempts.
 private const val RETRY_RESET_MS = 60_000L
 
-// How often a reloaded live stream is checked for being ready to seek.
-private const val SEEK_POLL_MS = 250L
-
 // What a recovery that is never held waits on.
 private val NEVER_HELD: StateFlow<Boolean> = MutableStateFlow(false)
 
@@ -123,7 +120,7 @@ class PlaybackRecovery(
             player.prepare()
             toLivePoint = false
             val at = liveAt ?: return@launch
-            while (!LivePlayback.seekToTimeIfReady(player, window, at, liveIfGone = true)) delay(SEEK_POLL_MS)
+            LivePlayback.whenTimeline(player) { LivePlayback.seekToTimeIfReady(player, window, at, liveIfGone = true) }
             liveAt = null
         }
     }

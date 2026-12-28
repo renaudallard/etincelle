@@ -12,6 +12,8 @@ import it.allard.etincelle.core.model.ProgramWindow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * Where the live seek bar's marks sit on a bar whose full width is the current programme:
@@ -234,6 +236,26 @@ object LivePlayback {
             player.seekTo((epochMs - window.windowStartTimeMs).coerceIn(0L, window.defaultPositionMs))
         }
         return true
+    }
+
+    /**
+     * Returns once [done] says so, asked now and then at each change of [player]'s timeline: a seek that
+     * waits for the live window to be read is made as it is, before much is loaded at the live point.
+     * Main thread only.
+     */
+    suspend fun whenTimeline(player: Player, done: () -> Boolean) {
+        if (done()) return
+        suspendCancellableCoroutine { waiting ->
+            val listener = object : Player.Listener {
+                override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                    if (!waiting.isActive || !done()) return
+                    player.removeListener(this)
+                    waiting.resume(Unit)
+                }
+            }
+            player.addListener(listener)
+            waiting.invokeOnCancellation { player.removeListener(listener) }
+        }
     }
 
     /** The pure seek-target math behind [seekToFraction], split out for unit testing. */

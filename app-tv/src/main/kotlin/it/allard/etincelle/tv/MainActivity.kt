@@ -118,12 +118,14 @@ import it.allard.etincelle.core.ui.Tab
 import it.allard.etincelle.core.ui.UpdateChecker
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -138,10 +140,9 @@ private const val DREAM_GRACE_MS = 3_000L
 // How long a screensaver lasts before what was paused under it stops loading.
 private const val DREAM_UNLOAD_MS = 5 * 60_000L
 
-// How often, and how many times, a live stream loaded again on return is checked for its window having
-// been read anew, to go back to what was airing when it was left: half a minute in all.
-private const val RELOAD_SEEK_POLL_MS = 250L
-private const val RELOAD_SEEK_TRIES = 120
+// How long a live stream loaded again on return may take for its window to be read anew, to go back to
+// what was airing when it was left.
+private const val RELOAD_SEEK_MS = 30_000L
 
 // How long the screen is kept on after a key from the phone: about what a TV waits before its screensaver.
 private const val PHONE_KEY_AWAKE_MS = 5 * 60_000L
@@ -804,25 +805,24 @@ class MainActivity : ComponentActivity(), TvRemote.Screen {
         reloadJob = lifecycleScope.launch {
             val window = Timeline.Window()
             // A seek made meanwhile, with the remote or from the phone, is where playback goes instead.
-            var seeked = false
             val seeks = object : Player.Listener {
                 override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
-                    if (reason == Player.DISCONTINUITY_REASON_SEEK) seeked = true
+                    if (reason == Player.DISCONTINUITY_REASON_SEEK) cancel()
                 }
             }
             player.addListener(seeks)
             try {
                 // No longer than a stream takes to come back, and not over another programme chosen meanwhile.
-                repeat(RELOAD_SEEK_TRIES) {
-                    if (seeked || viewModel.state.value.playing !== source) return@launch
-                    val timeline = player.currentTimeline
-                    if (!timeline.isEmpty) {
+                withTimeoutOrNull(RELOAD_SEEK_MS) {
+                    LivePlayback.whenTimeline(player) {
+                        if (viewModel.state.value.playing !== source) return@whenTimeline true
+                        val timeline = player.currentTimeline
+                        if (timeline.isEmpty) return@whenTimeline false
                         timeline.getWindow(player.currentMediaItemIndex, window)
                         val fresh = window.windowStartTimeMs != C.TIME_UNSET && window.windowStartTimeMs != staleStart
                         // Away for longer than the stream can be rewound, it comes back live.
-                        if (fresh && LivePlayback.seekToTimeIfReady(player, window, at, liveIfGone = true)) return@launch
+                        fresh && LivePlayback.seekToTimeIfReady(player, window, at, liveIfGone = true)
                     }
-                    delay(RELOAD_SEEK_POLL_MS)
                 }
             } finally {
                 player.removeListener(seeks)
@@ -1199,6 +1199,13 @@ private fun TvPlayerSurface(
             )
         }
     }
+    LaunchedEffect(source) {
+        if (!pendingRewind) return@LaunchedEffect
+        val window = Timeline.Window()
+        LivePlayback.whenTimeline(player) { LivePlayback.seekToTimeIfReady(player, window, rewindTo) }
+        pendingRewind = false
+        adSkipper.ownSeek()
+    }
     // Per source, not per kind: another live channel has its own programme, rewind and channel to ask.
     // Only while the app is on screen: it draws the bar, and asks the guide for the programme that follows.
     LaunchedEffect(source, lifecycle) {
@@ -1221,8 +1228,7 @@ private fun TvPlayerSurface(
         }
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             // The guide is asked for the programme beside the loop, not in it: an answer that takes a few
-            // seconds holds back neither the skip, the rewind asked nor the bar. One ask at a time, in
-            // its own window.
+            // seconds holds back neither the skip nor the bar. One ask at a time, in its own window.
             var asking: Job? = null
             val askWindow = Timeline.Window()
             try {
@@ -1234,10 +1240,6 @@ private fun TvPlayerSurface(
                     // Not while it is taken back to where it was as the app was left: until then it stands
                     // at its old place in a new window, a later time, maybe in a break it would skip.
                     adBreak = if (returning()) null else adSkipper.tick(player, liveWindow)?.id
-                    if (pendingRewind && LivePlayback.seekToTimeIfReady(player, liveWindow, rewindTo)) {
-                        pendingRewind = false
-                        adSkipper.ownSeek()
-                    }
                     // The show playback is in, which follows it past the show's end or back into the one
                     // before, as when it was handed over rewound (see LiveProgramme).
                     if (asking?.isActive != true) {

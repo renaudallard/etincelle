@@ -526,9 +526,6 @@ private val TAB_SPACING = 8.dp
 // Kept free on the two sides of a tab's label together, so that none touches its neighbour or the edge.
 private val TAB_LABEL_MARGIN = 6.dp
 
-// How often a programme started over is checked for its live window being known.
-private const val START_OVER_POLL_MS = 500L
-
 /** Brand-pack vector icon for the tabs it covers; the rest keep their emoji glyph. */
 @DrawableRes
 private fun tabIconRes(tab: Tab): Int? = when (tab) {
@@ -1075,16 +1072,12 @@ private fun PlayerSurface(
     // window is known, with the app on screen or not: left before that, it would go on at the edge in
     // the background and jump back on return.
     LaunchedEffect(currentPlayer, source) {
+        if (!pendingStartOver) return@LaunchedEffect
         val window = Timeline.Window()
-        while (pendingStartOver) {
-            if (LivePlayback.seekToProgramStartIfReady(currentPlayer, window, programWindow)) {
-                adSkipper.ownSeek()
-                pendingStartOver = false
-                onStartedOver()
-            } else {
-                delay(START_OVER_POLL_MS)
-            }
-        }
+        LivePlayback.whenTimeline(currentPlayer) { LivePlayback.seekToProgramStartIfReady(currentPlayer, window, programWindow) }
+        adSkipper.ownSeek()
+        pendingStartOver = false
+        onStartedOver()
     }
     // Per source, not per kind: another live channel has its own programme, rewind and channel to ask.
     // Only while the app is on screen: it draws the bar, and asks the guide for the programme that follows.
