@@ -100,24 +100,53 @@ class FuboRepositoryTest {
         assertEquals("papi/v1/my-stuff/status/recordings", page.reloadUrl)
     }
 
+    // Answers the guide by offset, [pages] being where the page after each begins, and refuses any other.
+    private fun guide(pages: Map<Int, Int?>, before: (Int) -> Unit = {}) = object : Dispatcher() {
+        val asked = CopyOnWriteArrayList<Int>()
+
+        override fun dispatch(request: RecordedRequest): MockResponse {
+            val offset = request.requestUrl!!.queryParameter("offset")?.toInt() ?: 0
+            asked += offset
+            before(offset)
+            if (offset !in pages) return MockResponse().setResponseCode(400)
+            return MockResponse().setBody(
+                """{"response":[{"data":{"channel":{"id":"$offset","name":"C$offset"},"programsWithAssets":[
+                  {"program":{"title":"P"},"assets":[{"assetId":"LIVE_$offset","accessRights":
+                    {"startTime":"2026-11-15T20:00:00Z","endTime":"2026-11-15T21:00:00Z"}}]}]}}],
+                  "metadata":[{"type":"paginationState","data":{"totalResults":2,"currentOffset":0,"nextOffset":${pages[offset]}}}]}""",
+            )
+        }
+    }
+
     @Test
-    fun `the guide follows the pages to the last channel`() = runTest {
+    fun `the guide follows the pages to the last channel, the first two asked for together`() = runTest {
         session.session = UserSession("AT", "RT", "u1", "p1")
-        fun page(id: String, next: String) = MockResponse().setBody(
-            """{"response":[{"data":{"channel":{"id":"$id","name":"C$id"},"programsWithAssets":[
-              {"program":{"title":"P$id"},"assets":[{"assetId":"LIVE_$id","accessRights":
-                {"startTime":"2026-11-15T20:00:00Z","endTime":"2026-11-15T21:00:00Z"}}]}]}}],
-              "metadata":[{"type":"paginationState","data":{"totalResults":2,"currentOffset":0,"nextOffset":$next}}]}""",
-        )
-        server.enqueue(page("1", "100"))
-        server.enqueue(page("2", "null"))
+        val both = CountDownLatch(2)
+        val dispatcher = guide(mapOf(0 to 100, 100 to 200, 200 to null)) {
+            both.countDown()
+            both.await(5, TimeUnit.SECONDS)
+        }
+        server.dispatcher = dispatcher
 
-        val guide = repo.loadGuide()
+        // In the order of the channels, whichever came first.
+        assertEquals(listOf("C0", "C100", "C200"), repo.loadGuide().rails.map { it.title })
+        assertEquals(setOf(0, 100), dispatcher.asked.take(2).toSet())
+        assertEquals(listOf(200), dispatcher.asked.drop(2))
+    }
 
-        assertEquals(listOf("C1", "C2"), guide.rails.map { it.title })
-        assertFalse(server.takeRequest().path!!.contains("offset="))
-        assertTrue(server.takeRequest().path!!.contains("offset=100"))
-        assertEquals(2, server.requestCount)
+    @Test
+    fun `a guide of one page does without the second, however it fails`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        server.dispatcher = guide(mapOf(0 to null))
+        assertEquals(listOf("C0"), repo.loadGuide().rails.map { it.title })
+
+        // One that ends elsewhere than expected goes on from there.
+        server.dispatcher = guide(mapOf(0 to 40, 40 to null))
+        assertEquals(listOf("C0", "C40"), repo.loadGuide().rails.map { it.title })
+
+        // Wanted, one that cannot be had is said: no guide with half of the channels.
+        server.dispatcher = guide(mapOf(0 to 100))
+        assertTrue(runCatching { repo.loadGuide() }.isFailure)
     }
 
     @Test

@@ -524,12 +524,19 @@ class FuboRepository(
         val now = System.currentTimeMillis()
         val start = rfc3339Utc(now)
         val end = rfc3339Utc(now + GUIDE_WINDOW_MS)
+        suspend fun page(offset: Int) = api.epg(startTime = start, endTime = end, limit = GUIDE_PAGE_SIZE, offset = offset.takeIf { it > 0 })
         val entries = ArrayList<EpgEntryDto>()
-        var offset = 0
-        for (page in 1..GUIDE_MAX_PAGES) {
-            val response = api.epg(startTime = start, endTime = end, limit = GUIDE_PAGE_SIZE, offset = offset.takeIf { it > 0 })
-            entries += response.response.orEmpty()
-            offset = response.nextOffset?.takeIf { it > offset } ?: break
+        coroutineScope {
+            // Beside the first, which says whether there is one: there is, short of an account with
+            // fewer channels than a page holds. Each is several megabytes.
+            val second = async { attempt { page(GUIDE_PAGE_SIZE) } }
+            var offset = 0
+            for (n in 1..GUIDE_MAX_PAGES) {
+                val response = if (offset == GUIDE_PAGE_SIZE) second.await().getOrThrow() else page(offset)
+                entries += response.response.orEmpty()
+                offset = response.nextOffset?.takeIf { it > offset } ?: break
+            }
+            second.cancel()
         }
         // A day of every channel, with two dates to read for each programme: off the caller's thread.
         withContext(Dispatchers.Default) { EpgResponse(entries).toGuidePage() }
@@ -704,14 +711,15 @@ class FuboRepository(
     // The tab [tab] of series [id] ("Regarder maintenant", "À venir"), asked for beside its default
     // tab, which says whether it has one: a round trip less on each page that lists what it holds.
     // Given up when not.
-    private fun CoroutineScope.tabOf(id: String, tab: String): Deferred<Result<PageResponse>> = async {
-        try {
-            Result.success(api.seriesDetail(id, tab))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    private fun CoroutineScope.tabOf(id: String, tab: String): Deferred<Result<PageResponse>> = async { attempt { api.seriesDetail(id, tab) } }
+
+    // What [ask] gives or how it failed, for one whose answer may turn out not to be wanted.
+    private suspend fun <T> attempt(ask: suspend () -> T): Result<T> = try {
+        Result.success(ask())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
     override suspend fun record(action: RecordAction) {
