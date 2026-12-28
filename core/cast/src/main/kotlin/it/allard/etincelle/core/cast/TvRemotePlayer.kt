@@ -72,6 +72,9 @@ internal class TvRemotePlayer : SimpleBasePlayer(Looper.getMainLooper()), AdBrea
             tickIfLive()
         }
 
+    /** Moves a live window on to now, for how far behind the live point the TV is to be read off it. */
+    fun catchUp() = invalidateState()
+
     private fun tickIfLive() {
         handler.removeCallbacks(ticker)
         if (session != null && onScreen && live) handler.postDelayed(ticker, TICK_MS)

@@ -1366,6 +1366,7 @@ class CastPlayerController(
             // Only what the phone knows can continue here; something else the TV plays stays on it.
             val onTv = _currentPlayer.value === tvPlayer
             val playsOnTv = onTv && currentItem != null
+            tvPlayer.catchUp()
             // A TV that has not taken the programme yet still says where what it had before was.
             val position = if (tvStarted) tvPlayer.currentPosition else tvSentMs
             // Nor is a TV that has it, but does not play it yet, where it was asked to take it.
