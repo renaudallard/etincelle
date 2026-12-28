@@ -136,8 +136,8 @@ class AiredLibrary(directory: File, channel: String) {
         // Three days: a channel's trailers and cards air again for days, its adverts for weeks.
         const val KEPT_MS = 72 * 3_600_000L
 
-        // 250 000 values are 2 h 45 of breaks, about 35 of them: a window is set against each one
-        // of them, 14 ms of a Raspberry Pi 4 for 59 000.
+        // 250 000 values are 2 h 45 of breaks, about 35 of them: one window in six is set against
+        // each one of them (see AiredBefore.leads).
         const val MOST_VALUES = 250_000
         const val MOST_STRETCHES = 2_000
     }

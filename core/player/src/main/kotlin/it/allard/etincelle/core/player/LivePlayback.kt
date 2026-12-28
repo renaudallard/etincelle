@@ -218,7 +218,7 @@ object LivePlayback {
     /**
      * Seeks live playback to the start of [programWindow] (the current show's beginning) once the live
      * window carries a usable epoch anchor, returning true when it has seeked. Returns false while the
-     * timeline is not a ready live window yet (so a poller can retry) or when there is no [programWindow].
+     * timeline is not a ready live window yet (see [whenTimeline]) or when there is no [programWindow].
      * Used to start a show "depuis le début" on the local player, which joins at the live edge first.
      * [window] is a caller-owned scratch instance to fill.
      */
@@ -228,7 +228,7 @@ object LivePlayback {
     /**
      * Seeks live playback to what aired at [epochMs], or to the nearest point the live window still holds,
      * once that window carries a usable epoch anchor, returning true when it has seeked. Returns false
-     * while the timeline is not a ready live window yet, so a poller can retry. [window] is a caller-owned
+     * while the timeline is not a ready live window yet (see [whenTimeline]). [window] is a caller-owned
      * scratch instance to fill. With [liveIfGone], what aired then having left the window sends playback
      * to the live point instead: for a programme come back to hours later, the oldest point the stream
      * still holds is no place to resume.

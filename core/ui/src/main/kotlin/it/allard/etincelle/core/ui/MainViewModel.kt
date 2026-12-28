@@ -1041,7 +1041,7 @@ class MainViewModel(
     // A series page come back to, from a page opened over it or from what played over it: its own
     // button follows what was watched meanwhile, so it is asked for again. Quietly: when that fails,
     // the page stays as it was, unless the session is gone. Nor does the answer land while something
-    // is under way (a record action holds on to its page as it was when it began).
+    // is under way (a record action asks for its page again, button and all).
     private fun refreshEpisodeButton() {
         val entry = _state.value.detailStack.lastOrNull()?.takeIf { it.kind == DetailKind.SERIES } ?: return
         buttonJob?.cancel()
