@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger
 internal class DirectCastSession(
     val device: DirectCastDevice,
     private val appId: String,
-    private val network: Network?,
+    val network: Network?,
     private val onMediaStatus: (JSONObject) -> Unit,
     private val onEnded: (Throwable?) -> Unit,
 ) {

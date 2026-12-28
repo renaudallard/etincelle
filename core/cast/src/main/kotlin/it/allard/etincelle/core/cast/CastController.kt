@@ -7,6 +7,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
 import com.google.android.gms.cast.CastDevice as PlayServicesCastDevice
@@ -18,6 +19,7 @@ import it.allard.etincelle.core.remote.RemoteTv
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Route id prefix of an etincelle TV app found on the local network (see core/remote). */
 const val TV_ROUTE_PREFIX = "tv:"
@@ -417,6 +420,24 @@ open class CastController(
         val caps = connectivity.getNetworkCapabilities(network)
         caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
             !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+    }
+
+    /** Waits [ms], or less when there is a Wi-Fi network other than [known] or one comes up: true then. */
+    protected suspend fun newWifiWithin(ms: Long, known: Network?): Boolean {
+        val came = CompletableDeferred<Unit>()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (network != known) came.complete(Unit)
+            }
+        }
+        val wifi = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
+        // The system refuses an app that listens too often: the wait then goes on to its end.
+        val listening = runCatching { connectivity?.registerNetworkCallback(wifi, callback) }.isSuccess
+        try {
+            return withTimeoutOrNull(ms) { came.await() } != null
+        } finally {
+            if (listening) connectivity?.unregisterNetworkCallback(callback)
+        }
     }
 
     // While the app is foregrounded and not casting, a Chromecast that briefly dropped off WiFi is

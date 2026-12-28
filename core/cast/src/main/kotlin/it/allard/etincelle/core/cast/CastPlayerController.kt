@@ -105,7 +105,8 @@ private const val TV_REST_MS = 10 * 60_000L
 // what was tapped just before leaving is still being worked out, and may be for that TV.
 private const val TV_PARK_GRACE_MS = 5_000L
 
-// When a direct cast's connection drops, wait this long before each reconnection attempt.
+// When a direct cast's connection drops, wait this long before each reconnection attempt, or less when it was
+// the Wi-Fi that dropped and it comes back.
 private val REJOIN_DELAYS_MS = longArrayOf(1_000, 3_000, 6_000, 10_000)
 
 // A receiver out of reach when its cast was ended is tried this often, and for this long, to be closed.
@@ -1047,12 +1048,16 @@ class CastPlayerController(
     // (ending the cast) after a few tries or when the receiver is no longer running.
     private fun rejoinDirect(device: DirectCastDevice) {
         rejoinJob?.cancel()
+        var tried = directSession?.network ?: wifiNetwork()
         // During the first wait too there is one to leave, or to pick a programme for.
         directSession = newDirectSession(device)
         rejoinJob = scope.launch {
-            for (wait in REJOIN_DELAYS_MS) {
-                delay(wait)
+            var waited = 0
+            while (waited < REJOIN_DELAYS_MS.size) {
+                // Over a Wi-Fi network that has come back since the last try at once, beside the tries that wait.
+                if (!newWifiWithin(REJOIN_DELAYS_MS[waited], tried)) waited++
                 val fresh = newDirectSession(device)
+                tried = fresh.network
                 directSession = fresh
                 val joined = runCatching { fresh.start(joinOnly = true) }
                 // runCatching also catches a cancellation (Cet appareil meanwhile): stop there.

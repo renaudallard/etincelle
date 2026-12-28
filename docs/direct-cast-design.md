@@ -167,7 +167,8 @@ As built (step 4), slightly simpler than first planned:
   the time a load has taken so far. A live programme loaded again after a failure is asked for at the time of day
   it was at, its distance to the live point worked out as it is sent.
 - A dropped connection (an I/O error, not a stop on the TV) is rejoined: reconnect to the same device and join the
-  receiver still running, at 1, 3, 6 and 10 s, then give up. An error or a stall there only counts once the
+  receiver still running, after 1, 3, 6 and 10 s, then give up. A Wi-Fi network that comes up during one of these
+  waits is tried at once, besides. An error or a stall there only counts once the
   receiver has named a stream of this phone's again, where they can be told apart: while one hangs it answers
   nothing, and that one may be another sender's. Returning to the foreground no longer clears the state of a direct
   cast. Back on the root screen only backgrounds the app (Android 12 and later), so the session survives it; a
