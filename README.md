@@ -518,9 +518,9 @@ durerait plus de vingt minutes.
 - À la fin d'un épisode, l'**épisode suivant** s'annonce par un compte à rebours (« Commence dans
   9 s ») puis démarre tout seul, sur le téléphone comme sur le Chromecast, application en arrière-plan
   comprise. En pause, même déplacé aux dernières secondes, il attend que la lecture reprenne (tout au
-  bout, la touche lecture du lecteur reprend l'épisode au début). **À suivre** le lance aussitôt,
-  **Regarder le générique** laisse l'épisode se terminer. Un épisode regardé jusqu'au générique reprend
-  ensuite depuis le début.
+  bout, la touche lecture du lecteur reprend l'épisode au début, sauf sur le Chromecast, qui s'arrête
+  une seconde avant la fin et le termine). **À suivre** le lance aussitôt, **Regarder le générique**
+  laisse l'épisode se terminer. Un épisode regardé jusqu'au générique reprend ensuite depuis le début.
 - Un replay, un film ou un enregistrement reprend là où il a été laissé, sur cet appareil, un autre ou
   dans l'application officielle : etincelle part du plus avancé du point que Molotov garde pour le
   profil et de celui de l'appareil, que Molotov peut ignorer (la fin d'une diffusion sur Chromecast),
