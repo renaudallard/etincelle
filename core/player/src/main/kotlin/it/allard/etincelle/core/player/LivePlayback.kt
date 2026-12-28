@@ -55,6 +55,10 @@ object LivePlayback {
      * manifest refresh jitter so it does not trigger while playing live. */
     const val LIVE_REWIND_THRESHOLD_MS = 15_000L
 
+    // A live window moves on by steps, at each manifest or status, the playhead all the time: how far
+    // behind it is reads up to this much less just before one.
+    private const val WINDOW_STEP_MS = 6_000L
+
     /**
      * How far (ms) playback sits behind the live-play position of the current live window, i.e. how
      * much has been rewound into the DVR window. Returns 0 at (or ahead of) the live edge, when the
@@ -74,6 +78,11 @@ object LivePlayback {
         val behind = window.defaultPositionMs - player.currentPosition
         return if (behind > 0) behind else 0L
     }
+
+    /** Whether [player] is behind the live point, for the way back there to be shown, [was] being what this
+     * said last: it does not come and go between two steps of the window. [window] is as above. */
+    fun behindLive(player: Player, window: Timeline.Window, was: Boolean): Boolean =
+        behindLiveEdgeMs(player, window) > LIVE_REWIND_THRESHOLD_MS - if (was) WINDOW_STEP_MS else 0L
 
     /**
      * The time of day (epoch ms) a live programme watched behind the live point is at, for a reload to

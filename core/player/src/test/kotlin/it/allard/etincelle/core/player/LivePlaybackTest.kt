@@ -239,6 +239,18 @@ class LivePlaybackTest {
     }
 
     @Test
+    fun `the way back to the live point does not come and go as the window moves on by steps`() {
+        val window = Timeline.Window()
+        fun behindLive(behindMs: Long, was: Boolean) = LivePlayback.behindLive(player(3_600_000L - behindMs, 3_600_000L, windowStartMs = 1_000L), window, was)
+        // 17 s behind, which the window standing still for 5 s makes 12.
+        assertTrue(behindLive(17_000, was = false))
+        assertTrue(behindLive(12_000, was = true))
+        // Never gone further than that, it does not show, nor does it stay at the live point.
+        assertFalse(behindLive(12_000, was = false))
+        assertFalse(behindLive(0, was = true))
+    }
+
+    @Test
     fun `clockLabel gives the local hour and minute`() {
         val saved = TimeZone.getDefault()
         try {

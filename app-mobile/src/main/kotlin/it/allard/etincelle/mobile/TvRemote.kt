@@ -101,7 +101,7 @@ fun TvRemoteScreen(
                 adBreak = (player as? AdBreakOffer)?.adBreakOffered == true
                 live = player.isCurrentMediaItemLive
                 known = player.duration != C.TIME_UNSET
-                behindLive = LivePlayback.behindLiveEdgeMs(player, window) > LivePlayback.LIVE_REWIND_THRESHOLD_MS
+                behindLive = LivePlayback.behindLive(player, window, behindLive)
                 source = player.currentMediaItem?.localConfiguration?.tag as? PlaybackSource
                 bar = LivePlayback.playbackBar(player, window, programWindow)
                 delay(REFRESH_MS)

@@ -1103,7 +1103,7 @@ private fun PlayerSurface(
             var asking: Job? = null
             val askWindow = Timeline.Window()
             while (true) {
-                behindLive = LivePlayback.behindLiveEdgeMs(currentPlayer, liveWindow) > LivePlayback.LIVE_REWIND_THRESHOLD_MS
+                behindLive = LivePlayback.behindLive(currentPlayer, liveWindow, behindLive)
                 // An ad break being watched behind the live point, where its end is known: skipped at
                 // once when the settings say so, each break once, and offered with a button otherwise
                 // (as is one gone back into by hand).

@@ -1233,7 +1233,7 @@ private fun TvPlayerSurface(
             val askWindow = Timeline.Window()
             try {
                 while (true) {
-                    behindLive = LivePlayback.behindLiveEdgeMs(player, liveWindow) > LivePlayback.LIVE_REWIND_THRESHOLD_MS
+                    behindLive = LivePlayback.behindLive(player, liveWindow, behindLive)
                     // An ad break being watched behind the live point, where its end is known: skipped at
                     // once when the settings say so, each break once, and offered with a pill otherwise
                     // (as is one gone back into with the remote).
