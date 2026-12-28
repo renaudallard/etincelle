@@ -26,8 +26,8 @@ import org.json.JSONObject
  * On a live stream the receiver counts time from an arbitrary origin and reports the seekable window
  * as `liveSeekableRange`, whose end is the live edge. Positions here are relative to the start of that
  * window, and the window's wall-clock start is estimated from the phone's clock, the edge being now.
- * The position moves on by itself while playing (media3 does it); a live window is moved on every
- * second while the app is on screen ([onScreen]), and with each status otherwise. Main thread only.
+ * The position moves on by itself while playing (media3 does it); a live window is moved on with each
+ * status, asked for every few seconds while the app is on screen ([onScreen]). Main thread only.
  */
 @UnstableApi
 internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
@@ -77,31 +77,17 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
 
     private val handler = Handler(Looper.getMainLooper())
 
-    // A live window moves with the clock: its state is refreshed every second while someone may look at
-    // it. Each refresh is a new timeline, which the media notification is rebuilt for.
-    private val ticker = object : Runnable {
-        override fun run() {
-            if (session == null || !onScreen || !live) return
-            invalidateState()
-            handler.postDelayed(this, TICK_MS)
-        }
-    }
-
-    /** Whether the app is on screen, where the live window is to keep moving between statuses. */
+    /** Whether the app is on screen, where the live window is to keep up with the clock. */
     var onScreen = false
         set(value) {
             field = value
-            tickIfLive()
+            if (value) invalidateState()
             pollLater()
         }
 
-    private fun tickIfLive() {
-        handler.removeCallbacks(ticker)
-        if (session != null && onScreen && live) handler.postDelayed(ticker, TICK_MS)
-    }
-
     // Statuses only come on changes: while playback moves, one is asked for some time after the last,
-    // so the position does not drift, and a paused live window moves on while the app is on screen.
+    // so the position does not drift, and a live window moves on with each while the app is on screen,
+    // paused too. Not more often: each is a new timeline, which the media notification is rebuilt for.
     private val poller = object : Runnable {
         override fun run() {
             val session = session ?: return
@@ -130,7 +116,6 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         named = false
         joined = false
         reattached = item != null
-        tickIfLive()
         pollLater()
     }
 
@@ -201,13 +186,11 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         // Until the receiver says: 0 would read as the viewer going back from an episode's end (see UpNextSlateState).
         times = ReceiverTimes(place.positionMs / 1000.0, 0.0, 0.0)
         updatedAt = SystemClock.elapsedRealtime()
-        tickIfLive()
         pollLater()
         invalidateState()
     }
 
     fun detach() {
-        handler.removeCallbacks(ticker)
         handler.removeCallbacks(poller)
         session = null
         item = null
@@ -264,7 +247,6 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
             pendingRewindMs = 0
             askSeek(target)
         }
-        tickIfLive()
         pollLater()
         invalidateState()
         return found
@@ -378,7 +360,6 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
     }
 
     override fun handleRelease(): ListenableFuture<*> {
-        handler.removeCallbacks(ticker)
         handler.removeCallbacks(poller)
         session = null
         return Futures.immediateVoidFuture()
@@ -396,7 +377,6 @@ internal class DirectCastPlayer : SimpleBasePlayer(Looper.getMainLooper()) {
     }
 
     private companion object {
-        const val TICK_MS = 1_000L
         const val POLL_MS = 5_000L
         const val POLL_AWAY_MS = 30_000L
 

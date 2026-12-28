@@ -52,8 +52,9 @@ internal class TvRemotePlayer : SimpleBasePlayer(Looper.getMainLooper()), AdBrea
         private set
 
     // Statuses are seconds apart. The position moves on by itself between them while playing (media3 does
-    // it); a live window moves with the clock, and its state is refreshed every second while someone may
-    // look at it. Each refresh is a new timeline, which the media notification is rebuilt for.
+    // it); a live window moves with the clock, and its state is refreshed every few seconds while someone
+    // may look at it, a pixel or two of its bar. Not more often: each refresh is a new timeline, which the
+    // media notification is rebuilt for.
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
@@ -67,6 +68,7 @@ internal class TvRemotePlayer : SimpleBasePlayer(Looper.getMainLooper()), AdBrea
     var onScreen = false
         set(value) {
             field = value
+            if (value) invalidateState()
             tickIfLive()
         }
 
@@ -212,7 +214,7 @@ internal class TvRemotePlayer : SimpleBasePlayer(Looper.getMainLooper()), AdBrea
     }
 
     private companion object {
-        const val TICK_MS = 1_000L
+        const val TICK_MS = 5_000L
         // The item standing for what the TV plays when this phone did not send it.
         const val TV_ITEM_ID = "etincelle-tv"
 
