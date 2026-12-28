@@ -655,6 +655,25 @@ class MainViewModelTest {
     }
 
     @Test
+    fun aProgrammeOpenedAgainDoesNotTakeTheListsAskedForBefore() {
+        val repo = FakeRepo()
+        val answers = listOf(CompletableDeferred<DetailLists>(), CompletableDeferred())
+        var asked = 0
+        repo.detail = { _, _ -> DETAIL.copy(listsOf = OF.copy()) }
+        repo.lists = { answers[asked++].await() }
+        val vm = viewModel(repo)
+        vm.onCardClick(CARD)
+        vm.closeDetail()
+        vm.onCardClick(CARD)
+        assertEquals(2, asked)
+        answers[0].complete(DetailLists(listOf(EPISODE), emptyList(), emptyList()))
+        assertEquals(emptyList<ContentCard>(), vm.state.value.detail?.episodes)
+        val own = EPISODE.copy(id = "own")
+        answers[1].complete(DetailLists(listOf(own), emptyList(), emptyList()))
+        assertEquals(listOf(own), vm.state.value.detail?.episodes)
+    }
+
+    @Test
     fun aPageThatIsNotAiredYetWaitsForItsLists() {
         val repo = FakeRepo()
         val lists = CompletableDeferred<DetailLists>()

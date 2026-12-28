@@ -871,13 +871,14 @@ class MainViewModel(
     private suspend fun whole(detail: ProgramDetail): ProgramDetail = detail.listsOf?.let { detail.with(repo.detailLists(it)) } ?: detail
 
     // Brings the page [shown] its lists, when they are still to come, wherever it is by then: under an
-    // episode opened from it, under the player. Not one that has them since, as after a record action.
+    // episode opened from it, under the player. Not one that has them since, as after a record action, nor
+    // the same programme opened again, maybe by another profile, which asks for its own.
     private fun fillLists(shown: ProgramDetail) {
         val of = shown.listsOf ?: return
         viewModelScope.launch {
             val lists = runCatchingNav { repo.detailLists(of) }.getOrNull() ?: return@launch
             _state.update { st ->
-                st.copy(detailStack = st.detailStack.map { if (it.detail.listsOf == of) it.copy(detail = it.detail.with(lists)) else it })
+                st.copy(detailStack = st.detailStack.map { if (it.detail.listsOf === of) it.copy(detail = it.detail.with(lists)) else it })
             }
         }
     }
