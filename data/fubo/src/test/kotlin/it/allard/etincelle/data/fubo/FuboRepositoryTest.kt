@@ -11,6 +11,7 @@ import it.allard.etincelle.core.model.EpisodeButton
 import it.allard.etincelle.core.model.LoginResult
 import it.allard.etincelle.core.model.PlaybackSource
 import it.allard.etincelle.core.model.ProgramWindow
+import it.allard.etincelle.core.model.RecordAction
 import it.allard.etincelle.core.model.UpNext
 import it.allard.etincelle.core.model.UserSession
 import it.allard.etincelle.core.model.WATCHED_TO_END
@@ -614,6 +615,27 @@ class FuboRepositoryTest {
         assertEquals(EpisodeButton("Reprendre S2 E3", "VOD_3"), detail.episodeButton)
         // Asked for alone, as when the page is come back to.
         assertEquals(EpisodeButton("Reprendre S2 E3", "VOD_3"), repo.episodeButton("100001"))
+    }
+
+    @Test
+    fun `an episode opened from its series' page does not ask for the series again`() = runTest {
+        session.session = UserSession("AT", "RT", "u1", "p1")
+        server.dispatcher = seriesWithRecordings()
+        val series = "/papi/v1/program-details/series/100001?tabID=id-tab-about"
+        fun asked() = generateSequence { server.takeRequest(0, TimeUnit.SECONDS) }.count { it.path == series }
+
+        repo.fetchProgramDetail("100001", DetailKind.SERIES)
+        assertEquals(1, asked())
+        val episode = repo.fetchProgramDetail("LIVE_2", DetailKind.PROGRAM)
+
+        assertEquals(listOf("VOD_3", "VOD_1"), episode.episodes.map { it.vodId })
+        assertEquals(0, asked())
+        // The page itself is asked for each time, and what was recorded since is asked for again.
+        repo.fetchProgramDetail("100001", DetailKind.SERIES)
+        assertEquals(1, asked())
+        runCatching { repo.record(RecordAction("Enregistrer", "papi/v1/record", emptyMap())) }
+        repo.fetchProgramDetail("LIVE_2", DetailKind.PROGRAM)
+        assertEquals(1, asked())
     }
 
     @Test

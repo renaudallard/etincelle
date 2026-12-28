@@ -590,12 +590,16 @@ class FuboRepository(
                     detail.copy(recordingAssetId = detail.recordingAssetId ?: recording?.await())
                 }
                 DetailKind.SERIES -> {
+                    val asked = seriesForgotten
                     val recorded = async { recordingsOf(id) }
                     val watchNow = tabOf(id, "id-tab-watch-now")
                     val toCome = tabOf(id, "id-tab-upcoming")
                     val resp = api.seriesDetail(id)
                     // Series with catch-up expose their episodes on a separate "Regarder maintenant" tab.
                     if (resp.hasWatchNowTab()) episodes = watchNow.await().getOrThrow().episodes() else watchNow.cancel()
+                    // An episode opened from the page lists them too (see seriesEpisodes). The page itself
+                    // is asked for afresh each time it is opened.
+                    keep(episodesKept, id, episodes, asked)
                     // Their airings to come are on another, "À venir": a supplement, none when it cannot be had.
                     // Nor is the page held up for them longer than UPCOMING_WAIT_MS.
                     if (resp.hasUpcomingTab()) {
